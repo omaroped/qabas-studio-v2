@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import { useEditorStore, ensureBootstrap } from '@/lib/editor/store';
 import { LeftRail } from './LeftRail';
-import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel } from './LeftDock';
+import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
 import { TopBar } from './TopBar';
 import { Canvas } from './Canvas';
@@ -35,6 +35,7 @@ export const Editor: React.FC = () => {
       </div>
       <ContextMenu />
       <ShortcutsOverlay />
+      <ProfileGrid />
     </div>
   );
 };

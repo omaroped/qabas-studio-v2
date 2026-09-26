@@ -6,6 +6,11 @@ import { AnyElement, Post, PostFormat, Palette, TextureConfig } from './types';
 import { styleById, STYLE_PRESETS } from '../styles/presets';
 import { textureById } from '../styles/textures';
 import { makePost, uid } from './elements';
+import { presetById } from '../styles/profilePresets';
+import { withLook } from '../styles/look';
+import { recolorElements } from '../styles/recolor';
+import { useFonts, familyName } from './fonts';
+import { stripMarkers } from './markers';
 
 export type LeftDock = 'posts' | 'styles' | 'presets' | 'render' | 'layers';
 export type ZoomMode = 'fit' | '50' | '100';
@@ -22,6 +27,10 @@ interface EditorState {
   zoomMode: ZoomMode;
   showSafeArea: boolean;
   showShortcuts: boolean;
+
+  // profile-wide look (data/profile.json)
+  activePresetId: string | null;
+  showProfileGrid: boolean;
 
   // clipboard (element copy/paste)
   clipboard: AnyElement | null;
@@ -55,6 +64,9 @@ interface EditorState {
   setFormat: (format: PostFormat) => void;
   updatePalette: (patch: Partial<Palette>) => void;
   updatePost: (patch: Partial<Pick<Post, 'title'>>) => void;
+  setActivePreset: (id: string | null) => void;
+  setPostLook: (mode: 'profile' | 'style' | string) => void;
+  setShowProfileGrid: (b: boolean) => void;
 
   updateElement: (id: string, patch: Partial<AnyElement>, opts?: { skipHistory?: boolean }) => void;
   moveElement: (id: string, dxPct: number, dyPct: number) => void;
@@ -87,6 +99,39 @@ function snapshot(post: Post): Post {
   return JSON.parse(JSON.stringify(post));
 }
 
+/** After a look changed fonts: any element whose new font cannot draw its text goes back to its previous font. */
+async function guardFonts(pairs: { before: Post; after: Post }[]) {
+  const items: { id: string; family: string; text: string; postId: string; prev: string }[] = [];
+  for (const { before, after } of pairs) {
+    for (const el of after.elements) {
+      const old = before.elements.find((e) => e.id === el.id) as { fontFamily?: string } | undefined;
+      const now = el as { fontFamily?: string; text?: string };
+      if (!now.fontFamily || !old?.fontFamily || now.fontFamily === old.fontFamily || !now.text) continue;
+      items.push({ id: `${after.id}:${el.id}`, family: familyName(now.fontFamily), text: stripMarkers(now.text), postId: after.id, prev: old.fontFamily });
+    }
+  }
+  if (!items.length) return;
+  try {
+    const res = await fetch('/api/fonts/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: items.map(({ id, family, text }) => ({ id, family, text })) }) });
+    const { results } = await res.json();
+    const bad = items.filter((i) => (results[i.id] ?? []).length > 0);
+    if (!bad.length) return;
+    useEditorStore.setState((s) => ({
+      posts: s.posts.map((p) => {
+        const mine = bad.filter((b) => b.postId === p.id);
+        if (!mine.length) return p;
+        return { ...p, elements: p.elements.map((e) => { const b = mine.find((m) => m.id === `${p.id}:${e.id}`); return b ? ({ ...e, fontFamily: b.prev } as AnyElement) : e; }) };
+      }),
+    }));
+  } catch { /* offline: QA will still flag it */ }
+}
+
+/** Fonts available on this computer (null until the list is loaded: then fonts are not checked). */
+function fontsAvail(): Set<string> | null {
+  const f = useFonts.getState().families;
+  return f.length ? new Set(f.map((x) => x.family)) : null;
+}
+
 export const useEditorStore = create<EditorState>()(
   persist(
     (set, get) => ({
@@ -99,6 +144,8 @@ export const useEditorStore = create<EditorState>()(
       showSafeArea: false,
       showShortcuts: false,
       clipboard: null,
+      activePresetId: null,
+      showProfileGrid: false,
       contextMenu: null,
       undoStack: {},
       redoStack: {},
@@ -115,7 +162,10 @@ export const useEditorStore = create<EditorState>()(
 
       newPost: (styleId = 'hairline-classic', format = 'feed') => {
         const style = styleById(styleId);
-        const post = { ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now() };
+        const base = { ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now(), followProfile: true };
+        const active = presetById(get().activePresetId);
+        const post = active ? withLook(base, active, fontsAvail()) : base;
+        if (active) setTimeout(() => guardFonts([{ before: base, after: post }]), 0);
         set((s) => ({ posts: [...s.posts, post], currentPostId: post.id, selectedElementId: null, undoStack: { ...s.undoStack, [post.id]: [] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
         return post.id;
       },
@@ -156,7 +206,11 @@ export const useEditorStore = create<EditorState>()(
         const prev = snapshot(post);
         const tex = textureById(style.defaultTextureId);
         const textureConfig: TextureConfig = { tint: tex.defaultTint, intensity: tex.defaultIntensity, scale: tex.defaultScale, blend: tex.defaultBlend };
-        const next: Post = { ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: style.buildElements(post.format) };
+        const fresh: Post = { ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: style.buildElements(post.format), presetId: null };
+        // keep the post's look: the profile preset (or its own override) is applied on top of the new layout
+        const look = post.followProfile === false ? presetById(post.presetId) : presetById(get().activePresetId);
+        const next = look ? withLook(fresh, look, fontsAvail()) : fresh;
+        if (look) setTimeout(() => guardFonts([{ before: fresh, after: next }]), 0);
         set((s) => ({
           posts: s.posts.map((p) => (p.id === post.id ? next : p)),
           selectedElementId: null,
@@ -191,7 +245,9 @@ export const useEditorStore = create<EditorState>()(
         const post = get().currentPost();
         if (!post) return;
         const prev = snapshot(post);
-        const next = { ...post, palette: { ...post.palette, ...patch } };
+        // elements drawn in a palette colour follow the change (e.g. every ink-coloured text when Ink changes)
+        const palette = { ...post.palette, ...patch };
+        const next = { ...post, palette, elements: recolorElements(post.elements, post.palette, palette) };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
       },
       updatePost: (patch) => {
@@ -201,6 +257,36 @@ export const useEditorStore = create<EditorState>()(
         const next = { ...post, ...patch };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
       },
+
+      setActivePreset: (id) => {
+        const preset = presetById(id);
+        const avail = fontsAvail();
+        const pairs: { before: Post; after: Post }[] = [];
+        set((s) => {
+          const undoStack = { ...s.undoStack };
+          const posts = s.posts.map((p) => {
+            if (p.followProfile === false) return p; // this post keeps its own look
+            undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)];
+            const after = withLook(p, preset, avail);
+            pairs.push({ before: p, after });
+            return after;
+          });
+          return { activePresetId: preset?.id ?? null, posts, undoStack };
+        });
+        guardFonts(pairs);
+        fetch('/api/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activePresetId: preset?.id ?? null }) }).catch(() => {});
+      },
+      setPostLook: (mode) => {
+        const post = get().currentPost();
+        if (!post) return;
+        const prev = snapshot(post);
+        const next = mode === 'profile'
+          ? withLook({ ...post, followProfile: true }, presetById(get().activePresetId), fontsAvail())
+          : withLook({ ...post, followProfile: false }, mode === 'style' ? null : presetById(mode), fontsAvail());
+        set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
+        guardFonts([{ before: post, after: next }]);
+      },
+      setShowProfileGrid: (b) => set({ showProfileGrid: b }),
 
       updateElement: (id, patch, opts) => {
         const post = get().currentPost();
@@ -272,7 +358,9 @@ export const useEditorStore = create<EditorState>()(
         if (!post) return;
         const style = styleById(post.styleId);
         const prev = snapshot(post);
-        const next = { ...post, elements: style.buildElements(post.format) };
+        const fresh = { ...post, palette: { ...style.palette }, elements: style.buildElements(post.format) };
+        const look = post.followProfile === false ? presetById(post.presetId) : presetById(get().activePresetId);
+        const next = look ? withLook(fresh, look, fontsAvail()) : withLook(fresh, null, null);
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), selectedElementId: null, undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
       },
       bringToFront: (id) => {
@@ -379,7 +467,11 @@ export const useEditorStore = create<EditorState>()(
 // Bootstrap: load posts from disk; if the folder is empty, start with one post.
 export async function ensureBootstrap() {
   const { hydrateFromDisk } = await import('./sync');
-  await hydrateFromDisk();
+  await Promise.all([
+    hydrateFromDisk(),
+    useFonts.getState().loaded ? null : useFonts.getState().load().catch(() => {}),
+    fetch('/api/profile').then((r) => r.json()).then((p) => useEditorStore.setState({ activePresetId: p.activePresetId ?? null })).catch(() => {}),
+  ]);
   const s = useEditorStore.getState();
   if (s.posts.length === 0) {
     const first = STYLE_PRESETS[0];

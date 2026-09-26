@@ -18,6 +18,7 @@ import { FontPicker } from './FontPicker';
 import { QAList } from './QAList';
 import { STYLE_PRESETS } from '@/lib/styles/presets';
 import { TEXTURES } from '@/lib/styles/textures';
+import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
 import { FORMAT_DIMENSIONS, AnyElement, TextElement, PostFormat, TextAlign, BaytLayout, Post } from '@/lib/editor/types';
 
 function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
@@ -110,6 +111,8 @@ const PostInspector: React.FC = () => {
   const updateTextureConfig = useEditorStore((s) => s.updateTextureConfig);
   const updatePalette = useEditorStore((s) => s.updatePalette);
   const resetLayout = useEditorStore((s) => s.resetLayout);
+  const setPostLook = useEditorStore((s) => s.setPostLook);
+  const activePresetId = useEditorStore((s) => s.activePresetId);
 
   const paletteSwatches = [post.palette.paper, post.palette.ink, post.palette.accent, post.palette.muted, post.palette.panel || 'transparent'].filter(Boolean);
 
@@ -137,6 +140,17 @@ const PostInspector: React.FC = () => {
           <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={resetLayout}>
             <RotateCcw className="h-3 w-3 mr-1.5" /> Reset layout
           </Button>
+        </Section>
+
+        <Section title="Look">
+          <Select value={post.followProfile === false ? (post.presetId ?? 'style') : 'profile'} onValueChange={setPostLook}>
+            <SelectTrigger data-testid="post-look" className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="profile"><span className="text-xs">Follow profile ({presetById(activePresetId)?.name ?? 'style colours'})</span></SelectItem>
+              {PROFILE_PRESETS.map((p) => <SelectItem key={p.id} value={p.id}><span className="text-xs">{p.name} — this post only</span></SelectItem>)}
+              <SelectItem value="style"><span className="text-xs">Style colours — this post only</span></SelectItem>
+            </SelectContent>
+          </Select>
         </Section>
 
         <Section title="Style">
@@ -290,7 +304,7 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       </Row>
       <div className="text-[10px] text-[var(--studio-muted)] leading-relaxed bg-black/[0.02] rounded p-2">
         <div className="font-semibold mb-0.5">Style part of the text</div>
-        Double-click the text on the canvas, select words, use the toolbar. Or type: ==highlight== · *accent* · **bold** · [[tag]] · {muted|colour}
+        Double-click the text on the canvas, select words, use the toolbar. Or type: ==highlight== · *accent* · **bold** · [[tag]] · {'{muted|colour}'}
       </div>
       <div className="space-y-1.5">
         <Label className="text-[11px] text-[var(--studio-muted)]">Font</Label>

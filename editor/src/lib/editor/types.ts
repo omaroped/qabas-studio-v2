@@ -120,6 +120,8 @@ export interface Post {
   textureConfig: TextureConfig;
   palette: Palette;
   elements: AnyElement[];
+  presetId?: string | null;   // profile preset whose look this post has (null = the style's own colours)
+  followProfile?: boolean;    // false = this post keeps its own look when the profile preset changes
 }
 
 export interface StylePreset {

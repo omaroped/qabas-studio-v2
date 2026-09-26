@@ -28,6 +28,12 @@ Fonts come only from the folders listed in `studio.config.json`:
   Cairo, Markazi Text, El Messiri, Lateef, Inter, Geist — all SIL Open Font License).
 - Added new fonts? Press the ↻ button in the font picker to rescan.
 
+## Editing (Stage 2)
+
+- **Move / resize / rotate:** drag the element, its 8 handles (Shift on a corner keeps proportions), or the top knob (Shift = 15° steps). Snaps to the centre, edges, safe margins and other elements (hold Alt to turn snapping off). Arrow keys nudge 2px, Shift+Arrow 20px.
+- **Style part of a text:** double-click the text on the canvas (the word under the pointer is selected), select words, and use the toolbar: bold, accent, highlight, tag, palette colours, clear. Esc or clicking away saves.
+- **Profile look (presets):** the palette icon on the left. One preset (palette + fonts + texture) applies to every post; a post can keep its own look under **Look** on the right. **Grid** shows the profile as Instagram does. Presets live in `src/lib/styles/profilePresets.ts`; the active one is saved in `data/profile.json`.
+
 ## Where things are saved
 
 | What | Where |

@@ -223,6 +223,23 @@ export const TEXTURES: TexturePreset[] = [
   },
 ];
 
+// Dot grid from the old social-studio presets (Warm Paper & Ink, Editorial Mono).
+TEXTURES.push({
+  id: 'dot-grid',
+  name: 'Dot Grid',
+  category: 'pattern',
+  defaultIntensity: 0.35,
+  defaultScale: 1,
+  defaultTint: '#8A8070',
+  defaultBlend: 'multiply',
+  build: (w, h, tint, intensity, scale) => {
+    const step = 24 * scale, r = Math.max(0.6, 1.1 * scale);
+    let dots = '';
+    for (let y = step / 2; y < h; y += step) for (let x = step / 2; x < w; x += step) dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g fill="${rgba(tint, Math.min(1, intensity))}">${dots}</g></svg>`;
+  },
+});
+
 export function textureById(id: string): TexturePreset {
   return TEXTURES.find((t) => t.id === id) || TEXTURES[0];
 }

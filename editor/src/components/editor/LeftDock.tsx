@@ -4,10 +4,11 @@ import React, { useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Plus, Trash2, Download, Copy, Image as ImageIcon } from 'lucide-react';
+import { Plus, Trash2, Download, Copy, Grid3x3 } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
 import { STYLE_PRESETS, styleById } from '@/lib/styles/presets';
-import { TEXTURES, textureById } from '@/lib/styles/textures';
+import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
+import { withLook } from '@/lib/styles/look';
 import { FORMAT_DIMENSIONS, Post, PostFormat } from '@/lib/editor/types';
 import { makePost } from '@/lib/editor/elements';
 import { StaticCanvas } from './StaticCanvas';
@@ -99,69 +100,90 @@ export const StylesPanel: React.FC = () => {
   );
 };
 
-// ─────────────────────────────── Presets (palette + textures) ───────────────────────────────
+// ─────────────────────────────── Profile presets (the look of the whole profile) ───────────────────────────────
 export const PresetsPanel: React.FC = () => {
   const post = useEditorStore((s) => s.currentPost());
-  const applyTexture = useEditorStore((s) => s.applyTexture);
-  const updateTextureConfig = useEditorStore((s) => s.updateTextureConfig);
-  const updatePalette = useEditorStore((s) => s.updatePalette);
+  const activePresetId = useEditorStore((s) => s.activePresetId);
+  const setActivePreset = useEditorStore((s) => s.setActivePreset);
+  const setShowProfileGrid = useEditorStore((s) => s.setShowProfileGrid);
+  const posts = useEditorStore((s) => s.posts);
+  const following = posts.filter((p) => p.followProfile !== false).length;
 
   if (!post) return <div className="p-4 text-xs text-[var(--studio-muted)]">No post selected.</div>;
+  const options: { id: string | null; name: string; nameAr?: string; description: string; palette: Post['palette'] }[] = [
+    { id: null, name: 'Style colours', description: 'Each post keeps the colours of its style.', palette: styleById(post.styleId).palette },
+    ...PROFILE_PRESETS.map((p) => ({ id: p.id, name: p.name, nameAr: p.nameAr, description: p.description, palette: p.palette })),
+  ];
 
   return (
     <div className="h-full flex flex-col">
-      <PanelHeader title="Presets" subtitle="Textures & palettes" />
+      <PanelHeader title="Profile look" subtitle={`Palette + fonts + texture for ${following} of ${posts.length} posts`}
+        action={<Button data-testid="open-profile-grid" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowProfileGrid(true)}><Grid3x3 className="h-3 w-3 mr-1" /> Grid</Button>} />
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
-        <div className="p-3 space-y-4">
-          <div>
-            <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] mb-2">Textures</div>
-            <div className="grid grid-cols-2 gap-2">
-              {TEXTURES.map((t) => {
-                const svg = t.build(80, 80, t.defaultTint, t.defaultIntensity, t.defaultScale, t.defaultBlend);
-                const url = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-                return (
-                  <button key={t.id} onClick={() => applyTexture(t.id)} className={`rounded-md border ${post.textureId === t.id ? 'border-black ring-1 ring-black/10' : 'border-[var(--studio-border)]'} overflow-hidden bg-white text-left`}>
-                    <div className="aspect-square" style={{ backgroundImage: `url("${url}")`, backgroundSize: 'cover', background: '#f5f5f0' }}>
-                      <div style={{ width: '100%', height: '100%', backgroundImage: `url("${url}")`, backgroundSize: '100% 100%' }} />
-                    </div>
-                    <div className="px-1.5 py-1 text-[10px] font-medium">{t.name}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] mb-2">Texture tuning</div>
-            <div className="space-y-2 bg-white rounded-md border border-[var(--studio-border)] p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] text-[var(--studio-muted)]">Intensity</span>
-                <input type="range" min={0} max={100} value={Math.round(post.textureConfig.intensity * 100)} onChange={(e) => updateTextureConfig({ intensity: parseInt(e.target.value) / 100 })} className="studio-range w-32" />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] text-[var(--studio-muted)]">Scale</span>
-                <input type="range" min={25} max={400} value={Math.round(post.textureConfig.scale * 100)} onChange={(e) => updateTextureConfig({ scale: parseInt(e.target.value) / 100 })} className="studio-range w-32" />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] text-[var(--studio-muted)]">Tint</span>
-                <input type="color" value={post.textureConfig.tint} onChange={(e) => updateTextureConfig({ tint: e.target.value })} className="h-6 w-8 rounded border border-[var(--studio-border)]" />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] mb-2">Palette swatches</div>
-            <div className="space-y-1.5 bg-white rounded-md border border-[var(--studio-border)] p-3">
-              {(['paper', 'ink', 'accent', 'muted', 'panel'] as const).map((key) => (
-                <div key={key} className="flex items-center justify-between">
-                  <span className="text-[11px] text-[var(--studio-muted)] capitalize">{key}</span>
-                  <input type="color" value={(post.palette as any)[key] || '#888888'} onChange={(e) => updatePalette({ [key]: e.target.value } as any)} className="h-6 w-8 rounded border border-[var(--studio-border)]" />
+        <div className="p-3 space-y-2.5">
+          {options.map((o) => {
+            const preview = withLook(post, presetById(o.id), null);
+            const active = (activePresetId ?? null) === o.id;
+            return (
+              <button key={o.id ?? 'style'} data-testid={`preset-${o.id ?? 'style'}`} onClick={() => setActivePreset(o.id)}
+                className={`w-full flex gap-2.5 rounded-lg border p-2 text-left bg-white ${active ? 'border-black ring-1 ring-black/10' : 'border-[var(--studio-border)] hover:border-neutral-400'}`}>
+                <div className="shrink-0 overflow-hidden rounded" style={{ width: 64 }}><StaticCanvas post={preview} width={64} /></div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-semibold truncate">{o.name}</span>
+                    {active && <span className="text-[9px] uppercase tracking-wider bg-black text-white rounded px-1.5 py-0.5">Active</span>}
+                  </div>
+                  {o.nameAr && <div dir="rtl" className="text-[11px] text-[var(--studio-muted)]">{o.nameAr}</div>}
+                  <p className="text-[10px] text-[var(--studio-muted)] mt-0.5 leading-snug line-clamp-2">{o.description}</p>
+                  <div className="flex items-center gap-1 mt-1.5">
+                    {[o.palette.paper, o.palette.ink, o.palette.accent, o.palette.muted].map((c, i) => <span key={i} className="h-3 w-3 rounded-full border border-black/10" style={{ background: c }} />)}
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
+              </button>
+            );
+          })}
+          <p className="text-[10px] text-[var(--studio-muted)] leading-relaxed px-1">
+            A post can keep its own look: select nothing on the canvas and choose it under <b>Look</b> on the right.
+          </p>
         </div>
       </ScrollArea>
+    </div>
+  );
+};
+
+// Instagram profile grid preview: every post, 3 per row, cropped to the 3:4 grid tile.
+export const ProfileGrid: React.FC = () => {
+  const show = useEditorStore((s) => s.showProfileGrid);
+  const setShow = useEditorStore((s) => s.setShowProfileGrid);
+  const posts = useEditorStore((s) => s.posts);
+  const selectPost = useEditorStore((s) => s.selectPost);
+  if (!show) return null;
+  const ordered = [...posts].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)); // newest first, like Instagram
+  const W = 150, H = 200;
+  return (
+    <div className="fixed inset-0 z-[900] bg-black/60 flex items-center justify-center" onClick={() => setShow(false)}>
+      <div data-testid="profile-grid" className="bg-white rounded-xl shadow-2xl max-h-[88vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="px-4 py-3 border-b border-[var(--studio-border)] flex items-center justify-between">
+          <div><div className="text-sm font-semibold">Profile grid</div><div className="text-[10px] text-[var(--studio-muted)]">{posts.length} posts · newest first · 3:4 tiles as Instagram shows them</div></div>
+          <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShow(false)}>Close</Button>
+        </div>
+        <div className="overflow-y-auto studio-scroll p-3">
+          <div className="grid grid-cols-3 gap-[3px]" style={{ width: W * 3 + 6 }}>
+            {ordered.map((p) => {
+              const d = FORMAT_DIMENSIONS[p.format];
+              const k = Math.max(W / d.w, H / d.h); // cover the tile
+              return (
+                <button key={p.id} data-testid="grid-cell" title={p.title} onClick={() => { selectPost(p.id); setShow(false); }}
+                  className="relative overflow-hidden bg-neutral-100" style={{ width: W, height: H }}>
+                  <div className="absolute" style={{ left: (W - d.w * k) / 2, top: (H - d.h * k) / 2 }}>
+                    <StaticCanvas post={p} width={d.w * k} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

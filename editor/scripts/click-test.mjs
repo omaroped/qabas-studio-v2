@@ -235,6 +235,25 @@ await waitFor(() => pEl().text.endsWith(' نُور'));
 check('Typing directly on the canvas is saved when you press Esc', pEl().text.endsWith(' نُور'), pEl().text.slice(-20));
 await p.keyboard.press('Control+z'); await settle();
 
+// ── Stage 2: profile presets ────────────────────────────────────────────
+await p.keyboard.press('Escape'); await settle(300);
+await p.evaluate(() => window.__studio.getState().setLeftDock('presets')); await settle(500);
+const sL0 = await snap('19-before-preset');
+await p.getByTestId('preset-midnight-brass').click(); await settle(1500);
+await waitFor(() => disk(created.id).palette.paper === '#0B1322');
+const sL1 = await snap('20-midnight-brass');
+const dk = disk(created.id);
+check('Choosing a profile preset recolours the post (paper, text) and saves it', dk.palette.paper === '#0B1322' && dk.presetId === 'midnight-brass' && sL1 !== sL0 && (await qa()).length === 0,
+  `paper ${dk.palette.paper}, bayt ${dk.elements.find((e) => e.id === vid).color}`);
+await p.getByTestId('open-profile-grid').click(); await settle(1000);
+const cells = await p.getByTestId('grid-cell').count(), nPosts = await p.evaluate(() => window.__studio.getState().posts.length);
+await p.screenshot({ path: `${SHOTS}/21-profile-grid.png` });
+check('Profile grid preview shows every post', cells === nPosts && cells > 0, `${cells} tiles / ${nPosts} posts`);
+await p.getByRole('button', { name: 'Close' }).click(); await settle(300);
+await p.getByTestId('preset-style').click(); await settle(1200);
+await waitFor(() => disk(created.id).palette.paper === '#FAF3E8');
+check('“Style colours” brings back the style’s own palette', disk(created.id).palette.paper === '#FAF3E8', disk(created.id).palette.paper);
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

@@ -8,7 +8,7 @@ import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard } from 'l
 const ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
   { id: 'posts', icon: <FileText className="h-4 w-4" />, label: 'Posts' },
   { id: 'styles', icon: <LayoutTemplate className="h-4 w-4" />, label: 'Styles' },
-  { id: 'presets', icon: <Palette className="h-4 w-4" />, label: 'Presets' },
+  { id: 'presets', icon: <Palette className="h-4 w-4" />, label: 'Profile look (presets)' },
   { id: 'layers', icon: <Layers className="h-4 w-4" />, label: 'Layers' },
   { id: 'render', icon: <Download className="h-4 w-4" />, label: 'Render' },
 ];
