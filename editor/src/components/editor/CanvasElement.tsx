@@ -178,7 +178,7 @@ export const CanvasElement: React.FC<Props> = ({
         onTextChange={(id, text) => { updateElement(id, { text } as Partial<AnyElement>); setEditing(false); }}
       />
       {selected && !editing && (
-        <div className="absolute -top-5 left-0 text-[10px] font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5">
+        <div data-editor-only className="absolute -top-5 left-0 text-[10px] font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5">
           <span>{element.type}</span>
           {element.locked && <span title="Locked" className="text-amber-600">🔒</span>}
         </div>

@@ -44,10 +44,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function NumberField({ value, onChange, step = 0.1, min, max, suffix }: { value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; suffix?: string }) {
+function NumberField({ value, onChange, step = 0.1, min, max, suffix, testId }: { value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; suffix?: string; testId?: string }) {
   return (
     <div className="flex items-center gap-1 w-24">
       <Input
+        data-testid={testId}
         type="number"
         value={Number.isFinite(value) ? Math.round(value * 100) / 100 : 0}
         step={step}
@@ -156,7 +157,7 @@ const PostInspector: React.FC = () => {
 
         <Section title="Texture">
           <Select value={post.textureId} onValueChange={applyTexture}>
-            <SelectTrigger className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger data-testid="texture-select" className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {TEXTURES.map((t) => (
                 <SelectItem key={t.id} value={t.id}><span className="text-xs">{t.name}</span></SelectItem>
@@ -280,7 +281,7 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
     <Section title="Typography">
       {overflowWarning}
       <Row label="Content">
-        <Textarea
+        <Textarea data-testid="content-input"
           value={element.text}
           onChange={(e) => updateElement(element.id, { text: e.target.value } as Partial<AnyElement>)}
           className="text-xs min-h-[64px] w-full"
@@ -306,7 +307,7 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       <Row label="Size">
         <div className="flex items-center gap-2 w-40">
           <Slider value={[element.fontSize]} min={8} max={300} step={1} onValueChange={([v]) => updateElement(element.id, { fontSize: v, fontSizeAuto: false } as Partial<AnyElement>)} className="flex-1" disabled={element.fontSizeAuto} />
-          <NumberField value={element.fontSize} onChange={(v) => updateElement(element.id, { fontSize: v, fontSizeAuto: false } as Partial<AnyElement>)} step={1} min={8} max={300} />
+          <NumberField testId="size-input" value={element.fontSize} onChange={(v) => updateElement(element.id, { fontSize: v, fontSizeAuto: false } as Partial<AnyElement>)} step={1} min={8} max={300} />
         </div>
       </Row>
       <Row label="Line H">
@@ -349,7 +350,7 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       {element.type === 'verse' && (
         <Row label="Bayt">
           <Select value={(element as any).baytLayout || 'stacked'} onValueChange={(v) => updateElement(element.id, { baytLayout: v as BaytLayout } as Partial<AnyElement>)}>
-            <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
+            <SelectTrigger data-testid="bayt-select" className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="stacked">Stacked (sadr / ajuz)</SelectItem>
               <SelectItem value="side-by-side">Side-by-side (diwan)</SelectItem>

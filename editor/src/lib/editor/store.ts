@@ -113,7 +113,7 @@ export const useEditorStore = create<EditorState>()(
         return post.elements.find((e) => e.id === get().selectedElementId) || null;
       },
 
-      newPost: (styleId = 'hairline-classic', format = 'square') => {
+      newPost: (styleId = 'hairline-classic', format = 'feed') => {
         const style = styleById(styleId);
         const post = { ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now() };
         set((s) => ({ posts: [...s.posts, post], currentPostId: post.id, selectedElementId: null, undoStack: { ...s.undoStack, [post.id]: [] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
@@ -388,3 +388,6 @@ export async function ensureBootstrap() {
     s.selectPost(s.posts[0].id);
   }
 }
+
+// Exposed for automated click-tests (read-only use).
+if (typeof window !== 'undefined') (window as unknown as { __studio: typeof useEditorStore }).__studio = useEditorStore;

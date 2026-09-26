@@ -16,7 +16,7 @@ const RAW_PRESETS: StylePreset[] = [
     name: 'Hairline Classic',
     refId: '01',
     description: 'Paper with two hairlines bracketing a small centered label, classical Naskh verse with tashkeel, poet name flanked by dots, bottom hairline + handle.',
-    defaultFormat: 'square',
+    defaultFormat: 'feed',
     defaultTextureId: 'laid-paper',
     palette: { paper: '#F2F0EB', ink: '#3A3A3A', accent: '#3A3A3A', muted: '#9A9A9A' },
     notes: 'No accent color by design; only grays used.',
@@ -47,7 +47,7 @@ const RAW_PRESETS: StylePreset[] = [
     description: 'Beige paper with a soft highlighter bar behind key phrases, justified Naskh paragraph with «» quotes, long hairline attribution, logo right.',
     defaultFormat: 'feed',
     defaultTextureId: 'cotton-paper',
-    palette: { paper: '#EFEADF', ink: '#2B2B2B', accent: '#E9D9A6', muted: '#8A8275' },
+    palette: { paper: '#EFEADF', ink: '#2B2B2B', accent: '#B8862B', muted: '#8A8275', highlight: '#E6D194' },
     buildElements: (_f) => {
       const ink = '#2B2B2B';
       return [
@@ -123,7 +123,7 @@ const RAW_PRESETS: StylePreset[] = [
     name: 'Bold Hook',
     refId: '04',
     description: 'Sand cover. Thick black rule across the top with small label under it right. Giant ultra-heavy display headline with one phrase in burnt-orange accent. Bold smaller second line. Two stacked decorative bars bottom-left, bottom hairline with counter + handle.',
-    defaultFormat: 'square',
+    defaultFormat: 'feed',
     defaultTextureId: 'cotton-paper',
     palette: { paper: '#E6DAC3', ink: '#1A1A1A', accent: '#C4562C', muted: '#8A7E62' },
     buildElements: (_f) => {
@@ -151,7 +151,7 @@ const RAW_PRESETS: StylePreset[] = [
     name: 'Proverb Cover',
     refId: '09',
     description: 'Cream paper, dark brown-black ink. Top-right number badge (dark box + light number). Giant calligraphic display headline with kashida + tashkeel and closing » mark. Small subtitle. Attribution as inverted tag. Footer copyright + dots.',
-    defaultFormat: 'square',
+    defaultFormat: 'feed',
     defaultTextureId: 'cotton-paper',
     palette: { paper: '#F7EEDD', ink: '#2A1E1A', accent: '#2A1E1A', muted: '#8A7E62' },
     buildElements: (_f) => {
@@ -204,7 +204,7 @@ const RAW_PRESETS: StylePreset[] = [
     name: 'Calligraphy Showcase',
     refId: '14',
     description: 'Stone-gray paper with visible grain, navy ink. Stacked calligraphic composition, each line its own row. Small signature under it. Top-right brand label with hairline extending left. Bottom-left handle with hairline extending right. Image/SVG slot for own calligraphy.',
-    defaultFormat: 'square',
+    defaultFormat: 'feed',
     defaultTextureId: 'stone-paper',
     palette: { paper: '#ECECEC', ink: '#1F3B6B', accent: '#1F3B6B', muted: '#7A8AA0' },
     buildElements: (_f) => {
@@ -230,7 +230,7 @@ const RAW_PRESETS: StylePreset[] = [
     name: 'Calligraphic Watermark',
     refId: '16',
     description: 'Cream paper, black ink, warm brown prose. Huge faint calligraphic letters cropped by edges. Verse in two large lines with tashkeel + generous gap, ".." separator, short brown prose with bold words, "* name" attribution. Round logo bottom-left with handle.',
-    defaultFormat: 'square',
+    defaultFormat: 'feed',
     defaultTextureId: 'calligraphic-watermark',
     palette: { paper: '#F8F4EE', ink: '#1A1A1A', accent: '#8A6E54', muted: '#B8A995' },
     buildElements: (_f) => {
@@ -255,7 +255,7 @@ const RAW_PRESETS: StylePreset[] = [
     name: 'Title Over Faded Scene',
     refId: '17',
     description: 'Cover variant of Calligraphic Watermark: one giant title word, dots/diacritics in deep red, red subtitle. Bottom third: image slot fading into background via gradient mask.',
-    defaultFormat: 'square',
+    defaultFormat: 'feed',
     defaultTextureId: 'calligraphic-watermark',
     palette: { paper: '#F8F4EE', ink: '#1A1A1A', accent: '#9E2A1F', muted: '#B8A995' },
     buildElements: (_f) => {
@@ -279,7 +279,7 @@ const RAW_PRESETS: StylePreset[] = [
     name: 'Panel Card',
     refId: '13',
     description: 'Light frosted texture background, centered dark slate panel with white justified text, small diamond markers on panel corners, dots inside panel bottom. Outside: page counter left, name right.',
-    defaultFormat: 'square',
+    defaultFormat: 'feed',
     defaultTextureId: 'frosted-snow',
     palette: { paper: '#E8EDF0', ink: '#2E3944', accent: '#A9B4C0', muted: '#9AA5B0', panel: '#2E3944' },
     buildElements: (_f) => {
@@ -430,6 +430,8 @@ export function normalizeLayout(elements: AnyElement[], format: PostFormat): Any
     if (!TEXT_TYPES.has(e.type)) return e;
     if (e.textAlign === 'left' && e.x < 40) e.x = e.x + e.width / 2;
     if (e.textAlign === 'right' && e.x > 60) e.x = e.x - e.width / 2;
+    // Arabic text reads from the right: a left-aligned Arabic block is mirrored to the right side
+    if (e.textAlign === 'left' && e.text && /[\u0600-\u06FF]/.test(e.text)) { e.textAlign = 'right'; e.x = 100 - e.x; }
     if (!e.text) return e; // empty boxes are decorative panels
     e.width = Math.min(e.width, 100 - 2 * side);
     e.x = Math.min(Math.max(e.x, side + e.width / 2), 100 - side - e.width / 2);

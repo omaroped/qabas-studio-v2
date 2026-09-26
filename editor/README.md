@@ -1,0 +1,68 @@
+# Qabas Studio — Arabic poetry post editor (قَبَس)
+
+A local editor for designing Instagram posts of Arabic poetry and wisdom. Everything runs on your
+computer: your fonts, your posts, your exports.
+
+## Run it
+
+```bash
+npm install        # once
+npm run studio     # opens http://localhost:8765
+```
+
+## Your fonts
+
+Fonts come only from the folders listed in `studio.config.json`:
+
+```json
+{
+  "fontsDirs": ["./fonts", "/home/omar/Desktop/programming/Daily activities/design/assets/fonts"],
+  "favoritesFile": "/home/omar/Desktop/programming/Daily activities/design/assets/fonts/user_favorite_fonts.json",
+  "dataDir": "./data"
+}
+```
+
+- Every font file in those folders is checked: **Arabic + tashkeel**, **Arabic without tashkeel**, or **Latin only**.
+  The font picker groups them that way, favorites first, and previews each font with a vocalized sample.
+- `./fonts` holds a free starter set (Amiri, Scheherazade New, Aref Ruqaa, Reem Kufi, Noto Naskh Arabic,
+  Cairo, Markazi Text, El Messiri, Lateef, Inter, Geist — all SIL Open Font License).
+- Added new fonts? Press the ↻ button in the font picker to rescan.
+
+## Where things are saved
+
+| What | Where |
+|---|---|
+| Posts (autosaved) | `data/posts/<id>.json` — one file per post |
+| Exported PNGs | `data/exports/<date>_<first-words>_<format>_<time>.png` |
+| Deleted posts | moved to `data/_to_delete/` (never destroyed) |
+
+## Quality check (QA)
+
+The editor measures the real canvas after every change. The badge next to **Export PNG** shows
+**Ready**, **notes** (warnings), or **problems**. Problems block export until fixed:
+
+- text that doesn't fit its box, or goes past the edge of the post
+- text inside Instagram's cropped / covered areas (feed: 60px sides, 40px top/bottom; story: 250px top/bottom; reel: 250px top, 400px bottom)
+- a font that cannot draw some characters (e.g. an English-only font on Arabic, or a font without tashkeel)
+- a font that is not in your font folders
+- text overlapping other text
+
+Warnings (don't block): low contrast.
+
+## Test it like a user
+
+With the studio running: `npx playwright install chromium` (once), then `npm run test:click`.
+It creates a post, picks a style, changes font and size, triggers and fixes a QA block, accents a
+word, switches to side-by-side, drags, changes the texture, exports and reloads, and reports
+PASS/FAIL for each step, with screenshots in `data/test-shots/`.
+
+## Layout model (for developers and agents)
+
+- A post = `{ format, styleId, palette, textureId, textureConfig, elements[] }`.
+- Element `x`, `y` are the element **center** in % of the canvas; `width`, `height` in %. This keeps
+  layouts sensible when switching feed ↔ story.
+- `fontSize` is px at a 1080px-wide canvas. With **Auto-fit** on, it is the maximum size; the editor
+  shrinks the text until it truly fits (measured in the browser).
+- A `verse` element holds one or more abyat: lines alternate sadr / ajuz. Layout `stacked` or `side-by-side`.
+- Inline markers in text: `==highlight==`, `*accent*`, `**bold**`, `[[inverted tag]]`.
+- Arabic is always laid out by the browser (never drawn on a canvas), so shaping and tashkeel are correct.

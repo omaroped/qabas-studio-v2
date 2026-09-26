@@ -1,5 +1,9 @@
 {
-  "fontsDirs": ["./fonts"],
-  "favoritesFile": null,
+  "fontsDirs": [
+    "./fonts",
+    "/home/omar/Desktop/programming/Daily activities/design/assets/fonts",
+    "/home/omar/Desktop/programming/Daily activities/social-studio/brand/fonts"
+  ],
+  "favoritesFile": "/home/omar/Desktop/programming/Daily activities/design/assets/fonts/user_favorite_fonts.json",
   "dataDir": "./data"
 }

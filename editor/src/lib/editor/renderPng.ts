@@ -36,13 +36,15 @@ export function downloadDataUrl(dataUrl: string, filename: string) {
 
 /** File name: date_firstwords_format.png (the slug is only ever used here). */
 export function exportFileName(post: Post): string {
-  const d = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const d = now.toISOString().slice(0, 10);
+  const t = now.toTimeString().slice(0, 8).replace(/:/g, '');
   const firstText = post.elements
     .filter((e) => 'text' in e && typeof (e as { text?: string }).text === 'string' && ['verse', 'headline', 'paragraph'].includes(e.type))
     .map((e) => stripMarkers((e as { text: string }).text))
     .find((t) => t.trim().length > 0) ?? post.styleId;
   const slug = firstText.replace(/[ً-ْٰ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').split('-').slice(0, 4).join('-') || 'post';
-  return `${d}_${slug}_${post.format}.png`;
+  return `${d}_${slug}_${post.format}_${t}.png`; // time suffix: a new export never overwrites an older one
 }
 
 export type ExportResult =

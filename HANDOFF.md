@@ -1,0 +1,96 @@
+# HANDOFF — Qabas Social Studio (Arabic poetry post editor)
+
+You are continuing a project planned in a long conversation with Claude on claude.ai. Read this whole file before doing anything. It is the complete brief.
+
+## Who and what
+- User: Omar. Runs an Instagram channel **قَبَس (QABAS, @qab.asa)** of classical Arabic poetry, quotes, word explanations and reflections.
+- Goal: a local, professional **post editor specialized for Arabic poetry**, like Pixel Lab / Canva but for Arabic. Omar designs posts himself in it; later a Google Antigravity agent will also use it to make posts, without writing code.
+- Omar speaks via voice-to-text: interpret charitably. Be concise and honest; show proof, not claims.
+
+## Paths on this laptop (verify they exist first)
+- Workspace root: `/home/omar/Desktop/programming/Daily activities/`
+- Current social-studio (built by the Antigravity agent, Python + templates): `media_and_design_studio/3_poetry_and_reflections/social-studio/` (symlinked at the workspace root as `social-studio`)
+- Omar's font library: `design/assets/fonts/` (274 fonts; favorites in `user_favorite_fonts.json` — also check `omar_favorite_fonts.json`)
+- Reference designs Omar loves: `social-studio/references/inspiration/01.png … 17.png` (ask Omar if missing)
+- Three prior builds Omar downloaded (ask Omar where he saved them):
+  1. `workspace-a83a844d-….tar` — Next.js editor by the Z.ai online agent. **BASE FOR THE NEW BUILD.**
+  2. `workspace-6740f06b-….tar` — Next.js editor by Z.ai. **Do not use**: it draws text on `<canvas>` with custom layout and reverses Arabic word order / breaks letter joining.
+  3. `social_studio_code.zip` — the local Antigravity build (Python). Weak editor, but has the best QA ideas.
+
+## Evaluation already done (don't redo)
+**a83a844d (base):** element model (verse, headline, paragraph, label, logo, seal, footer, image, rule, dots, counter), positions in % of canvas, per-post undo/redo, layers, context menu, shortcuts, 15 styles (`src/lib/styles/presets.ts`), 8 SVG textures (`src/lib/styles/textures.ts`), inline markers (`==highlight==`, `*accent*`, `**bold**`, `[[tag]]`), PNG export via html-to-image. Arabic rendered by the browser DOM → shaping and tashkeel are correct.
+Problems to fix:
+- Fonts come from Google Fonts (`/api/fonts` proxy) — none of Omar's fonts. Must be local.
+- Saves only to localStorage — must save to files on disk.
+- Text overflows the canvas with no block on export (seen in its Coral Glossary screenshot).
+- App layout collapses in places (blank areas below the editor).
+- Never tested: real mouse drag, snapping, image upload, overflow warning.
+- Unused scaffold: Prisma/DB, next-auth, ~40 unused shadcn components, z-ai SDK, mdxeditor, etc.
+
+**Local Python build — ideas to port (not code):** export blocked on overflow; verify every glyph renders with an approved local font (Chrome DevTools `CSS.getPlatformFontsForNode`); story safe zones (nothing in top/bottom 250px; reel bottom 400px); WCAG contrast check; multi-bayt `verses` with split-into-carousel; presets (colors + fonts + texture) switchable profile-wide.
+
+## What went wrong before — and what Omar is tired of
+- Agents reported "Done ✔ PASS" while controls did nothing when Omar clicked them (texture tiles, sliders, bayt toggle, formatting). A critique engine gave every design 50/50. Treat any unproven claim as false.
+- Agents patched instead of rethinking: every new request became another layer of form fields until the UI was cluttered and illogical (settings for elements that aren't visible, fonts chosen by abstract roles).
+- "Technically works" but looks cheap: basic layouts, misaligned elements, wrong fonts, overlapping text, generic AI look. Omar's taste is the 17 references: warm paper, one accent, generous space, tiny wide-tracked Latin labels, big confident Arabic with correct tashkeel, quiet footers.
+- An agent deleted a file of his with `rm`. Never delete; move to `_to_delete/`.
+- Burned lots of tokens on rewrites. Reuse what works; change the smallest thing that fixes the problem.
+- Omar judges by using it for five minutes: new post → pick style → click verse → change font & size → accent a word → drag → texture → export. If that loop isn't smooth, it isn't done.
+
+## What Omar wants from the editor (his words, cleaned up)
+- Click ANY text on the canvas → the right panel shows only THAT element's settings: font (any of his fonts), size, weight, color, line height, letter spacing, alignment, position. No abstract "body/display/meta font" roles.
+- Select part of a text with the mouse → floating mini-toolbar: bold, accent color, highlight, inverted tag, palette colors, clear. Works in every style.
+- Drag to move, handles to resize/rotate, snap guides, arrow-key nudge. Add new text / bayt / image / line / shape.
+- New post flow: choose content type (Poetry, Quote, Word explanation, Story, Question, Carousel cover, Image post) → choose style (visual thumbnails) → edit. A style is only a starter layout; after that everything is editable elements.
+- Bayt layout: stacked or side-by-side (diwan).
+- Backgrounds: color, texture (with intensity/scale/tint/blend that visibly work), optional image with fade mask. Never photos of people by default.
+- Formats: feed 1080×1350 (default), grid 1080×1440, square 1080×1080, story & reel 1080×1920.
+- Calm, professional UI: thin icon rail, canvas center, contextual inspector right. No wall of controls. **No setting may exist that doesn't visibly change something.** Slug is never shown in the UI (only in export filenames).
+- Exports = exactly what the canvas shows.
+
+## STATUS — Stage 1 is DONE (built by Claude on claude.ai, 2026-09-26)
+The editor lives in `editor/` of this project (Next.js 16 + React 19 + zustand). Read `editor/README.md`.
+Built on the a83a844d build, with these changes:
+- Removed Google Fonts; fonts are scanned from `studio.config.json` → `fontsDirs` with fontkit
+  (`src/lib/server/fonts.ts`), classified arabic / arabic-no-tashkeel / latin, served same-origin
+  (`/api/fonts`, `/api/fonts/css`, `/api/fonts/file/[id]`). New `FontPicker` (favorites first, live samples).
+- Posts saved as files `data/posts/<id>.json` with debounced autosave (`src/lib/editor/sync.ts`);
+  browser storage only keeps view preferences. Exports written to `data/exports/` (never overwritten).
+- QA gate (`src/lib/editor/qa.ts`) measures the live DOM: overflow, off-canvas, safe zones per format,
+  real text-on-text overlap, missing glyphs (server checks each character against the font), contrast.
+  Errors block export (`exportCurrentPost` in `renderPng.ts` is the only export path). QA badge + list.
+- FIXED inherited bugs: element x/y are now the CENTER (styles were placed off-canvas before);
+  heuristic auto-fit replaced by real DOM measurement; the stacked/side-by-side bayt toggle
+  actually renders now; highlight colour separate from accent; selected element no longer hidden in
+  exports; editor labels kept out of exports; left panel scrolls; grid format is 1080×1440.
+- Styles: `normalizeLayout()` in `src/lib/styles/presets.ts` keeps text in safe zones, right-aligns
+  Arabic blocks, uses design font size as the auto-fit maximum. Sample bayt is al-Mutanabbi.
+  All 15 styles pass QA (Coral Glossary has 3 low-contrast notes — faithful to the reference).
+- `npm run test:click`: 16-step Playwright test operating the UI like a user — 16/16 PASS.
+
+## Stage 2 — editing experience (NOT started)
+1. Selection handles: resize/rotate with the mouse (use Moveable or similar, installed locally).
+2. Rich in-place editing: double-click to edit on canvas; select part of a text → floating mini
+   toolbar (bold / accent / highlight / tag / palette colors / clear) writing the inline markers.
+3. Add-element toolbar polish; layers panel check; "Apply font to all similar elements".
+4. New-post flow: content type (Poetry, Quote, Word explanation, Story, Question, Carousel cover,
+   Image post) → style thumbnails → editor.
+5. Styles vs references: compare each of the 15 styles with Omar's 17 reference images
+   (`social-studio/references/inspiration/`) and polish spacing/typography. Never copy others'
+   logos, handles, text or illustrations.
+6. Profile presets: one active preset (palette + fonts + texture) for all posts, per-post override;
+   grid preview of the profile.
+7. Inspector audit: every control must visibly change something (remove dead ones). Extend the
+   click-test to cover every new control.
+
+## Rules for you
+- Arabic text is ALWAYS laid out by the browser DOM (`dir="rtl"`, `lang="ar"`, line-height ≥ 1.6). Never draw Arabic with canvas `fillText` or PIL.
+- Commit to git before starting and after each working step (init a repo in `social-studio/` if none exists). Never `rm` Omar's files; move anything obsolete to `_to_delete/`.
+- **Test like a user**: use Playwright to open the running app and click, drag, type, select text. For every control, take before/after screenshots and assert the canvas pixels AND the saved JSON changed. A control that changes nothing = FAIL. Look at the screenshots yourself.
+- Report honestly: Done / Partly done / Not done per item, with screenshots. Never claim success without proof.
+- Keep it simple to run: `npm install` once, then `npm run studio` starts it and opens the browser.
+
+## After the build
+Write `.agents/rules/social-studio.md` (short) and `.agents/skills/social-studio/SKILL.md` for the Antigravity agent: how to run the editor, where posts/styles/presets/fonts live, how to create posts by writing post JSON + rendering, and that it must never modify the editor's source code.
+
+Start by: `cd editor && npm install && npm run studio`, run `npm run test:click` to confirm 16/16 on this laptop, check that Omar's fonts appear in the font picker, then present a short Stage 2 plan and wait for Omar's go.
