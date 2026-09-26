@@ -7,7 +7,7 @@ import { textureById } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
 import { runQA, useQA, SAFE } from '@/lib/editor/qa';
 
-interface Guides { h: number[]; v: number[]; }
+import { Guides } from '@/lib/editor/snap';
 
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -154,6 +154,7 @@ export const Canvas: React.FC = () => {
               setEditing={(b) => setEditingId(b ? el.id : null)}
               palette={post.palette}
               otherElements={post.elements.filter((e) => e.id !== el.id)}
+              safeSidePct={(SAFE[post.format].side / nativeW) * 100}
             />
           ))}
 

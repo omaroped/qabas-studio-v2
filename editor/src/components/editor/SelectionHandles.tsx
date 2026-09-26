@@ -1,0 +1,133 @@
+'use client';
+
+import React, { useRef } from 'react';
+import { AnyElement } from '@/lib/editor/types';
+import { useEditorStore } from '@/lib/editor/store';
+import { snapTargets, snapValue, Guides } from '@/lib/editor/snap';
+
+// Resize (8 handles) and rotate (1 handle) for the selected element.
+// Everything is computed in native canvas px so rotated elements resize along their own axes,
+// then stored back as % of the canvas like the rest of the layout model.
+const HANDLES: { id: string; sx: -1 | 0 | 1; sy: -1 | 0 | 1; cursor: string }[] = [
+  { id: 'nw', sx: -1, sy: -1, cursor: 'nwse-resize' }, { id: 'n', sx: 0, sy: -1, cursor: 'ns-resize' },
+  { id: 'ne', sx: 1, sy: -1, cursor: 'nesw-resize' }, { id: 'e', sx: 1, sy: 0, cursor: 'ew-resize' },
+  { id: 'se', sx: 1, sy: 1, cursor: 'nwse-resize' }, { id: 's', sx: 0, sy: 1, cursor: 'ns-resize' },
+  { id: 'sw', sx: -1, sy: 1, cursor: 'nesw-resize' }, { id: 'w', sx: -1, sy: 0, cursor: 'ew-resize' },
+];
+
+const MIN_PX = 16;
+
+interface Props {
+  element: AnyElement;
+  canvasW: number; canvasH: number;   // native px
+  displayW: number; displayH: number; // on-screen px
+  others: AnyElement[];
+  safeSidePct: number;
+  onGuides: (g: Guides | null) => void;
+}
+
+export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, displayW, others, safeSidePct, onGuides }) => {
+  const updateElement = useEditorStore((s) => s.updateElement);
+  const commitDrag = useEditorStore((s) => s.commitDrag);
+  const scale = displayW / canvasW;
+  const drag = useRef<null | { kind: 'resize' | 'rotate'; sx: number; sy: number; startX: number; startY: number; start: AnyElement; pre: unknown; cx: number; cy: number }>(null);
+
+  const begin = (e: React.PointerEvent, kind: 'resize' | 'rotate', sx = 0, sy = 0) => {
+    e.stopPropagation(); e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    // element centre on screen (for rotation)
+    const node = (e.target as HTMLElement).closest('[data-el-id]') as HTMLElement;
+    const r = node.getBoundingClientRect();
+    drag.current = {
+      kind, sx, sy, startX: e.clientX, startY: e.clientY, start: { ...element },
+      pre: JSON.parse(JSON.stringify(useEditorStore.getState().currentPost())),
+      cx: r.left + r.width / 2, cy: r.top + r.height / 2,
+    };
+  };
+
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    e.stopPropagation();
+    const s = d.start;
+    if (d.kind === 'rotate') {
+      let deg = (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180) / Math.PI + 90;
+      deg = ((deg % 360) + 540) % 360 - 180; // -180..180
+      if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+      else for (const t of [-180, -90, 0, 90, 180]) if (Math.abs(deg - t) < 3) deg = t;
+      updateElement(s.id, { rotation: Math.round(deg * 10) / 10 }, { skipHistory: true });
+      return;
+    }
+    // pointer delta in native px, then into the element's own (rotated) axes
+    const dx = (e.clientX - d.startX) / scale, dy = (e.clientY - d.startY) / scale;
+    const th = (s.rotation * Math.PI) / 180;
+    const lx = dx * Math.cos(th) + dy * Math.sin(th);
+    const ly = -dx * Math.sin(th) + dy * Math.cos(th);
+    const w0 = (s.width / 100) * canvasW, h0 = (s.height / 100) * canvasH;
+    let w = d.sx ? Math.max(MIN_PX, w0 + d.sx * lx) : w0;
+    let h = d.sy ? Math.max(MIN_PX, h0 + d.sy * ly) : h0;
+    if (e.shiftKey && d.sx && d.sy) { // keep proportions on corner handles
+      const k = Math.max(w / w0, h / h0); w = w0 * k; h = h0 * k;
+    }
+    // the opposite edge stays put: centre moves half the growth toward the dragged side, rotated back to canvas axes
+    const hx = (d.sx * (w - w0)) / 2, hy = (d.sy * (h - h0)) / 2;
+    let cx = (s.x / 100) * canvasW + hx * Math.cos(th) - hy * Math.sin(th);
+    let cy = (s.y / 100) * canvasH + hx * Math.sin(th) + hy * Math.cos(th);
+    let wPct = (w / canvasW) * 100, hPct = (h / canvasH) * 100, xPct = (cx / canvasW) * 100, yPct = (cy / canvasH) * 100;
+    const guides: Guides = { h: [], v: [] };
+    if (s.rotation === 0 && !e.altKey) {
+      const t = snapTargets(others, safeSidePct);
+      if (d.sx) { // snap the moving vertical edge
+        const edge = xPct + (d.sx * wPct) / 2, fixed = xPct - (d.sx * wPct) / 2;
+        const sn = snapValue(edge, t.x);
+        if (sn != null) { wPct = Math.abs(sn - fixed); xPct = (sn + fixed) / 2; guides.v.push(sn); }
+      }
+      if (d.sy) {
+        const edge = yPct + (d.sy * hPct) / 2, fixed = yPct - (d.sy * hPct) / 2;
+        const sn = snapValue(edge, t.y);
+        if (sn != null) { hPct = Math.abs(sn - fixed); yPct = (sn + fixed) / 2; guides.h.push(sn); }
+      }
+    }
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    updateElement(s.id, { x: r2(xPct), y: r2(yPct), width: r2(wPct), height: r2(hPct) }, { skipHistory: true });
+    onGuides(guides.h.length || guides.v.length ? guides : null);
+  };
+
+  const end = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    e.stopPropagation();
+    drag.current = null;
+    onGuides(null);
+    try { (e.target as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* already released */ }
+    const now = useEditorStore.getState().currentPost()?.elements.find((x) => x.id === d.start.id);
+    if (now && JSON.stringify(now) !== JSON.stringify(d.start)) commitDrag(d.pre as never);
+  };
+
+  const size = 10 / scale;      // handles stay ~10px on screen at any zoom
+  const stroke = 1.5 / scale;
+  const common: React.CSSProperties = {
+    position: 'absolute', width: size, height: size, background: '#fff', border: `${stroke}px solid #4a90e2`,
+    borderRadius: 2 / scale, transform: 'translate(-50%, -50%)', touchAction: 'none', zIndex: 2,
+  };
+  return (
+    <div data-editor-only style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      {/* rotate stem + knob above the top edge */}
+      <div style={{ position: 'absolute', left: '50%', top: -26 / scale, width: stroke, height: 26 / scale, background: '#4a90e2', transform: 'translateX(-50%)' }} />
+      <div
+        data-handle="rotate"
+        title="Drag to rotate (Shift = 15° steps)"
+        onPointerDown={(e) => begin(e, 'rotate')} onPointerMove={move} onPointerUp={end}
+        style={{ ...common, left: '50%', top: -26 / scale, borderRadius: '50%', cursor: 'grab', pointerEvents: 'auto' }}
+      />
+      {HANDLES.map((h) => (
+        <div
+          key={h.id}
+          data-handle={h.id}
+          onPointerDown={(e) => begin(e, 'resize', h.sx, h.sy)} onPointerMove={move} onPointerUp={end}
+          style={{ ...common, left: `${50 + h.sx * 50}%`, top: `${50 + h.sy * 50}%`, cursor: h.cursor, pointerEvents: 'auto' }}
+        />
+      ))}
+    </div>
+  );
+};

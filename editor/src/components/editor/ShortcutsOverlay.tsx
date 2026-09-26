@@ -17,9 +17,12 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
   {
     group: 'Move & nudge',
     items: [
-      { keys: 'Drag', label: 'Move element (snaps to center & edges)' },
-      { keys: '← ↑ → ↓', label: 'Nudge 0.2%' },
-      { keys: 'Shift + ← ↑ → ↓', label: 'Nudge 1%' },
+      { keys: 'Drag', label: 'Move element (snaps to centre, edges, other elements)' },
+      { keys: 'Alt + drag', label: 'Move / resize without snapping' },
+      { keys: 'Drag a handle', label: 'Resize (Shift on a corner keeps proportions)' },
+      { keys: 'Drag the top knob', label: 'Rotate (Shift = 15° steps)' },
+      { keys: '← ↑ → ↓', label: 'Nudge 2px' },
+      { keys: 'Shift + ← ↑ → ↓', label: 'Nudge 20px' },
       { keys: 'R', label: 'Reset position' },
     ],
   },

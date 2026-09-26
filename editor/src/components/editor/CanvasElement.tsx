@@ -5,8 +5,8 @@ import { AnyElement } from '@/lib/editor/types';
 import { ElementContent } from './ElementContent';
 import { useEditorStore } from '@/lib/editor/store';
 import { useQA } from '@/lib/editor/qa';
-
-interface Guides { h: number[]; v: number[]; }
+import { snapTargets, snapBox, Guides } from '@/lib/editor/snap';
+import { SelectionHandles } from './SelectionHandles';
 
 interface Props {
   element: AnyElement;
@@ -21,13 +21,12 @@ interface Props {
   setEditing: (b: boolean) => void;
   palette: ReturnType<typeof useEditorStore.getState>['posts'][number]['palette'];
   otherElements: AnyElement[]; // for snap targets
+  safeSidePct: number;         // Instagram side margin, as % of canvas width
 }
-
-const SNAP_PCT = 1.2; // snap within 1.2% of target
 
 export const CanvasElement: React.FC<Props> = ({
   element, canvasW, canvasH, displayW, displayH,
-  selected, onSelect, onGuides, editing, setEditing, palette, otherElements,
+  selected, onSelect, onGuides, editing, setEditing, palette, otherElements, safeSidePct,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const dragState = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean; preDrag: any } | null>(null);
@@ -51,17 +50,8 @@ export const CanvasElement: React.FC<Props> = ({
     return mine.some((i) => i.severity === 'error') ? 'error' : mine.length ? 'warning' : null;
   });
 
-  // Snap targets: canvas center (50,50) + centers of other elements
-  const snapTargetsX = React.useMemo(() => {
-    const set = new Set<number>([50, 0, 100]);
-    otherElements.forEach((e) => set.add(e.x));
-    return Array.from(set);
-  }, [otherElements]);
-  const snapTargetsY = React.useMemo(() => {
-    const set = new Set<number>([50, 0, 100]);
-    otherElements.forEach((e) => set.add(e.y));
-    return Array.from(set);
-  }, [otherElements]);
+  // Snap targets: canvas edges/centre/safe margins + edges and centres of other elements
+  const targets = React.useMemo(() => snapTargets(otherElements, safeSidePct), [otherElements, safeSidePct]);
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (editing) return; // let text editing handle its own pointer events
@@ -85,19 +75,19 @@ export const CanvasElement: React.FC<Props> = ({
     let dyPct = (dyScreen / displayH) * 100;
     let newX = ds.origX + dxPct;
     let newY = ds.origY + dyPct;
-    // x/y are the element CENTER (percent of canvas); snap the center to targets
+    // x/y are the element CENTER (percent of canvas); snap its centre or edges to targets (Alt = no snapping)
     const guides: Guides = { h: [], v: [] };
-    for (const t of snapTargetsX) {
-      if (Math.abs(newX - t) < SNAP_PCT) { newX = t; guides.v.push(t); break; }
-    }
-    for (const t of snapTargetsY) {
-      if (Math.abs(newY - t) < SNAP_PCT) { newY = t; guides.h.push(t); break; }
+    if (!e.altKey) {
+      const sx = snapBox(newX, element.width, targets.x), sy = snapBox(newY, element.height, targets.y);
+      newX = sx.center; newY = sy.center;
+      if (sx.guide != null) guides.v.push(sx.guide);
+      if (sy.guide != null) guides.h.push(sy.guide);
     }
     newX = Math.max(0, Math.min(100, newX));
     newY = Math.max(0, Math.min(100, newY));
     moveElement(element.id, newX - element.x, newY - element.y);
     onGuides(guides);
-  }, [displayW, displayH, element.id, element.x, element.y, element.width, element.height, moveElement, onGuides, snapTargetsX, snapTargetsY]);
+  }, [displayW, displayH, element.id, element.x, element.y, element.width, element.height, moveElement, onGuides, targets]);
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {
     const ds = dragState.current;
@@ -112,11 +102,12 @@ export const CanvasElement: React.FC<Props> = ({
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (editing) return;
     if (!selected) return;
-    const step = e.shiftKey ? 1 : 0.2;
-    if (e.key === 'ArrowLeft') { e.preventDefault(); nudgeElement(element.id, -step, 0); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); nudgeElement(element.id, step, 0); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); nudgeElement(element.id, 0, -step); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); nudgeElement(element.id, 0, step); }
+    // nudge 2px (Shift: 20px) of the real 1080px canvas, stored as %
+    const px = e.shiftKey ? 20 : 2, sx = (px / canvasW) * 100, sy = (px / canvasH) * 100;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); nudgeElement(element.id, -sx, 0); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); nudgeElement(element.id, sx, 0); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); nudgeElement(element.id, 0, -sy); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); nudgeElement(element.id, 0, sy); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeElement(element.id); }
     else if (e.key === 'Escape') { selectElement(null); setEditing(false); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateElement(element.id); }
@@ -126,7 +117,7 @@ export const CanvasElement: React.FC<Props> = ({
     else if (e.key.toLowerCase() === 'h' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleHidden(element.id); }
     else if (e.key.toLowerCase() === 'r' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); resetElementPosition(element.id); }
     else if (e.key === 'Enter' && element.type !== 'image' && element.type !== 'rule' && element.type !== 'dots') { e.preventDefault(); setEditing(true); }
-  }, [editing, selected, element.id, element.type, nudgeElement, removeElement, selectElement, setEditing, duplicateElement, copyElement, pasteElement, toggleLock, toggleHidden, resetElementPosition]);
+  }, [editing, selected, element.id, element.type, canvasW, canvasH, nudgeElement, removeElement, selectElement, setEditing, duplicateElement, copyElement, pasteElement, toggleLock, toggleHidden, resetElementPosition]);
 
   const onDoubleClick = useCallback(() => {
     if (element.type === 'image' || element.type === 'rule' || element.type === 'dots') return;
@@ -177,8 +168,11 @@ export const CanvasElement: React.FC<Props> = ({
         editing={editing}
         onTextChange={(id, text) => { updateElement(id, { text } as Partial<AnyElement>); setEditing(false); }}
       />
+      {selected && !editing && !element.locked && (
+        <SelectionHandles element={element} canvasW={canvasW} canvasH={canvasH} displayW={displayW} displayH={displayH} others={otherElements} safeSidePct={safeSidePct} onGuides={onGuides} />
+      )}
       {selected && !editing && (
-        <div data-editor-only className="absolute -top-5 left-0 text-[10px] font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5">
+        <div data-editor-only className="absolute left-0 font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5" style={{ fontSize: 10 * canvasW / displayW, top: -16 * canvasW / displayW }}>
           <span>{element.type}</span>
           {element.locked && <span title="Locked" className="text-amber-600">🔒</span>}
         </div>

@@ -268,7 +268,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
 
         <div className="px-4 py-3 text-[10px] text-[var(--studio-muted)] leading-relaxed border-t border-[var(--studio-border)]">
           <div className="font-semibold mb-1 text-[var(--studio-muted)]">Shortcuts</div>
-          Drag to move · Arrow keys nudge (1%) · Shift+Arrow 10% · Enter edits text · Ctrl+D duplicate · Delete removes · Ctrl+Z undo
+          Drag to move · Handles resize (Shift keeps proportions) · Top knob rotates · Arrow keys nudge 2px, Shift+Arrow 20px · Alt while dragging turns snapping off · Double-click edits text · Ctrl+D duplicate · Delete removes · Ctrl+Z undo
         </div>
       </ScrollArea>
     </aside>

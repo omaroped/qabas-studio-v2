@@ -149,6 +149,55 @@ await p.reload({ waitUntil: 'networkidle' }); await settle(1500);
 const after = await p.evaluate((id) => window.__studio.getState().posts.find((x) => x.id === id), created.id);
 check('After reload the post is loaded back from disk', !!after && after.elements.find((e) => e.id === vid)?.baytLayout === 'side-by-side');
 
+// ── Stage 2: handles ────────────────────────────────────────────────────
+const vEl = () => disk(created.id).elements.find((e) => e.id === vid);
+const center = async (loc) => { const bb = await loc.boundingBox(); return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 }; };
+async function dragFrom(loc, dx, dy, { hold } = {}) {
+  const c = await center(loc);
+  await p.mouse.move(c.x, c.y); await p.mouse.down();
+  await p.mouse.move(c.x + dx, c.y + dy, { steps: 10 });
+  const during = hold ? await hold() : null;
+  await p.mouse.up(); await settle(); return during;
+}
+
+// 15. Resize with the right-edge handle: the box gets wider, its left edge stays put
+await verse.click(); await settle(300);
+const r0 = vEl(), sR0 = await snap('11-before-resize');
+await dragFrom(p.locator('[data-handle="e"]'), -70, 0);
+await waitFor(() => vEl().width < r0.width - 3);
+const r1 = vEl(), sR1 = await snap('12-resized');
+const leftEdge0 = r0.x - r0.width / 2, leftEdge1 = r1.x - r1.width / 2;
+check('Dragging a side handle resizes the box (opposite edge stays put) and saves it', r1.width < r0.width - 3 && Math.abs(leftEdge1 - leftEdge0) < 0.6 && sR1 !== sR0,
+  `width ${r0.width.toFixed(1)} -> ${r1.width.toFixed(1)}, left edge ${leftEdge0.toFixed(1)} -> ${leftEdge1.toFixed(1)}`);
+
+// 16. Rotate with the top knob, then undo
+const vb = await verse.boundingBox();
+const knob = await center(p.locator('[data-handle="rotate"]'));
+await p.mouse.move(knob.x, knob.y); await p.mouse.down();
+await p.mouse.move(vb.x + vb.width + 40, vb.y + vb.height / 2, { steps: 10 }); await p.mouse.up(); await settle();
+await waitFor(() => Math.abs(vEl().rotation) > 10);
+const rot = vEl().rotation, sR2 = await snap('13-rotated');
+await p.keyboard.press('Control+z'); await settle();
+await waitFor(() => vEl().rotation === 0);
+check('Dragging the top knob rotates the element; Ctrl+Z puts it back', Math.abs(rot) > 10 && sR2 !== sR1 && vEl().rotation === 0, `rotation ${rot}° -> ${vEl().rotation}°`);
+
+// 17. Arrow keys nudge 2px (Shift 20px)
+const n0 = vEl().x;
+await verse.focus();
+for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowLeft');
+await p.keyboard.press('Shift+ArrowLeft'); await settle();
+await waitFor(() => vEl().x < n0 - 1);
+const moved = (n0 - vEl().x) / 100 * 1080;
+check('Arrow keys nudge the element (5×2px + Shift 20px = 30px)', Math.abs(moved - 30) < 1, `${moved.toFixed(1)}px`);
+
+// 18. Snapping: drag the bayt near the centre -> it lands exactly on the centre line and a guide shows
+const bb = await verse.boundingBox(), cvs = await canvas().boundingBox();
+const toCentre = cvs.x + cvs.width / 2 - (bb.x + bb.width / 2);
+const guideSeen = await dragFrom(verse, toCentre + 4, 0, { hold: () => p.locator('.guide-line.v').count() });
+await waitFor(() => vEl().x === 50);
+check('Dragging near the centre snaps to it and shows a guide line', vEl().x === 50 && guideSeen > 0, `x=${vEl().x}, guides=${guideSeen}`);
+await snap('14-snapped');
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);
