@@ -215,3 +215,7 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 .canvas-el.qa-error.el-selected { outline-color: #dc2626; }
 .studio-canvas.exporting .canvas-el,
 .studio-canvas.exporting .canvas-el:hover { outline: none !important; box-shadow: none !important; }
+
+/* Radix ScrollArea wraps content in a display:table div that grows to fit wide children
+   (e.g. long font samples) and pushes panel content off the right edge. Keep it block. */
+[data-slot="scroll-area-viewport"] > div { display: block !important; }

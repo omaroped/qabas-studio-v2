@@ -21,6 +21,8 @@ const disk = (id) => JSON.parse(fs.readFileSync(`${DATA}/posts/${id}.json`, 'utf
 const settle = (ms = 900) => p.waitForTimeout(ms);
 const qa = () => p.evaluate(() => (window.__qa || []).filter((i) => i.severity === 'error').map((i) => i.message));
 const exportsCount = () => fs.existsSync(`${DATA}/exports`) ? fs.readdirSync(`${DATA}/exports`).length : 0;
+// poll a condition (the first run after starting the studio compiles pages/API routes on demand)
+async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch { /* not yet */ } await p.waitForTimeout(200); } return false; }
 function check(step, ok, detail = '') { results.push({ step, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${step}${detail ? '  — ' + detail : ''}`); }
 
 // 1. New post
@@ -30,7 +32,7 @@ await settle(300);
 const before = (await post())?.id;
 await p.getByRole('button', { name: 'New' }).click(); await settle();
 const created = await post();
-check('New post creates a post and saves it to disk', created.id !== before && fs.existsSync(`${DATA}/posts/${created.id}.json`));
+check('New post creates a post and saves it to disk', created.id !== before && await waitFor(() => fs.existsSync(`${DATA}/posts/${created.id}.json`)));
 
 // 2. Pick a style
 await p.evaluate(() => window.__studio.getState().setLeftDock('styles')); await settle(300);
@@ -47,7 +49,19 @@ check('Clicking the bayt selects it and opens its settings', sel?.type === 'vers
 const vid = sel.id;
 
 // 4. Change its font from my local fonts
-await p.getByTestId('font-picker').click(); await settle(300);
+await p.getByTestId('font-picker').click(); await settle(600);
+// 4a. The open font list must not push the inspector off the screen, and favorites come first
+const wide = await p.evaluate(() => {
+  const vp = [...document.querySelectorAll('[data-slot="scroll-area-viewport"]')].find((v) => v.querySelector('[data-testid="font-picker"]'));
+  return vp ? { sw: vp.scrollWidth, cw: vp.clientWidth } : null;
+});
+const firstGroup = await p.locator('[data-testid="font-group"]').first().textContent().catch(() => '');
+const famList = await p.evaluate(() => fetch('/api/fonts').then((r) => r.json()).then((d) => d.families));
+const nan = famList.find((f) => f.family === 'NaN SuperX Serif Display AR-TRIAL');
+await p.screenshot({ path: `${SHOTS}/03a-font-list-open.png` });
+check('Font list opens inside the inspector without cutting it off; favorites listed first; Arabic fonts without tatweel are not "Latin"',
+  wide && wide.sw <= wide.cw + 1 && (!famList.some((f) => f.favorite) || /favorites/i.test(firstGroup)) && (!nan || nan.script !== 'latin'),
+  `${wide?.sw}/${wide?.cw}px, first group: ${firstGroup}${nan ? ', NaN SuperX: ' + nan.script : ''}`);
 await p.locator('[data-font="Scheherazade New"]').click(); await settle();
 const fam = await p.evaluate((id) => getComputedStyle(document.querySelector(`[data-el-id="${id}"] [data-text-inner]`)).fontFamily, vid);
 const s2 = await snap('03-font-scheherazade');

@@ -8,7 +8,7 @@ import { loadConfig, ensureDir } from './config';
 // ── What we check ────────────────────────────────────────────────────────
 // Arabic letters that any usable Arabic font must have.
 const ARABIC_LETTERS = Array.from({ length: 0x064a - 0x0621 + 1 }, (_, i) => 0x0621 + i)
-  .filter((c) => c < 0x063b || c > 0x063f); // skip rarely-used extended letters in this block
+  .filter((c) => (c < 0x063b || c > 0x063f) && c !== 0x0640); // skip rare extended letters and tatweel (ـ is not a letter)
 // Tashkeel: fathatan..sukun (U+064B–U+0652)
 const TASHKEEL = Array.from({ length: 0x0652 - 0x064b + 1 }, (_, i) => 0x064b + i);
 
@@ -100,7 +100,7 @@ let memo: { at: number; files: FontFile[] } | null = null;
 export function scanFonts(force = false): FontFile[] {
   if (memo && !force && Date.now() - memo.at < 10_000) return memo.files;
   const cfg = loadConfig();
-  const cacheFile = path.join(ensureDir(cfg.dataDir), '.font-index.json');
+  const cacheFile = path.join(ensureDir(cfg.dataDir), '.font-index-v2.json'); // v2: tatweel no longer required
   let cache: IndexCache = {};
   try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch { /* fresh */ }
   const next: IndexCache = {};

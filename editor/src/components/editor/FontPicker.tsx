@@ -62,7 +62,7 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
           <div className="overflow-y-auto studio-scroll">
             {groups.map((g) => (
               <div key={g.title}>
-                <div className="sticky top-0 bg-white/95 px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-neutral-400">{g.title}</div>
+                <div data-testid="font-group" className="sticky top-0 bg-white/95 px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-neutral-400">{g.title}</div>
                 {g.items.map((f) => (
                   <button
                     key={f.family}
