@@ -53,7 +53,7 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
         <ChevronsUpDown className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
       </button>
       {open && (
-        <div className="absolute z-50 right-0 mt-1 w-[300px] max-h-[420px] flex flex-col rounded-lg border border-[var(--studio-border)] bg-white shadow-xl">
+        <div className="mt-1 w-full max-h-[380px] flex flex-col rounded-lg border border-[var(--studio-border)] bg-white shadow-sm">
           <div className="flex items-center gap-2 px-2.5 py-2 border-b border-[var(--studio-border)]">
             <Search className="h-3.5 w-3.5 text-neutral-400" />
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${families.length} fonts`} className="flex-1 text-xs outline-none bg-transparent" />
