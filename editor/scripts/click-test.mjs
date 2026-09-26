@@ -198,6 +198,43 @@ await waitFor(() => vEl().x === 50);
 check('Dragging near the centre snaps to it and shows a guide line', vEl().x === 50 && guideSeen > 0, `x=${vEl().x}, guides=${guideSeen}`);
 await snap('14-snapped');
 
+// ── Stage 2: edit text on the canvas + selection toolbar ────────────────
+const para = p.locator('[data-el-type="paragraph"]', { hasText: 'ضِيَاءٌ' }).first();
+const pid = await para.getAttribute('data-el-id');
+const pEl = () => disk(created.id).elements.find((e) => e.id === pid);
+const text0 = pEl().text;
+await para.click(); await settle(200);
+const pb = await para.boundingBox();
+await p.mouse.dblclick(pb.x + pb.width * 0.85, pb.y + pb.height / 2); await settle(600);
+const word = (await p.evaluate(() => window.getSelection().toString())).trim();
+const barShown = await p.getByTestId('text-toolbar').isVisible().catch(() => false);
+await p.screenshot({ path: `${SHOTS}/15-text-toolbar.png` });
+check('Double-clicking a word edits the text on the canvas and shows the style toolbar', barShown && word.length > 1, `selected “${word}”`);
+
+// 20. Each toolbar button writes its marker to the saved text and changes the canvas
+const sT0 = await snap('16-before-marks');
+const tb = async (id) => { await p.getByTestId(`tb-${id}`).click(); await settle(); };
+await tb('accent'); await waitFor(() => pEl().text.includes(`*${word}*`));
+const accentOk = pEl().text.includes(`*${word}*`) && (await para.locator('.marker-accent').count()) === 1;
+const sT1 = await snap('17-accent');
+await tb('bold'); await waitFor(() => pEl().text.includes(`**${word}**`));
+const boldOk = pEl().text.includes(`**${word}**`);
+await tb('highlight'); await waitFor(() => pEl().text.includes(`==${word}==`));
+const hlOk = pEl().text.includes(`==${word}==`) && (await para.locator('.marker-highlight').count()) === 1;
+await tb('color-muted'); await waitFor(() => pEl().text.includes(`{muted|${word}}`));
+const colOk = pEl().text.includes(`{muted|${word}}`);
+const sT2 = await snap('18-colour');
+await tb('clear'); await waitFor(() => pEl().text === text0);
+check('Toolbar: accent, bold, highlight, palette colour and clear each change the canvas and the saved text',
+  accentOk && boldOk && hlOk && colOk && pEl().text === text0 && sT1 !== sT0 && sT2 !== sT1,
+  `accent ${accentOk}, bold ${boldOk}, highlight ${hlOk}, colour ${colOk}, cleared ${pEl().text === text0}`);
+
+// 21. Typing on the canvas is saved when you leave with Esc
+await p.keyboard.press('End'); await p.keyboard.type(' نُور'); await p.keyboard.press('Escape'); await settle();
+await waitFor(() => pEl().text.endsWith(' نُور'));
+check('Typing directly on the canvas is saved when you press Esc', pEl().text.endsWith(' نُور'), pEl().text.slice(-20));
+await p.keyboard.press('Control+z'); await settle();
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

@@ -6,6 +6,7 @@ import {
   AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, Palette,
 } from '@/lib/editor/types';
 import { parseMarkers, Segment } from '@/lib/editor/markers';
+import { RichEditable } from './RichEditable';
 
 interface Props {
   element: AnyElement;
@@ -14,23 +15,34 @@ interface Props {
   canvasW: number;
   canvasH: number;
   editing?: boolean; // when true, allow contenteditable for text
-  onTextChange?: (id: string, text: string) => void;
+  onTextChange?: (id: string, text: string) => void;  // leaving edit mode
+  onTextApply?: (id: string, text: string) => void;   // toolbar change while editing
+  editPoint?: { x: number; y: number } | null;        // where the double-click happened
 }
 
 // Scale factor: fontSize is stored as px at 1080 canvas width.
 function fontScale(canvasW: number) { return canvasW / 1080; }
 
+/** A marker colour: a palette key (ink, accent, muted, paper, panel) or a #hex. */
+export function markerColor(c: string | undefined, palette: Palette): string {
+  if (!c) return palette.ink;
+  return c.startsWith('#') ? c : ((palette as unknown as Record<string, string | undefined>)[c] ?? palette.ink);
+}
+
+// data-mark / data-color let the on-canvas editor read the styling back into markers
 function renderSegments(segments: Segment[], palette: Palette, fontFamily: string, fontWeight: number) {
   return segments.map((seg, i) => {
     if (seg.kind === 'plain') return <React.Fragment key={i}>{seg.text}</React.Fragment>;
     if (seg.kind === 'highlight')
-      return <span key={i} className="marker-highlight" style={{ ['--marker-color' as string]: palette.highlight || `${palette.accent}55` }}>{seg.text}</span>;
+      return <span key={i} data-mark="highlight" className="marker-highlight" style={{ ['--marker-color' as string]: palette.highlight || `${palette.accent}55` }}>{seg.text}</span>;
     if (seg.kind === 'accent')
-      return <span key={i} className="marker-accent" style={{ ['--accent-color' as string]: palette.accent }}>{seg.text}</span>;
+      return <span key={i} data-mark="accent" className="marker-accent" style={{ ['--accent-color' as string]: palette.accent }}>{seg.text}</span>;
     if (seg.kind === 'bold')
-      return <span key={i} className="marker-bold" style={{ fontWeight: Math.max(700, fontWeight) }}>{seg.text}</span>;
+      return <span key={i} data-mark="bold" className="marker-bold" style={{ fontWeight: Math.max(700, fontWeight) }}>{seg.text}</span>;
     if (seg.kind === 'tag')
-      return <span key={i} className="marker-tag" style={{ ['--tag-bg' as string]: palette.ink, ['--tag-color' as string]: palette.paper }}>{seg.text}</span>;
+      return <span key={i} data-mark="tag" className="marker-tag" style={{ ['--tag-bg' as string]: palette.ink, ['--tag-color' as string]: palette.paper }}>{seg.text}</span>;
+    if (seg.kind === 'color')
+      return <span key={i} data-mark="color" data-color={seg.color} className="marker-color" style={{ color: markerColor(seg.color, palette) }}>{seg.text}</span>;
     return <React.Fragment key={i}>{seg.text}</React.Fragment>;
   });
 }
@@ -46,7 +58,7 @@ function renderText(text: string, palette: Palette, fontFamily: string, fontWeig
   ));
 }
 
-export const ElementContent: React.FC<Props> = ({ element, palette, canvasW, canvasH, editing, onTextChange }) => {
+export const ElementContent: React.FC<Props> = ({ element, palette, canvasW, canvasH, editing, onTextChange, onTextApply, editPoint }) => {
   const fs = fontScale(canvasW);
   const el = element;
 
@@ -58,7 +70,7 @@ export const ElementContent: React.FC<Props> = ({ element, palette, canvasW, can
     case 'logo':
     case 'footer':
     case 'counter':
-      return <TextContent el={el} palette={palette} canvasW={canvasW} editing={editing} onTextChange={onTextChange} fs={fs} />;
+      return <TextContent el={el} palette={palette} canvasW={canvasW} editing={editing} onTextChange={onTextChange} onTextApply={onTextApply} editPoint={editPoint} fs={fs} />;
 
     case 'image':
       return <ImageContent el={el} canvasW={canvasW} canvasH={canvasH} />;
@@ -78,8 +90,9 @@ export const ElementContent: React.FC<Props> = ({ element, palette, canvasW, can
 };
 
 const TextContent: React.FC<{
-  el: TextElement; palette: Palette; canvasW: number; editing?: boolean; onTextChange?: (id: string, text: string) => void; fs: number;
-}> = ({ el, palette, canvasW, editing, onTextChange, fs }) => {
+  el: TextElement; palette: Palette; canvasW: number; editing?: boolean; fs: number;
+  onTextChange?: (id: string, text: string) => void; onTextApply?: (id: string, text: string) => void; editPoint?: { x: number; y: number } | null;
+}> = ({ el, palette, canvasW, editing, onTextChange, onTextApply, editPoint, fs }) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [fitted, setFitted] = useState<number | null>(null);
@@ -98,7 +111,7 @@ const TextContent: React.FC<{
   // Then flag overflow on the wrapper so QA can block export.
   useLayoutEffect(() => {
     const box = boxRef.current, inner = innerRef.current;
-    if (!box || !inner) return;
+    if (!box || !inner || editing) return; // while typing, keep the size you see (no jumps)
     const fits = () => inner.scrollHeight <= box.clientHeight + 1 && inner.scrollWidth <= box.clientWidth + 1;
     const maxPx = el.fontSize * fs;
     if (el.fontSizeAuto && !editing) {
@@ -123,7 +136,7 @@ const TextContent: React.FC<{
     if (wrapper) wrapper.dataset.overflow = fits() ? 'false' : 'true';
   });
 
-  const fontSizePx = el.fontSizeAuto && fitted != null && !editing ? fitted : el.fontSize * fs;
+  const fontSizePx = el.fontSizeAuto && fitted != null ? fitted : el.fontSize * fs;
   const boxStyle: React.CSSProperties = {
     width: '100%', height: '100%',
     display: 'flex', flexDirection: 'column', justifyContent: 'center',
@@ -154,18 +167,15 @@ const TextContent: React.FC<{
   }
 
   if (editing) {
+    // styled text stays styled while editing; a bayt is shown stacked (one hemistich per line) while typing
     return (
       <div ref={boxRef} style={boxStyle}>
-        <div
-          ref={innerRef}
-          data-text-inner
-          contentEditable
-          suppressContentEditableWarning
-          dir="rtl"
-          onBlur={(e) => onTextChange?.(el.id, e.currentTarget.innerText.replace(/\n$/, ''))}
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); (e.target as HTMLElement).blur(); } }}
-          style={{ ...innerStyle, outline: 'none', minHeight: '1em', whiteSpace: 'pre-wrap' }}
-        >{el.text}</div>
+        <RichEditable
+          el={el} palette={palette} style={innerStyle} editPoint={editPoint}
+          renderText={(t) => renderText(el.type === 'verse' ? t.split('\n').filter((l) => l.trim()).join('\n') : t, palette, el.fontFamily, el.fontWeight)}
+          onApply={(t) => onTextApply?.(el.id, t)}
+          onCommit={(t) => onTextChange?.(el.id, t)}
+        />
       </div>
     );
   }

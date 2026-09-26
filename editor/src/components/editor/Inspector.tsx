@@ -289,8 +289,8 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
         />
       </Row>
       <div className="text-[10px] text-[var(--studio-muted)] leading-relaxed bg-black/[0.02] rounded p-2">
-        <div className="font-semibold mb-0.5">Inline markers</div>
-        ==phrase== highlight · *phrase* accent · **phrase** bold · [[name]] inverted tag
+        <div className="font-semibold mb-0.5">Style part of the text</div>
+        Double-click the text on the canvas, select words, use the toolbar. Or type: ==highlight== · *accent* · **bold** · [[tag]] · {muted|colour}
       </div>
       <div className="space-y-1.5">
         <Label className="text-[11px] text-[var(--studio-muted)]">Font</Label>

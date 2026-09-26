@@ -116,11 +116,13 @@ export const CanvasElement: React.FC<Props> = ({
     else if (e.key.toLowerCase() === 'l' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleLock(element.id); }
     else if (e.key.toLowerCase() === 'h' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleHidden(element.id); }
     else if (e.key.toLowerCase() === 'r' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); resetElementPosition(element.id); }
-    else if (e.key === 'Enter' && element.type !== 'image' && element.type !== 'rule' && element.type !== 'dots') { e.preventDefault(); setEditing(true); }
+    else if (e.key === 'Enter' && element.type !== 'image' && element.type !== 'rule' && element.type !== 'dots' && element.type !== 'seal') { e.preventDefault(); setEditPoint(null); setEditing(true); }
   }, [editing, selected, element.id, element.type, canvasW, canvasH, nudgeElement, removeElement, selectElement, setEditing, duplicateElement, copyElement, pasteElement, toggleLock, toggleHidden, resetElementPosition]);
 
-  const onDoubleClick = useCallback(() => {
-    if (element.type === 'image' || element.type === 'rule' || element.type === 'dots') return;
+  const [editPoint, setEditPoint] = React.useState<{ x: number; y: number } | null>(null);
+  const onDoubleClick = useCallback((e: React.MouseEvent) => {
+    if (element.type === 'image' || element.type === 'rule' || element.type === 'dots' || element.type === 'seal') return;
+    setEditPoint({ x: e.clientX, y: e.clientY }); // the word under the pointer gets selected
     setEditing(true);
   }, [element.type, setEditing]);
 
@@ -166,7 +168,9 @@ export const CanvasElement: React.FC<Props> = ({
         canvasW={canvasW}
         canvasH={canvasH}
         editing={editing}
-        onTextChange={(id, text) => { updateElement(id, { text } as Partial<AnyElement>); setEditing(false); }}
+        editPoint={editPoint}
+        onTextApply={(id, text) => updateElement(id, { text } as Partial<AnyElement>)}
+        onTextChange={(id, text) => { if (text !== (element as { text?: string }).text) updateElement(id, { text } as Partial<AnyElement>); setEditing(false); }}
       />
       {selected && !editing && !element.locked && (
         <SelectionHandles element={element} canvasW={canvasW} canvasH={canvasH} displayW={displayW} displayH={displayH} others={otherElements} safeSidePct={safeSidePct} onGuides={onGuides} />
