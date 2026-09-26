@@ -1,0 +1,6 @@
+node_modules/
+.next/
+editor/data/
+editor/next-env.d.ts
+shots/
+*.log

@@ -1,0 +1,265 @@
+'use client';
+
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { cssFamily } from '@/lib/editor/fonts';
+import {
+  AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, Palette,
+} from '@/lib/editor/types';
+import { parseMarkers, Segment } from '@/lib/editor/markers';
+
+interface Props {
+  element: AnyElement;
+  palette: Palette;
+  // native canvas dimensions in px (e.g. 1080 x 1350)
+  canvasW: number;
+  canvasH: number;
+  editing?: boolean; // when true, allow contenteditable for text
+  onTextChange?: (id: string, text: string) => void;
+}
+
+// Scale factor: fontSize is stored as px at 1080 canvas width.
+function fontScale(canvasW: number) { return canvasW / 1080; }
+
+function renderSegments(segments: Segment[], palette: Palette, fontFamily: string, fontWeight: number) {
+  return segments.map((seg, i) => {
+    if (seg.kind === 'plain') return <React.Fragment key={i}>{seg.text}</React.Fragment>;
+    if (seg.kind === 'highlight')
+      return <span key={i} className="marker-highlight" style={{ ['--marker-color' as string]: palette.highlight || `${palette.accent}55` }}>{seg.text}</span>;
+    if (seg.kind === 'accent')
+      return <span key={i} className="marker-accent" style={{ ['--accent-color' as string]: palette.accent }}>{seg.text}</span>;
+    if (seg.kind === 'bold')
+      return <span key={i} className="marker-bold" style={{ fontWeight: Math.max(700, fontWeight) }}>{seg.text}</span>;
+    if (seg.kind === 'tag')
+      return <span key={i} className="marker-tag" style={{ ['--tag-bg' as string]: palette.ink, ['--tag-color' as string]: palette.paper }}>{seg.text}</span>;
+    return <React.Fragment key={i}>{seg.text}</React.Fragment>;
+  });
+}
+
+// Render multi-line text (split on \n) preserving markers per line
+function renderText(text: string, palette: Palette, fontFamily: string, fontWeight: number) {
+  const lines = text.split('\n');
+  return lines.map((line, i) => (
+    <React.Fragment key={i}>
+      {renderSegments(parseMarkers(line), palette, fontFamily, fontWeight)}
+      {i < lines.length - 1 && <br />}
+    </React.Fragment>
+  ));
+}
+
+export const ElementContent: React.FC<Props> = ({ element, palette, canvasW, canvasH, editing, onTextChange }) => {
+  const fs = fontScale(canvasW);
+  const el = element;
+
+  switch (el.type) {
+    case 'verse':
+    case 'headline':
+    case 'paragraph':
+    case 'label':
+    case 'logo':
+    case 'footer':
+    case 'counter':
+      return <TextContent el={el} palette={palette} canvasW={canvasW} editing={editing} onTextChange={onTextChange} fs={fs} />;
+
+    case 'image':
+      return <ImageContent el={el} canvasW={canvasW} canvasH={canvasH} />;
+
+    case 'rule':
+      return <RuleContent el={el} fs={fs} />;
+
+    case 'dots':
+      return <DotsContent el={el} fs={fs} />;
+
+    case 'seal':
+      return <SealContent el={el} fs={fs} />;
+
+    default:
+      return null;
+  }
+};
+
+const TextContent: React.FC<{
+  el: TextElement; palette: Palette; canvasW: number; editing?: boolean; onTextChange?: (id: string, text: string) => void; fs: number;
+}> = ({ el, palette, canvasW, editing, onTextChange, fs }) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [fitted, setFitted] = useState<number | null>(null);
+  const [fontsTick, setFontsTick] = useState(0);
+  const isLabel = el.type === 'label' || el.type === 'footer' || el.type === 'counter';
+
+  // Re-measure when web fonts finish loading (metrics change once the real font arrives).
+  useEffect(() => {
+    const on = () => setFontsTick((t) => t + 1);
+    document.fonts?.addEventListener?.('loadingdone', on);
+    document.fonts?.ready.then(on);
+    return () => document.fonts?.removeEventListener?.('loadingdone', on);
+  }, []);
+
+  // REAL auto-fit: shrink the font until the text truly fits its box (measured in the DOM).
+  // Then flag overflow on the wrapper so QA can block export.
+  useLayoutEffect(() => {
+    const box = boxRef.current, inner = innerRef.current;
+    if (!box || !inner) return;
+    const fits = () => inner.scrollHeight <= box.clientHeight + 1 && inner.scrollWidth <= box.clientWidth + 1;
+    const maxPx = el.fontSize * fs;
+    if (el.fontSizeAuto && !editing) {
+      const minPx = Math.max(8, 10 * fs);
+      let lo = minPx, hi = maxPx, best = minPx;
+      inner.style.fontSize = `${hi}px`;
+      if (fits()) best = hi;
+      else {
+        for (let i = 0; i < 14; i++) {
+          const mid = (lo + hi) / 2;
+          inner.style.fontSize = `${mid}px`;
+          if (fits()) { best = mid; lo = mid; } else hi = mid;
+        }
+      }
+      inner.style.fontSize = `${best}px`;
+      if (fitted !== best) setFitted(best);
+    } else {
+      inner.style.fontSize = `${maxPx}px`;
+      if (fitted !== null) setFitted(null);
+    }
+    const wrapper = box.closest('[data-el-id]') as HTMLElement | null;
+    if (wrapper) wrapper.dataset.overflow = fits() ? 'false' : 'true';
+  });
+
+  const fontSizePx = el.fontSizeAuto && fitted != null && !editing ? fitted : el.fontSize * fs;
+  const boxStyle: React.CSSProperties = {
+    width: '100%', height: '100%',
+    display: 'flex', flexDirection: 'column', justifyContent: 'center',
+    alignItems: 'stretch',
+    overflow: 'visible',
+  };
+  const innerStyle: React.CSSProperties = {
+    fontFamily: cssFamily(el.fontFamily),
+    fontSize: `${fontSizePx}px`,
+    lineHeight: el.lineHeight,
+    letterSpacing: `${el.letterSpacing * fs}px`,
+    fontWeight: el.fontWeight,
+    textAlign: el.textAlign,
+    textAlignLast: el.textAlign === 'justify' ? 'right' : undefined,
+    color: el.color,
+    direction: 'rtl',
+    unicodeBidi: 'plaintext',
+    width: '100%',
+    overflowWrap: 'break-word',
+  };
+  if (isLabel) { innerStyle.textTransform = 'uppercase'; }
+  if (el.boxed) {
+    const bg = el.boxBg || palette.ink;
+    boxStyle.background = bg;
+    boxStyle.borderRadius = '3px';
+    boxStyle.padding = `${0.35 * fontSizePx}px ${0.7 * fontSizePx}px`;
+    innerStyle.color = el.boxColor || palette.paper;
+  }
+
+  if (editing) {
+    return (
+      <div ref={boxRef} style={boxStyle}>
+        <div
+          ref={innerRef}
+          data-text-inner
+          contentEditable
+          suppressContentEditableWarning
+          dir="rtl"
+          onBlur={(e) => onTextChange?.(el.id, e.currentTarget.innerText.replace(/\n$/, ''))}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); (e.target as HTMLElement).blur(); } }}
+          style={{ ...innerStyle, outline: 'none', minHeight: '1em', whiteSpace: 'pre-wrap' }}
+        >{el.text}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={boxRef} style={boxStyle} className={isLabel ? 'label-caps' : ''}>
+      <div ref={innerRef} data-text-inner style={innerStyle}>
+        {el.type === 'verse' ? renderBayt(el, palette) : renderText(el.text, palette, el.fontFamily, el.fontWeight)}
+      </div>
+    </div>
+  );
+};
+
+// A verse element holds one or more abyat: lines alternate sadr / ajuz.
+//  stacked       -> every hemistich on its own line
+//  side-by-side  -> diwan layout: sadr (right) and ajuz (left) on one row with a gap
+function renderBayt(el: TextElement, palette: Palette) {
+  const lines = el.text.split('\n').filter((l) => l.trim().length);
+  if (el.baytLayout !== 'side-by-side') return renderText(lines.join('\n'), palette, el.fontFamily, el.fontWeight);
+  const rows: string[][] = [];
+  for (let i = 0; i < lines.length; i += 2) rows.push([lines[i], lines[i + 1] ?? '']);
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '1.2em', direction: 'rtl' }}>
+      {rows.map(([sadr, ajuz], i) => (
+        <React.Fragment key={i}>
+          <div style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>{renderSegments(parseMarkers(sadr), palette, el.fontFamily, el.fontWeight)}</div>
+          <div style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>{renderSegments(parseMarkers(ajuz), palette, el.fontFamily, el.fontWeight)}</div>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+const ImageContent: React.FC<{ el: ImageElement; canvasW: number; canvasH: number }> = ({ el, canvasW, canvasH }) => {
+  const w = (el.width / 100) * canvasW;
+  const h = (el.height / 100) * canvasH;
+  const radius = (el.borderRadius / 100) * Math.min(w, h);
+  if (!el.src) {
+    return (
+      <div style={{
+        width: '100%', height: '100%',
+        border: '1.5px dashed rgba(120,120,120,0.5)',
+        background: 'rgba(200,200,200,0.18)',
+        borderRadius: `${radius}px`,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: 'rgba(120,120,120,0.8)',
+        fontSize: `${12 * (canvasW / 1080)}px`,
+        fontFamily: 'system-ui, sans-serif',
+        letterSpacing: 2,
+      }}>
+        IMAGE SLOT
+      </div>
+    );
+  }
+  return (
+    <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: `${radius}px`, overflow: 'hidden' }}>
+      <img src={el.src} alt="" style={{ width: '100%', height: '100%', objectFit: el.fit, objectPosition: el.objectPosition }} crossOrigin="anonymous" />
+      {el.fadeMask && (
+        <div style={{
+          position: 'absolute', inset: 0,
+          background: 'linear-gradient(to bottom, transparent 40%, var(--fade-color, rgba(0,0,0,0.6)) 100%)',
+          ['--fade-color' as string]: 'rgba(255,255,255,0.92)',
+        }} />
+      )}
+    </div>
+  );
+};
+
+const RuleContent: React.FC<{ el: RuleElement; fs: number }> = ({ el, fs }) => {
+  return (
+    <div style={{
+      width: '100%', height: '100%',
+      display: 'flex', alignItems: 'center', justifyContent: el.type === 'rule' ? 'stretch' : 'center',
+    }}>
+      <div style={{ width: '100%', height: `${el.thickness * fs}px`, background: el.color, borderRadius: '1px' }} />
+    </div>
+  );
+};
+
+const DotsContent: React.FC<{ el: DotsElement; fs: number }> = ({ el, fs }) => {
+  const dots = Array.from({ length: el.count }, (_, i) => i);
+  return (
+    <div className="dots-row" style={{ width: '100%', height: '100%', color: el.color, fontSize: `${8 * fs}px` }}>
+      {dots.map((i) => (
+        <span key={i} className={`dot ${i === el.activeIndex ? 'active' : ''}`} style={i === el.activeIndex ? { background: el.activeColor } : undefined} />
+      ))}
+    </div>
+  );
+};
+
+const SealContent: React.FC<{ el: SealElement; fs: number }> = ({ el, fs }) => {
+  return (
+    <div className="seal-round" style={{ ['--ring-color' as string]: el.ringColor, ['--seal-bg' as string]: el.background, color: el.color }}>
+      <span style={{ fontFamily: cssFamily(el.fontFamily), fontSize: `${el.fontSize * fs}px`, fontWeight: 600 }}>{el.text}</span>
+    </div>
+  );
+};

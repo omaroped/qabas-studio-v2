@@ -1,0 +1,160 @@
+'use client';
+
+import { create } from 'zustand';
+import { Post, AnyElement, TextElement, PostFormat, FORMAT_DIMENSIONS } from './types';
+import { familyName } from './fonts';
+import { stripMarkers } from './markers';
+
+// ── QA gate ───────────────────────────────────────────────────────────────
+// Measures the REAL rendered DOM (not estimates). "error" issues block export.
+
+export type Severity = 'error' | 'warning';
+export interface Issue { elementId: string | null; severity: Severity; message: string }
+
+interface QAState {
+  issues: Issue[];
+  checkedAt: number;
+  set: (issues: Issue[]) => void;
+}
+export const useQA = create<QAState>((set) => ({ issues: [], checkedAt: 0, set: (issues) => { (window as unknown as { __qa: Issue[] }).__qa = issues; set({ issues, checkedAt: Date.now() }); } }));
+
+/** Instagram UI safe zones in native px: text must stay inside. */
+export const SAFE: Record<PostFormat, { top: number; bottom: number; side: number }> = {
+  feed: { top: 40, bottom: 40, side: 60 },   // profile grid crops ~34px per side of 4:5 posts
+  grid: { top: 40, bottom: 40, side: 60 },
+  square: { top: 40, bottom: 40, side: 60 },
+  story: { top: 250, bottom: 250, side: 60 },
+  reel: { top: 250, bottom: 400, side: 60 },
+};
+
+const TEXT_TYPES = new Set(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter']);
+const isText = (e: AnyElement): e is TextElement => TEXT_TYPES.has(e.type);
+const hasVisibleText = (e: TextElement) => stripMarkers(e.text).trim().length > 0;
+
+const TYPE_NAME: Record<string, string> = {
+  verse: 'Bayt', headline: 'Headline', paragraph: 'Text', label: 'Label', logo: 'Logo', footer: 'Footer', counter: 'Counter',
+};
+export const elementName = (e: AnyElement) => {
+  if (isText(e)) {
+    const t = stripMarkers(e.text).replace(/\s+/g, ' ').trim();
+    return `${TYPE_NAME[e.type] ?? e.type} “${t.slice(0, 18)}${t.length > 18 ? '…' : ''}”`;
+  }
+  return e.type.charAt(0).toUpperCase() + e.type.slice(1);
+};
+
+// cache of glyph checks: key -> missing chars
+const glyphCache = new Map<string, string[]>();
+
+async function glyphIssues(post: Post): Promise<Issue[]> {
+  const items = post.elements.filter((e) => isText(e) && !e.hidden && hasVisibleText(e as TextElement)).map((e) => {
+    const t = e as TextElement;
+    return { id: t.id, family: familyName(t.fontFamily), text: stripMarkers(t.text) };
+  });
+  const todo = items.filter((i) => !glyphCache.has(`${i.family}\u0000${i.text}`));
+  if (todo.length) {
+    try {
+      const res = await fetch('/api/fonts/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: todo }) });
+      const { results } = await res.json();
+      for (const i of todo) glyphCache.set(`${i.family}\u0000${i.text}`, results[i.id] ?? []);
+    } catch { /* server unreachable: skip glyph check this round */ }
+  }
+  const out: Issue[] = [];
+  for (const i of items) {
+    const missing = glyphCache.get(`${i.family}\u0000${i.text}`);
+    if (!missing || missing.length === 0) continue;
+    const el = post.elements.find((e) => e.id === i.id)!;
+    if (missing[0] === '__family_not_found__') {
+      out.push({ elementId: i.id, severity: 'error', message: `${elementName(el)}: font “${i.family}” is not in your font folder.` });
+    } else {
+      const shown = missing.slice(0, 8).map((c) => (/[ً-ْ]/.test(c) ? `ـ${c}` : c)).join(' ');
+      out.push({ elementId: i.id, severity: 'error', message: `${elementName(el)}: “${i.family}” cannot draw ${shown}${missing.length > 8 ? ' …' : ''}. Pick another font.` });
+    }
+  }
+  return out;
+}
+
+function luminance(hex: string): number | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); });
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+export function contrast(a: string, b: string): number | null {
+  const la = luminance(a), lb = luminance(b);
+  if (la == null || lb == null) return null;
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** Run every check against the live canvas. */
+export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]> {
+  const issues: Issue[] = [];
+  const { w: W, h: H } = FORMAT_DIMENSIONS[post.format];
+  const safe = SAFE[post.format];
+  const cRect = canvasEl.getBoundingClientRect();
+  const scale = cRect.width / W || 1;
+  const toNative = (r: DOMRect) => ({ l: (r.left - cRect.left) / scale, t: (r.top - cRect.top) / scale, r: (r.right - cRect.left) / scale, b: (r.bottom - cRect.top) / scale });
+
+  const inkRects: { id: string; l: number; t: number; r: number; b: number }[] = [];
+
+  for (const el of post.elements) {
+    if (el.hidden) continue;
+    const node = canvasEl.querySelector(`[data-el-id="${el.id}"]`) as HTMLElement | null;
+    if (!node) continue;
+    const name = elementName(el);
+
+    if (isText(el)) {
+      if (!hasVisibleText(el)) continue;
+      if (node.dataset.overflow === 'true') {
+        issues.push({ elementId: el.id, severity: 'error', message: `${name}: text doesn't fit its box. Make the box bigger, the text smaller, or turn on Auto-fit.` });
+      }
+      // measure the actual text (ink), not the element box
+      const inner = node.querySelector('[data-text-inner]') as HTMLElement | null;
+      let rect = (inner ?? node).getBoundingClientRect();
+      if (inner) { const range = document.createRange(); range.selectNodeContents(inner); const rr = range.getBoundingClientRect(); if (rr.width > 0 && rr.height > 0) rect = rr; }
+      if (el.boxed) rect = node.getBoundingClientRect(); // a boxed tag's box is part of the design
+      const r = toNative(rect);
+      if (r.l < -1 || r.t < -1 || r.r > W + 1 || r.b > H + 1) {
+        issues.push({ elementId: el.id, severity: 'error', message: `${name}: goes past the edge of the post.` });
+      } else if (r.l < safe.side || r.r > W - safe.side || r.t < safe.top || r.b > H - safe.bottom) {
+        const where = r.t < safe.top ? 'top' : r.b > H - safe.bottom ? 'bottom' : 'side';
+        issues.push({ elementId: el.id, severity: 'error', message: `${name}: too close to the ${where} edge — Instagram ${post.format === 'story' || post.format === 'reel' ? 'buttons cover' : 'crops'} this area.` });
+      }
+      inkRects.push({ id: el.id, ...r });
+      // contrast against what is actually behind the text: a boxed panel under it, else the paper
+      if (!el.boxed) {
+        const cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2;
+        const under = post.elements
+          .filter((o) => o.id !== el.id && !o.hidden && o.zIndex <= el.zIndex && isText(o) && o.boxed && o.boxBg && /^#[0-9a-f]{6}$/i.test(o.boxBg))
+          .filter((o) => Math.abs(cx / W * 100 - o.x) <= o.width / 2 && Math.abs(cy / H * 100 - o.y) <= o.height / 2)
+          .sort((a, b) => b.zIndex - a.zIndex)[0] as TextElement | undefined;
+        const bg = under?.boxBg ?? post.palette.paper;
+        const c = contrast(el.color, bg);
+        if (c != null && c < 3) issues.push({ elementId: el.id, severity: 'warning', message: `${name}: low contrast with the background (${c.toFixed(1)}:1).` });
+      }
+    } else {
+      const r = toNative(node.getBoundingClientRect());
+      const decorative = el.type === 'image';
+      if (!decorative && (r.l < -1 || r.t < -1 || r.r > W + 1 || r.b > H + 1)) {
+        issues.push({ elementId: el.id, severity: 'warning', message: `${name}: partly outside the post.` });
+      }
+    }
+  }
+
+  // text-on-text collisions (actual ink areas, 4px tolerance)
+  for (let i = 0; i < inkRects.length; i++) {
+    for (let j = i + 1; j < inkRects.length; j++) {
+      const a = inkRects[i], b = inkRects[j];
+      const ox = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+      const oy = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+      // line boxes of tall scripts overlap slightly by design; only a real overlap counts
+      if (ox > 4 && oy > 4 && oy > 0.3 * Math.min(a.b - a.t, b.b - b.t) && ox > 0.1 * Math.min(a.r - a.l, b.r - b.l)) {
+        const ea = post.elements.find((e) => e.id === a.id)!, eb = post.elements.find((e) => e.id === b.id)!;
+        issues.push({ elementId: a.id, severity: 'error', message: `${elementName(ea)} overlaps ${elementName(eb)}.` });
+      }
+    }
+  }
+
+  issues.push(...(await glyphIssues(post)));
+  return issues;
+}

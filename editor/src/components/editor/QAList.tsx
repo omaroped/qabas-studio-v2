@@ -1,0 +1,47 @@
+'use client';
+
+import React from 'react';
+import { AlertTriangle, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { useQA } from '@/lib/editor/qa';
+import { useEditorStore } from '@/lib/editor/store';
+
+// Plain-language list of everything QA found. Clicking a problem selects the element on the canvas.
+export const QAList: React.FC<{ onlyElementId?: string }> = ({ onlyElementId }) => {
+  const issues = useQA((s) => s.issues);
+  const selectElement = useEditorStore((s) => s.selectElement);
+  const list = onlyElementId ? issues.filter((i) => i.elementId === onlyElementId) : issues;
+  if (!list.length) {
+    if (onlyElementId) return null;
+    return (
+      <div data-testid="qa-ok" className="flex items-center gap-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-2">
+        <CheckCircle2 className="h-3.5 w-3.5" /> No problems. Ready to export.
+      </div>
+    );
+  }
+  return (
+    <div data-testid="qa-list" className="space-y-1.5">
+      {list.map((i, k) => (
+        <button
+          key={k}
+          onClick={() => i.elementId && selectElement(i.elementId)}
+          className={`w-full text-left flex items-start gap-2 text-[11px] leading-snug rounded px-2.5 py-2 border ${i.severity === 'error' ? 'text-red-700 bg-red-50 border-red-200' : 'text-amber-800 bg-amber-50 border-amber-200'}`}
+        >
+          {i.severity === 'error' ? <AlertCircle className="h-3.5 w-3.5 mt-px shrink-0" /> : <AlertTriangle className="h-3.5 w-3.5 mt-px shrink-0" />}
+          <span>{i.message}</span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
+export const QABadge: React.FC<{ onClick: () => void }> = ({ onClick }) => {
+  const issues = useQA((s) => s.issues);
+  const errors = issues.filter((i) => i.severity === 'error').length;
+  const warnings = issues.length - errors;
+  return (
+    <button data-testid="qa-badge" onClick={onClick} className={`h-7 px-2.5 rounded-md text-[11px] flex items-center gap-1.5 border ${errors ? 'text-red-700 bg-red-50 border-red-200' : warnings ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'}`}>
+      {errors ? <AlertCircle className="h-3.5 w-3.5" /> : warnings ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+      {errors ? `${errors} problem${errors > 1 ? 's' : ''}` : warnings ? `${warnings} note${warnings > 1 ? 's' : ''}` : 'Ready'}
+    </button>
+  );
+};

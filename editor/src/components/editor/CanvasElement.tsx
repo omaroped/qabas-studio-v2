@@ -1,0 +1,188 @@
+'use client';
+
+import React, { useCallback, useRef } from 'react';
+import { AnyElement } from '@/lib/editor/types';
+import { ElementContent } from './ElementContent';
+import { useEditorStore } from '@/lib/editor/store';
+import { useQA } from '@/lib/editor/qa';
+
+interface Guides { h: number[]; v: number[]; }
+
+interface Props {
+  element: AnyElement;
+  canvasW: number; // native px (e.g. 1080)
+  canvasH: number;
+  displayW: number; // displayed px in viewport
+  displayH: number;
+  selected: boolean;
+  onSelect: () => void;
+  onGuides: (g: Guides | null) => void;
+  editing: boolean;
+  setEditing: (b: boolean) => void;
+  palette: ReturnType<typeof useEditorStore.getState>['posts'][number]['palette'];
+  otherElements: AnyElement[]; // for snap targets
+}
+
+const SNAP_PCT = 1.2; // snap within 1.2% of target
+
+export const CanvasElement: React.FC<Props> = ({
+  element, canvasW, canvasH, displayW, displayH,
+  selected, onSelect, onGuides, editing, setEditing, palette, otherElements,
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const dragState = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean; preDrag: any } | null>(null);
+  const moveElement = useEditorStore((s) => s.moveElement);
+  const nudgeElement = useEditorStore((s) => s.nudgeElement);
+  const selectElement = useEditorStore((s) => s.selectElement);
+  const removeElement = useEditorStore((s) => s.removeElement);
+  const duplicateElement = useEditorStore((s) => s.duplicateElement);
+  const updateElement = useEditorStore((s) => s.updateElement);
+  const commitDrag = useEditorStore((s) => s.commitDrag);
+  const copyElement = useEditorStore((s) => s.copyElement);
+  const pasteElement = useEditorStore((s) => s.pasteElement);
+  const resetElementPosition = useEditorStore((s) => s.resetElementPosition);
+  const toggleLock = useEditorStore((s) => s.toggleLock);
+  const toggleHidden = useEditorStore((s) => s.toggleHidden);
+  const bringToFront = useEditorStore((s) => s.bringToFront);
+  const sendToBack = useEditorStore((s) => s.sendToBack);
+  const setContextMenu = useEditorStore((s) => s.setContextMenu);
+  const qaLevel = useQA((s) => {
+    const mine = s.issues.filter((i) => i.elementId === element.id);
+    return mine.some((i) => i.severity === 'error') ? 'error' : mine.length ? 'warning' : null;
+  });
+
+  // Snap targets: canvas center (50,50) + centers of other elements
+  const snapTargetsX = React.useMemo(() => {
+    const set = new Set<number>([50, 0, 100]);
+    otherElements.forEach((e) => set.add(e.x));
+    return Array.from(set);
+  }, [otherElements]);
+  const snapTargetsY = React.useMemo(() => {
+    const set = new Set<number>([50, 0, 100]);
+    otherElements.forEach((e) => set.add(e.y));
+    return Array.from(set);
+  }, [otherElements]);
+
+  const onPointerDown = useCallback((e: React.PointerEvent) => {
+    if (editing) return; // let text editing handle its own pointer events
+    if (element.locked) return;
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    onSelect();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    const preDrag = JSON.parse(JSON.stringify(useEditorStore.getState().currentPost()!));
+    dragState.current = { startX: e.clientX, startY: e.clientY, origX: element.x, origY: element.y, moved: false, preDrag };
+  }, [editing, element.locked, element.x, element.y, onSelect]);
+
+  const onPointerMove = useCallback((e: React.PointerEvent) => {
+    const ds = dragState.current;
+    if (!ds) return;
+    const dxScreen = e.clientX - ds.startX;
+    const dyScreen = e.clientY - ds.startY;
+    if (Math.abs(dxScreen) < 2 && Math.abs(dyScreen) < 2) return;
+    ds.moved = true;
+    let dxPct = (dxScreen / displayW) * 100;
+    let dyPct = (dyScreen / displayH) * 100;
+    let newX = ds.origX + dxPct;
+    let newY = ds.origY + dyPct;
+    // x/y are the element CENTER (percent of canvas); snap the center to targets
+    const guides: Guides = { h: [], v: [] };
+    for (const t of snapTargetsX) {
+      if (Math.abs(newX - t) < SNAP_PCT) { newX = t; guides.v.push(t); break; }
+    }
+    for (const t of snapTargetsY) {
+      if (Math.abs(newY - t) < SNAP_PCT) { newY = t; guides.h.push(t); break; }
+    }
+    newX = Math.max(0, Math.min(100, newX));
+    newY = Math.max(0, Math.min(100, newY));
+    moveElement(element.id, newX - element.x, newY - element.y);
+    onGuides(guides);
+  }, [displayW, displayH, element.id, element.x, element.y, element.width, element.height, moveElement, onGuides, snapTargetsX, snapTargetsY]);
+
+  const onPointerUp = useCallback((e: React.PointerEvent) => {
+    const ds = dragState.current;
+    if (ds && ds.moved && ds.preDrag) {
+      commitDrag(ds.preDrag);
+    }
+    dragState.current = null;
+    onGuides(null);
+    try { (e.target as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
+  }, [commitDrag, onGuides]);
+
+  const onKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (editing) return;
+    if (!selected) return;
+    const step = e.shiftKey ? 1 : 0.2;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); nudgeElement(element.id, -step, 0); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); nudgeElement(element.id, step, 0); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); nudgeElement(element.id, 0, -step); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); nudgeElement(element.id, 0, step); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeElement(element.id); }
+    else if (e.key === 'Escape') { selectElement(null); setEditing(false); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateElement(element.id); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') { e.preventDefault(); copyElement(element.id); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteElement(); }
+    else if (e.key.toLowerCase() === 'l' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleLock(element.id); }
+    else if (e.key.toLowerCase() === 'h' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleHidden(element.id); }
+    else if (e.key.toLowerCase() === 'r' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); resetElementPosition(element.id); }
+    else if (e.key === 'Enter' && element.type !== 'image' && element.type !== 'rule' && element.type !== 'dots') { e.preventDefault(); setEditing(true); }
+  }, [editing, selected, element.id, element.type, nudgeElement, removeElement, selectElement, setEditing, duplicateElement, copyElement, pasteElement, toggleLock, toggleHidden, resetElementPosition]);
+
+  const onDoubleClick = useCallback(() => {
+    if (element.type === 'image' || element.type === 'rule' || element.type === 'dots') return;
+    setEditing(true);
+  }, [element.type, setEditing]);
+
+  const onContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    selectElement(element.id);
+    setContextMenu({ elementId: element.id, x: e.clientX, y: e.clientY });
+  }, [element.id, selectElement, setContextMenu]);
+
+  const style: React.CSSProperties = {
+    position: 'absolute',
+    left: `${element.x - element.width / 2}%`,
+    top: `${element.y - element.height / 2}%`,
+    width: `${element.width}%`,
+    height: `${element.height}%`,
+    transform: `rotate(${element.rotation}deg)`,
+    opacity: element.opacity,
+    zIndex: element.zIndex,
+    cursor: editing ? 'text' : (element.locked ? 'default' : 'move'),
+    visibility: element.hidden ? 'hidden' : 'visible',
+  };
+
+  return (
+    <div
+      ref={ref}
+      data-el-id={element.id}
+      data-el-type={element.type}
+      data-qa={qaLevel ?? undefined}
+      className={`canvas-el ${selected ? 'el-selected' : ''} ${qaLevel === 'error' ? 'qa-error' : ''}`}
+      style={style}
+      tabIndex={0}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onKeyDown={onKeyDown}
+      onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
+    >
+      <ElementContent
+        element={element}
+        palette={palette}
+        canvasW={canvasW}
+        canvasH={canvasH}
+        editing={editing}
+        onTextChange={(id, text) => { updateElement(id, { text } as Partial<AnyElement>); setEditing(false); }}
+      />
+      {selected && !editing && (
+        <div className="absolute -top-5 left-0 text-[10px] font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5">
+          <span>{element.type}</span>
+          {element.locked && <span title="Locked" className="text-amber-600">🔒</span>}
+        </div>
+      )}
+    </div>
+  );
+};

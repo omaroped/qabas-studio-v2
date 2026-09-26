@@ -1,0 +1,56 @@
+'use client';
+
+import React from 'react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useEditorStore, LeftDock } from '@/lib/editor/store';
+import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard } from 'lucide-react';
+
+const ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
+  { id: 'posts', icon: <FileText className="h-4 w-4" />, label: 'Posts' },
+  { id: 'styles', icon: <LayoutTemplate className="h-4 w-4" />, label: 'Styles' },
+  { id: 'presets', icon: <Palette className="h-4 w-4" />, label: 'Presets' },
+  { id: 'layers', icon: <Layers className="h-4 w-4" />, label: 'Layers' },
+  { id: 'render', icon: <Download className="h-4 w-4" />, label: 'Render' },
+];
+
+export const LeftRail: React.FC = () => {
+  const leftDock = useEditorStore((s) => s.leftDock);
+  const setLeftDock = useEditorStore((s) => s.setLeftDock);
+  const toggleLeftDock = useEditorStore((s) => s.toggleLeftDock);
+  const setShowShortcuts = useEditorStore((s) => s.setShowShortcuts);
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      <nav className="w-12 shrink-0 bg-[var(--studio-rail-bg)] flex flex-col items-center py-3 gap-1">
+        {ITEMS.map((it) => (
+          <Tooltip key={it.id}>
+            <TooltipTrigger asChild>
+              <button
+                onClick={() => (leftDock === it.id ? toggleLeftDock() : setLeftDock(it.id))}
+                className={`h-9 w-9 rounded-md flex items-center justify-center transition-colors ${leftDock === it.id ? 'bg-white/15 text-white' : 'text-[var(--studio-rail-fg)] hover:bg-white/10 hover:text-white'}`}
+              >
+                {it.icon}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{it.label}</TooltipContent>
+          </Tooltip>
+        ))}
+        <div className="flex-1" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              onClick={() => setShowShortcuts(true)}
+              className="h-9 w-9 rounded-md flex items-center justify-center text-[var(--studio-rail-fg)] hover:bg-white/10 hover:text-white transition-colors"
+            >
+              <Keyboard className="h-4 w-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">Keyboard shortcuts (?)</TooltipContent>
+        </Tooltip>
+        <div className="pt-2">
+          <div className="text-[8px] text-white/40 font-medium tracking-wider">QABAS</div>
+        </div>
+      </nav>
+    </TooltipProvider>
+  );
+};

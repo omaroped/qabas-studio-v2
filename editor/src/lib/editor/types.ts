@@ -1,0 +1,164 @@
+// Core types for the Social Studio editor
+
+export type PostFormat = 'feed' | 'grid' | 'square' | 'story' | 'reel';
+
+export type ElementType =
+  | 'verse'      // poetry bayt
+  | 'headline'   // large display title
+  | 'paragraph'  // body text / quote
+  | 'label'      // tiny Latin small-caps label
+  | 'logo'       // brand mark
+  | 'seal'       // round/circular seal
+  | 'footer'     // bottom footer text
+  | 'image'      // image slot
+  | 'rule'       // horizontal hairline
+  | 'dots'       // carousel pagination dots
+  | 'counter';   // "01 / 11" page counter
+
+export type TextAlign = 'right' | 'center' | 'left' | 'justify';
+export type BaytLayout = 'stacked' | 'side-by-side';
+export type ImageFit = 'cover' | 'contain';
+
+export interface BaseElement {
+  id: string;
+  type: ElementType;
+  // Position & size as PERCENTAGE of canvas (0–100) so switching formats works
+  x: number;
+  y: number;
+  width: number;   // percent of canvas width
+  height: number;  // percent of canvas height (auto-sized elements ignore this)
+  rotation: number;
+  opacity: number;
+  zIndex: number;
+  locked?: boolean;
+  hidden?: boolean;
+}
+
+export interface TextElement extends BaseElement {
+  type: 'verse' | 'headline' | 'paragraph' | 'label' | 'logo' | 'footer' | 'counter';
+  text: string;
+  fontFamily: string;
+  // fontSize stored as px at a 1080px-wide canvas. Scaled at render time.
+  fontSize: number;
+  fontSizeAuto: boolean;
+  lineHeight: number;
+  letterSpacing: number;
+  fontWeight: number;
+  textAlign: TextAlign;
+  color: string;        // hex
+  baytLayout?: BaytLayout; // only for verse
+  variant?: 'text' | 'round'; // for logo
+  boxed?: boolean;       // draw a box around (inverted tag)
+  boxBg?: string;
+  boxColor?: string;
+}
+
+export interface ImageElement extends BaseElement {
+  type: 'image';
+  src: string;            // data URL or path
+  fit: ImageFit;
+  objectPosition: 'center' | 'top' | 'bottom';
+  fadeMask: boolean;
+  borderRadius: number;  // percent
+}
+
+export interface RuleElement extends BaseElement {
+  type: 'rule';
+  color: string;
+  thickness: number; // px at 1080 canvas
+}
+
+export interface DotsElement extends BaseElement {
+  type: 'dots';
+  count: number;
+  activeIndex: number;
+  color: string;
+  activeColor: string;
+}
+
+export interface SealElement extends BaseElement {
+  type: 'seal';
+  text: string;
+  fontFamily: string;
+  fontSize: number;
+  color: string;
+  ringColor: string;
+  background: string;
+}
+
+export type AnyElement =
+  | TextElement
+  | ImageElement
+  | RuleElement
+  | DotsElement
+  | SealElement;
+
+export interface Palette {
+  paper: string;
+  ink: string;
+  accent: string;
+  muted: string;
+  panel?: string;
+  highlight?: string; // highlighter-bar color (falls back to a light tint of accent)
+}
+
+export interface TextureConfig {
+  tint: string;
+  intensity: number;
+  scale: number;
+  blend: string;
+}
+
+export interface Post {
+  id: string;
+  createdAt?: number;
+  updatedAt?: number;
+  title: string;
+  format: PostFormat;
+  styleId: string;
+  textureId: string;
+  textureConfig: TextureConfig;
+  palette: Palette;
+  elements: AnyElement[];
+}
+
+export interface StylePreset {
+  id: string;
+  name: string;
+  refId: string;       // reference image number (e.g. "01")
+  description: string; // one line on what matches the reference
+  defaultFormat: PostFormat;
+  defaultTextureId: string;
+  palette: Palette;
+  // Factory that builds default elements for this style on a given format
+  buildElements: (format: PostFormat) => AnyElement[];
+  notes?: string; // what doesn't match yet
+}
+
+export interface TexturePreset {
+  id: string;
+  name: string;
+  category: 'paper' | 'grain' | 'pattern' | 'watermark';
+  // Renders an SVG string sized w×h (in px) tinted with the given color
+  build: (w: number, h: number, tint: string, intensity: number, scale: number, blend: string) => string;
+  defaultIntensity: number;
+  defaultScale: number;
+  defaultTint: string;
+  defaultBlend: string;
+}
+
+export interface FontDef {
+  family: string;       // CSS font-family value
+  label: string;        // human label
+  role: 'naskh' | 'kufi' | 'display' | 'sans' | 'mono' | 'nastaliq';
+  hasTashkeel: boolean;
+  weights: number[];
+}
+
+export const FORMAT_DIMENSIONS: Record<PostFormat, { w: number; h: number; label: string }> = {
+  feed:   { w: 1080, h: 1350, label: 'Feed 4:5' },
+  grid:   { w: 1080, h: 1440, label: 'Grid 3:4' },
+  square: { w: 1080, h: 1080, label: 'Square 1:1' },
+  story:  { w: 1080, h: 1920, label: 'Story 9:16' },
+  reel:   { w: 1080, h: 1920, label: 'Reel 9:16' },
+};
