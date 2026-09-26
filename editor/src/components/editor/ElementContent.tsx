@@ -5,7 +5,7 @@ import { cssFamily } from '@/lib/editor/fonts';
 import {
   AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, Palette,
 } from '@/lib/editor/types';
-import { parseMarkers, Segment } from '@/lib/editor/markers';
+import { parseMarkers, Segment, stripTashkeel } from '@/lib/editor/markers';
 import { RichEditable } from './RichEditable';
 
 interface Props {
@@ -143,7 +143,14 @@ const TextContent: React.FC<{
     alignItems: 'stretch',
     overflow: 'visible',
   };
+  // with / without tashkeel is a display choice: the saved text keeps its diacritics (edit mode shows them)
+  const shownEl = el.hideTashkeel ? { ...el, text: stripTashkeel(el.text) } : el;
+  // highlight bar: colour + height + position can be set per element
+  const hlH = el.highlightHeight ?? 37, hlLift = el.highlightLift ?? 8;
+  if (el.highlightColor) palette = { ...palette, highlight: markerColor(el.highlightColor, palette) };
   const innerStyle: React.CSSProperties = {
+    ['--hl-start' as string]: `${Math.max(0, 100 - hlLift - hlH)}%`,
+    ['--hl-end' as string]: `${100 - hlLift}%`,
     fontFamily: cssFamily(el.fontFamily),
     fontSize: `${fontSizePx}px`,
     lineHeight: el.lineHeight,
@@ -183,7 +190,7 @@ const TextContent: React.FC<{
   return (
     <div ref={boxRef} style={boxStyle} className={isLabel ? 'label-caps' : ''}>
       <div ref={innerRef} data-text-inner style={innerStyle}>
-        {el.type === 'verse' ? renderBayt(el, palette) : renderText(el.text, palette, el.fontFamily, el.fontWeight)}
+        {el.type === 'verse' ? renderBayt(shownEl, palette) : renderText(shownEl.text, palette, el.fontFamily, el.fontWeight)}
       </div>
     </div>
   );

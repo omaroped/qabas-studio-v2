@@ -8,14 +8,14 @@ import { stripMarkers } from './markers';
 
 // Render the canvas DOM to a PNG at native resolution. Editor-only overlays
 // (selection outlines, QA outlines, guides, safe-area) are switched off for the capture.
-export async function renderNodeToPng(node: HTMLElement, w: number, h: number): Promise<string> {
+export async function renderNodeToPng(node: HTMLElement, w: number, h: number, pixelRatio = 1): Promise<string> {
   node.classList.add('exporting');
   try {
     await document.fonts?.ready;
     return await toPng(node, {
       width: w,
       height: h,
-      pixelRatio: 1,
+      pixelRatio, // 2 = 2160px wide: sharper text, Instagram downsizes it to 1080
       cacheBust: false,
       style: { transform: 'none', margin: '0', boxShadow: 'none', border: 'none' },
       filter: (n) => !(n instanceof HTMLElement && (n.dataset?.editorOnly !== undefined || n.dataset?.placeholder === 'true')),
@@ -35,7 +35,7 @@ export function downloadDataUrl(dataUrl: string, filename: string) {
 }
 
 /** File name: date_firstwords_format.png (the slug is only ever used here). */
-export function exportFileName(post: Post): string {
+export function exportFileName(post: Post, scale = 1): string {
   const now = new Date();
   const d = now.toISOString().slice(0, 10);
   const t = now.toTimeString().slice(0, 8).replace(/:/g, '');
@@ -44,7 +44,7 @@ export function exportFileName(post: Post): string {
     .map((e) => stripMarkers((e as { text: string }).text))
     .find((t) => t.trim().length > 0) ?? post.styleId;
   const slug = firstText.replace(/[ً-ْٰ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').split('-').slice(0, 4).join('-') || 'post';
-  return `${d}_${slug}_${post.format}_${t}.png`; // time suffix: a new export never overwrites an older one
+  return `${d}_${slug}_${post.format}${scale === 2 ? '@2x' : ''}_${t}.png`; // time suffix: a new export never overwrites an older one
 }
 
 export type ExportResult =
@@ -62,8 +62,9 @@ export async function exportCurrentPost(): Promise<ExportResult> {
   const blocking = issues.filter((i) => i.severity === 'error');
   if (blocking.length) return { ok: false, issues: blocking };
   const { w, h } = FORMAT_DIMENSIONS[post.format];
-  const dataUrl = await renderNodeToPng(canvas, w, h);
-  const fileName = exportFileName(post);
+  const k = store.exportScale === 2 ? 2 : 1;
+  const dataUrl = await renderNodeToPng(canvas, w, h, k);
+  const fileName = exportFileName(post, k);
   const res = await fetch('/api/exports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileName, dataUrl }) });
   const { url } = await res.json();
   downloadDataUrl(dataUrl, fileName);

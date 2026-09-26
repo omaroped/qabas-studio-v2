@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { Post, AnyElement, TextElement, PostFormat, FORMAT_DIMENSIONS } from './types';
 import { familyName } from './fonts';
-import { stripMarkers } from './markers';
+import { stripMarkers, stripTashkeel } from './markers';
 
 // ── QA gate ───────────────────────────────────────────────────────────────
 // Measures the REAL rendered DOM (not estimates). "error" issues block export.
@@ -48,7 +48,8 @@ const glyphCache = new Map<string, string[]>();
 async function glyphIssues(post: Post): Promise<Issue[]> {
   const items = post.elements.filter((e) => isText(e) && !e.hidden && hasVisibleText(e as TextElement)).map((e) => {
     const t = e as TextElement;
-    return { id: t.id, family: familyName(t.fontFamily), text: stripMarkers(t.text) };
+    const shown = stripMarkers(t.text);
+    return { id: t.id, family: familyName(t.fontFamily), text: t.hideTashkeel ? stripTashkeel(shown) : shown };
   });
   const todo = items.filter((i) => !glyphCache.has(`${i.family}\u0000${i.text}`));
   if (todo.length) {

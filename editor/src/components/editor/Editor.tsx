@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { useEditorStore, ensureBootstrap } from '@/lib/editor/store';
+import { startAgentBridge } from '@/lib/editor/agent';
 import { LeftRail } from './LeftRail';
 import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
@@ -12,7 +13,7 @@ import { ContextMenu } from './ContextMenu';
 import { ShortcutsOverlay } from './ShortcutsOverlay';
 
 export const Editor: React.FC = () => {
-  useEffect(() => { ensureBootstrap(); }, []);
+  useEffect(() => { ensureBootstrap().then(startAgentBridge); }, []);
   const leftDock = useEditorStore((s) => s.leftDock);
   const leftDockOpen = useEditorStore((s) => s.leftDockOpen);
 

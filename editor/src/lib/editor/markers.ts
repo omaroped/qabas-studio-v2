@@ -162,3 +162,7 @@ export function marksInRange(text: string, start: number, end: number): { kind: 
   const first = found[0];
   return found.every((s) => same(s, first)) && first.kind !== 'plain' ? [{ kind: first.kind, color: first.color }] : [];
 }
+
+// Tashkeel (harakat, tanwin, shadda, sukun, superscript alef). Hiding them never changes the saved text.
+const TASHKEEL_RE = /[\u064B-\u0652\u0670]/g;
+export function stripTashkeel(text: string): string { return text.replace(TASHKEEL_RE, ''); }

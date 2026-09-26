@@ -38,6 +38,8 @@ export const TopBar: React.FC = () => {
   const setShowShortcuts = useEditorStore((s) => s.setShowShortcuts);
   const addElement = useEditorStore((s) => s.addElement);
   const setLeftDock = useEditorStore((s) => s.setLeftDock);
+  const exportScale = useEditorStore((s) => s.exportScale);
+  const setExportScale = useEditorStore((s) => s.setExportScale);
 
   const [rendering, setRendering] = useState(false);
 
@@ -160,6 +162,14 @@ export const TopBar: React.FC = () => {
 
           <SaveIndicator />
           <QABadge onClick={() => setLeftDock('render')} />
+          <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title="Export size">
+            {([1, 2] as const).map((k) => (
+              <button key={k} data-testid={`export-scale-${k}`} onClick={() => setExportScale(k)}
+                className={`h-7 px-2 rounded text-[11px] ${exportScale === k ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
+                {k === 1 ? '1080' : '2×'}
+              </button>
+            ))}
+          </div>
           <Button data-testid="topbar-export" onClick={onRender} size="sm" className="h-8" disabled={rendering}>
             <Download className="h-3.5 w-3.5 mr-1.5" /> {rendering ? 'Rendering…' : 'Export PNG'}
           </Button>

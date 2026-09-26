@@ -51,6 +51,10 @@ export interface TextElement extends BaseElement {
   boxed?: boolean;       // draw a box around (inverted tag)
   boxBg?: string;
   boxColor?: string;
+  highlightColor?: string;   // ==highlight== bar colour: palette key or #hex (default: palette highlight)
+  highlightHeight?: number;  // bar thickness, % of the line (default 37)
+  highlightLift?: number;    // gap between the bar and the bottom of the line, % (default 8)
+  hideTashkeel?: boolean;    // show the text without tashkeel (the saved text keeps it)
 }
 
 export interface ImageElement extends BaseElement {

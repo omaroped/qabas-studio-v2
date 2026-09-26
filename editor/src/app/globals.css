@@ -149,8 +149,10 @@ body { overflow: hidden; }
 
 /* Highlighter bar behind a phrase */
 .marker-highlight {
-  background: linear-gradient(180deg, transparent 55%, var(--marker-color, #E9D9A6) 55%, var(--marker-color, #E9D9A6) 92%, transparent 92%);
+  /* bar from --hl-start to --hl-end of the line (set per element: Highlight height / position) */
+  background: linear-gradient(180deg, transparent var(--hl-start, 55%), var(--marker-color, #E9D9A6) var(--hl-start, 55%), var(--marker-color, #E9D9A6) var(--hl-end, 92%), transparent var(--hl-end, 92%));
   padding: 0 0.15em;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
   border-radius: 1px;
 }
 .marker-accent { color: var(--accent-color, #E8825A); }

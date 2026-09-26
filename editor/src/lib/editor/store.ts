@@ -67,6 +67,9 @@ interface EditorState {
   setActivePreset: (id: string | null) => void;
   setPostLook: (mode: 'profile' | 'style' | string) => void;
   setShowProfileGrid: (b: boolean) => void;
+  setAllTashkeel: (hide: boolean) => void;
+  exportScale: 1 | 2;
+  setExportScale: (k: 1 | 2) => void;
 
   updateElement: (id: string, patch: Partial<AnyElement>, opts?: { skipHistory?: boolean }) => void;
   moveElement: (id: string, dxPct: number, dyPct: number) => void;
@@ -287,6 +290,15 @@ export const useEditorStore = create<EditorState>()(
         guardFonts([{ before: post, after: next }]);
       },
       setShowProfileGrid: (b) => set({ showProfileGrid: b }),
+      exportScale: 1,
+      setExportScale: (k) => set({ exportScale: k }),
+      setAllTashkeel: (hide) => {
+        const post = get().currentPost();
+        if (!post) return;
+        const prev = snapshot(post);
+        const next = { ...post, elements: post.elements.map((e) => ('text' in e ? ({ ...e, hideTashkeel: hide } as AnyElement) : e)) };
+        set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
+      },
 
       updateElement: (id, patch, opts) => {
         const post = get().currentPost();
@@ -459,7 +471,7 @@ export const useEditorStore = create<EditorState>()(
     {
       name: 'qabas-ui-v2',
       // Only view preferences live in the browser. Posts are saved as files by lib/editor/sync.ts.
-      partialize: (s) => ({ currentPostId: s.currentPostId, leftDock: s.leftDock, leftDockOpen: s.leftDockOpen, zoomMode: s.zoomMode, showSafeArea: s.showSafeArea }),
+      partialize: (s) => ({ currentPostId: s.currentPostId, leftDock: s.leftDock, leftDockOpen: s.leftDockOpen, zoomMode: s.zoomMode, showSafeArea: s.showSafeArea, exportScale: s.exportScale }),
     }
   )
 );

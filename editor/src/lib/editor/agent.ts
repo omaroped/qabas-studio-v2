@@ -1,0 +1,176 @@
+'use client';
+
+import { useEditorStore } from './store';
+import { useQA, runQA } from './qa';
+import { useFonts } from './fonts';
+import { AnyElement, FORMAT_DIMENSIONS, PostFormat, TextElement } from './types';
+import { STYLE_PRESETS } from '../styles/presets';
+import { PROFILE_PRESETS } from '../styles/profilePresets';
+import { TEXTURES } from '../styles/textures';
+import { applyMark, stripMarkers, MarkerKind } from './markers';
+import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot } from './elements';
+import { exportCurrentPost } from './renderPng';
+import { AGENT_ACTIONS } from './agentActions';
+import { toast } from '@/hooks/use-toast';
+
+// Runs agent commands (sent by /api/agent over Server-Sent Events) on the live editor.
+
+type Args = Record<string, unknown>;
+const S = () => useEditorStore.getState();
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function target(a: Args): AnyElement {
+  const post = S().currentPost();
+  if (!post) throw new Error('No post is open.');
+  if (a.id) { const e = post.elements.find((x) => x.id === a.id); if (!e) throw new Error(`No element with id ${a.id}.`); return e; }
+  if (a.type) {
+    const list = post.elements.filter((x) => x.type === a.type);
+    const e = list[Number(a.index ?? 0)];
+    if (!e) throw new Error(`No ${a.type} #${a.index ?? 0} (this post has ${list.length}).`);
+    return e;
+  }
+  const sel = S().selectedElement();
+  if (sel) return sel;
+  throw new Error('Say which element: { id } or { type, index }.');
+}
+
+function summary() {
+  const s = S(), post = s.currentPost();
+  return {
+    post: post && {
+      id: post.id, title: post.title, format: post.format, size: FORMAT_DIMENSIONS[post.format], style: post.styleId,
+      look: post.followProfile === false ? { thisPostOnly: post.presetId ?? 'style' } : { followsProfile: s.activePresetId ?? 'style colours' },
+      palette: post.palette, texture: { id: post.textureId, ...post.textureConfig },
+      elements: [...post.elements].sort((a, b) => a.zIndex - b.zIndex).map((e) => {
+        const t = e as Partial<TextElement>;
+        return { id: e.id, type: e.type, ...(t.text !== undefined ? { text: t.text } : {}), ...(t.fontFamily ? { font: t.fontFamily, size: t.fontSize, autoFit: t.fontSizeAuto, weight: t.fontWeight } : {}),
+          ...('color' in e ? { color: (e as { color: string }).color } : {}), x: e.x, y: e.y, width: e.width, height: e.height, rotation: e.rotation,
+          ...(t.baytLayout ? { baytLayout: t.baytLayout } : {}), ...(t.hideTashkeel ? { hideTashkeel: true } : {}), ...(e.hidden ? { hidden: true } : {}) };
+      }),
+    },
+    selected: s.selectedElementId,
+    qa: useQA.getState().issues,
+    posts: s.posts.map((p) => ({ id: p.id, title: p.title, style: p.styleId, format: p.format, open: p.id === s.currentPostId })),
+  };
+}
+
+function catalog() {
+  return {
+    styles: STYLE_PRESETS.map((s) => ({ id: s.id, name: s.name, defaultFormat: s.defaultFormat, description: s.description })),
+    presets: PROFILE_PRESETS.map((p) => ({ id: p.id, name: p.name, nameAr: p.nameAr, description: p.description, palette: p.palette, fonts: p.fonts })),
+    textures: TEXTURES.map((t) => ({ id: t.id, name: t.name })),
+    fonts: useFonts.getState().families.map((f) => ({ family: f.family, script: f.script, favorite: f.favorite })),
+    formats: Object.fromEntries(Object.entries(FORMAT_DIMENSIONS).map(([k, v]) => [k, v.label])),
+    elementTypes: ['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'rule', 'dots', 'seal', 'image'],
+    markers: '==highlight== *accent* **bold** [[tag]] {muted|colour} (palette keys: paper ink accent muted panel, or #hex)',
+    actions: AGENT_ACTIONS,
+  };
+}
+
+function makeElement(a: Args): AnyElement {
+  const post = S().currentPost()!;
+  const pal = post.palette;
+  const { type, ...props } = a as Args & { type: string };
+  const p = props as Partial<AnyElement> & { text?: string };
+  switch (type) {
+    case 'verse': return verse({ color: pal.ink, x: 50, y: 50, width: 76, height: 16, ...p, text: p.text ?? 'بَيْتٌ جَدِيدٌ' });
+    case 'headline': return headline({ color: pal.ink, x: 50, y: 30, width: 80, height: 12, ...p, text: p.text ?? 'عُنْوَانٌ' });
+    case 'paragraph': return paragraph({ color: pal.ink, x: 50, y: 50, width: 70, height: 20, ...p, text: p.text ?? 'نَصٌّ جَدِيدٌ.' });
+    case 'label': return label({ color: pal.ink, x: 50, y: 10, ...p, text: p.text ?? 'LABEL' });
+    case 'logo': return logo({ color: pal.ink, x: 86, y: 7, ...p, text: p.text ?? 'قَبَس' });
+    case 'footer': return footer({ color: pal.muted, x: 50, y: 94, ...p, text: p.text ?? '@QAB.ASA' });
+    case 'counter': return counter({ color: pal.ink, x: 14, y: 94, ...p });
+    case 'rule': return rule({ color: pal.muted, x: 50, y: 50, width: 60, ...p });
+    case 'dots': return dots({ color: pal.muted, activeColor: pal.accent, x: 50, y: 94, ...p });
+    case 'seal': return seal({ color: pal.ink, ringColor: pal.ink, x: 12, y: 92, ...p, text: p.text ?? 'قَبَس' });
+    case 'image': return imageSlot({ x: 50, y: 50, width: 60, height: 40, ...p });
+    default: throw new Error(`Unknown element type ${type}.`);
+  }
+}
+
+async function run(action: string, a: Args): Promise<unknown> {
+  const s = S();
+  switch (action) {
+    case 'state': return summary();
+    case 'catalog': return catalog();
+    case 'new_post': { const id = s.newPost((a.style as string) || undefined, (a.format as PostFormat) || undefined); return { id }; }
+    case 'select_post': s.selectPost(a.id as string); return { id: a.id };
+    case 'set_format': s.setFormat(a.format as PostFormat); return {};
+    case 'apply_style': if (!STYLE_PRESETS.some((x) => x.id === a.style)) throw new Error(`Unknown style ${a.style}. See catalog.styles.`); s.applyStyle(a.style as string); return {};
+    case 'set_profile_preset': if (a.preset && !PROFILE_PRESETS.some((x) => x.id === a.preset)) throw new Error(`Unknown preset ${a.preset}.`); s.setActivePreset((a.preset as string) ?? null); return {};
+    case 'set_post_look': s.setPostLook(a.mode as string); return {};
+    case 'set_texture': {
+      if (a.texture) s.applyTexture(a.texture as string);
+      const patch: Args = {};
+      for (const k of ['intensity', 'scale', 'tint', 'blend']) if (a[k] !== undefined) patch[k] = a[k];
+      if (Object.keys(patch).length) S().updateTextureConfig(patch as never);
+      return {};
+    }
+    case 'set_palette': s.updatePalette(a as never); return {};
+    case 'update_element': case 'set_text': {
+      const el = target(a);
+      const { id: _i, type: _t, index: _x, ...patch } = a;
+      s.updateElement(el.id, patch as Partial<AnyElement>);
+      return { id: el.id };
+    }
+    case 'mark_text': {
+      const el = target(a) as TextElement;
+      const plain = stripMarkers(el.text);
+      const at = plain.indexOf(String(a.find));
+      if (at < 0) throw new Error(`“${a.find}” is not in the text (${plain.slice(0, 60)}…).`);
+      s.updateElement(el.id, { text: applyMark(el.text, at, at + String(a.find).length, { kind: a.mark as MarkerKind, color: a.color as string | undefined }) } as Partial<AnyElement>);
+      return { id: el.id, text: (S().currentPost()!.elements.find((e) => e.id === el.id) as TextElement).text };
+    }
+    case 'add_element': { const el = makeElement(a); s.addElement(el); return { id: el.id }; }
+    case 'remove_element': { const el = target(a); s.removeElement(el.id); return { id: el.id }; }
+    case 'select_element': { if (a.id === null) { s.selectElement(null); return {}; } const el = target(a); s.selectElement(el.id); return { id: el.id }; }
+    case 'set_tashkeel': {
+      if (a.id || a.type) { const el = target(a); s.updateElement(el.id, { hideTashkeel: !!a.hide } as Partial<AnyElement>); return { id: el.id }; }
+      s.setAllTashkeel(!!a.hide); return {};
+    }
+    case 'undo': s.undo(); return {};
+    case 'redo': s.redo(); return {};
+    case 'qa': {
+      await wait(500);
+      const post = S().currentPost(), canvas = document.querySelector('.studio-canvas') as HTMLElement | null;
+      if (!post || !canvas) return { issues: [] };
+      const issues = await runQA(post, canvas); useQA.getState().set(issues); return { issues };
+    }
+    case 'export': {
+      if (a.scale === 1 || a.scale === 2) S().setExportScale(a.scale);
+      await wait(600); // let the canvas settle (fonts, auto-fit)
+      const r = await exportCurrentPost();
+      return r.ok ? { fileName: r.fileName, saved: `data/exports/${r.fileName}` } : { blocked: true, issues: r.issues };
+    }
+    case 'batch': {
+      const out: Record<string, unknown>[] = [];
+      for (const c of (a.commands as { action: string; args?: Args }[]) ?? []) {
+        try { out.push({ action: c.action, ok: true, result: await run(c.action, c.args ?? {}) }); }
+        catch (e) { out.push({ action: c.action, ok: false, error: (e as Error).message }); break; }
+        await wait(30);
+      }
+      return { results: out };
+    }
+    default: throw new Error(`Unknown action ${action}. Actions: ${Object.keys(AGENT_ACTIONS).join(', ')}`);
+  }
+}
+
+let started = false;
+export function startAgentBridge() {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+  const connect = () => {
+    const es = new EventSource('/api/agent/stream');
+    es.onmessage = async (ev) => {
+      let cmd: { id: string; action: string; args: Args };
+      try { cmd = JSON.parse(ev.data); } catch { return; }
+      let reply: Record<string, unknown>;
+      try { reply = { ok: true, result: await run(cmd.action, cmd.args ?? {}) }; }
+      catch (e) { reply = { ok: false, error: (e as Error).message }; }
+      if (!['state', 'catalog', 'qa'].includes(cmd.action)) toast({ title: `AI agent: ${cmd.action.replace(/_/g, ' ')}`, description: reply.ok ? undefined : String(reply.error) });
+      fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmd.id, ...reply }) }).catch(() => {});
+    };
+    es.onerror = () => { es.close(); setTimeout(connect, 2000); }; // the studio server restarted: reconnect
+  };
+  connect();
+}

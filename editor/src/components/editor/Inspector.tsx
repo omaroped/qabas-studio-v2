@@ -63,12 +63,13 @@ function NumberField({ value, onChange, step = 0.1, min, max, suffix, testId }: 
   );
 }
 
-function ColorField({ value, onChange, swatches }: { value: string; onChange: (v: string) => void; swatches?: string[] }) {
+function ColorField({ value, onChange, swatches, testId }: { value: string; onChange: (v: string) => void; swatches?: string[]; testId?: string }) {
   // If value is a gradient string, fall back to a neutral color for the picker
   const isGradient = value.startsWith('linear-gradient') || value.startsWith('rgba') || value === 'transparent';
   return (
     <div className="flex items-center gap-1.5">
       <input
+        data-testid={testId}
         type="color"
         value={isGradient ? '#888888' : value}
         onChange={(e) => onChange(e.target.value)}
@@ -112,6 +113,7 @@ const PostInspector: React.FC = () => {
   const updatePalette = useEditorStore((s) => s.updatePalette);
   const resetLayout = useEditorStore((s) => s.resetLayout);
   const setPostLook = useEditorStore((s) => s.setPostLook);
+  const setAllTashkeel = useEditorStore((s) => s.setAllTashkeel);
   const activePresetId = useEditorStore((s) => s.activePresetId);
 
   const paletteSwatches = [post.palette.paper, post.palette.ink, post.palette.accent, post.palette.muted, post.palette.panel || 'transparent'].filter(Boolean);
@@ -136,6 +138,12 @@ const PostInspector: React.FC = () => {
                 ))}
               </SelectContent>
             </Select>
+          </Row>
+          <Row label="Tashkeel">
+            <div className="flex items-center gap-1">
+              <button data-testid="all-tashkeel-show" onClick={() => setAllTashkeel(false)} className="text-[10px] px-2 py-1 rounded border border-[var(--studio-border)] hover:border-neutral-400">Show on all</button>
+              <button data-testid="all-tashkeel-hide" onClick={() => setAllTashkeel(true)} className="text-[10px] px-2 py-1 rounded border border-[var(--studio-border)] hover:border-neutral-400">Hide on all</button>
+            </div>
           </Row>
           <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={resetLayout}>
             <RotateCcw className="h-3 w-3 mr-1.5" /> Reset layout
@@ -211,6 +219,7 @@ const PostInspector: React.FC = () => {
           <Row label="Accent"><ColorField value={post.palette.accent} onChange={(c) => updatePalette({ accent: c })} swatches={paletteSwatches} /></Row>
           <Row label="Muted"><ColorField value={post.palette.muted} onChange={(c) => updatePalette({ muted: c })} swatches={paletteSwatches} /></Row>
           <Row label="Panel"><ColorField value={post.palette.panel || 'transparent'} onChange={(c) => updatePalette({ panel: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Highlight"><ColorField value={post.palette.highlight || post.palette.accent} onChange={(c) => updatePalette({ highlight: c })} swatches={paletteSwatches} /></Row>
         </Section>
       </ScrollArea>
     </aside>
@@ -361,6 +370,36 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       <Row label="Color">
         <ColorField value={element.color} onChange={(c) => updateElement(element.id, { color: c } as Partial<AnyElement>)} swatches={paletteSwatches} />
       </Row>
+      {/[\u064B-\u0652]/.test(element.text) && (
+        <Row label="Tashkeel">
+          <div className="flex items-center gap-1">
+            {[false, true].map((hide) => (
+              <button key={String(hide)} data-testid={hide ? 'tashkeel-hide' : 'tashkeel-show'}
+                onClick={() => updateElement(element.id, { hideTashkeel: hide } as Partial<AnyElement>)}
+                className={`text-[10px] px-2 py-1 rounded border ${!!element.hideTashkeel === hide ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
+              >{hide ? 'Without' : 'With'}</button>
+            ))}
+          </div>
+        </Row>
+      )}
+      {element.text.includes('==') && (
+        <div className="space-y-2.5 rounded-md bg-black/[0.025] p-2">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--studio-muted)]">Highlight bar</div>
+          <Row label="Colour"><ColorField value={(element.highlightColor && element.highlightColor.startsWith('#')) ? element.highlightColor : (post?.palette.highlight || post?.palette.accent || '#E9D9A6')} onChange={(c) => updateElement(element.id, { highlightColor: c } as Partial<AnyElement>)} swatches={[...(post?.palette.highlight ? [post.palette.highlight] : []), ...paletteSwatches]} testId="hl-color" /></Row>
+          <Row label="Height">
+            <div className="flex items-center gap-2 w-40">
+              <Slider data-testid="hl-height-slider" value={[element.highlightHeight ?? 37]} min={8} max={100} step={1} onValueChange={([v]) => updateElement(element.id, { highlightHeight: v } as Partial<AnyElement>)} className="flex-1" />
+              <NumberField testId="hl-height" value={element.highlightHeight ?? 37} onChange={(v) => updateElement(element.id, { highlightHeight: Math.max(5, Math.min(100, v)) } as Partial<AnyElement>)} step={1} suffix="%" />
+            </div>
+          </Row>
+          <Row label="Position">
+            <div className="flex items-center gap-2 w-40">
+              <Slider value={[element.highlightLift ?? 8]} min={0} max={60} step={1} onValueChange={([v]) => updateElement(element.id, { highlightLift: v } as Partial<AnyElement>)} className="flex-1" />
+              <NumberField testId="hl-lift" value={element.highlightLift ?? 8} onChange={(v) => updateElement(element.id, { highlightLift: Math.max(0, Math.min(90, v)) } as Partial<AnyElement>)} step={1} suffix="%" />
+            </div>
+          </Row>
+        </div>
+      )}
       {element.type === 'verse' && (
         <Row label="Bayt">
           <Select value={(element as any).baytLayout || 'stacked'} onValueChange={(v) => updateElement(element.id, { baytLayout: v as BaytLayout } as Partial<AnyElement>)}>

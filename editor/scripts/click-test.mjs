@@ -12,7 +12,10 @@ const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: proc
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const p = await ctx.newPage();
 const errors = []; p.on('pageerror', (e) => errors.push(e.message));
-await p.goto('http://localhost:8765', { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+// poll a condition (the first run after starting the studio compiles pages/API routes on demand)
+async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch { /* not yet */ } await p.waitForTimeout(200); } return false; }
+
+await p.goto('http://localhost:8765', { waitUntil: 'load' }); await waitFor(() => p.evaluate(() => window.__studio?.getState().posts.length > 0), 20000); await p.waitForTimeout(1500);
 
 const canvas = () => p.locator('.studio-canvas');
 const snap = async (name) => { const buf = await canvas().screenshot({ path: `${SHOTS}/${name}.png` }); return buf.toString('base64'); };
@@ -21,8 +24,6 @@ const disk = (id) => JSON.parse(fs.readFileSync(`${DATA}/posts/${id}.json`, 'utf
 const settle = (ms = 900) => p.waitForTimeout(ms);
 const qa = () => p.evaluate(() => (window.__qa || []).filter((i) => i.severity === 'error').map((i) => i.message));
 const exportsCount = () => fs.existsSync(`${DATA}/exports`) ? fs.readdirSync(`${DATA}/exports`).length : 0;
-// poll a condition (the first run after starting the studio compiles pages/API routes on demand)
-async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch { /* not yet */ } await p.waitForTimeout(200); } return false; }
 function check(step, ok, detail = '') { results.push({ step, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${step}${detail ? '  — ' + detail : ''}`); }
 
 // 1. New post
@@ -145,7 +146,7 @@ fs.copyFileSync(`${DATA}/exports/${files[0]}`, `${SHOTS}/10-exported.png`);
 check('Export saves a 1080×1350 PNG to data/exports and downloads it', exportsCount() === exB + 1 && w === 1080 && h === 1350, `${files[0]} ${w}x${h}`);
 
 // 14. Reload -> work is still there (from disk, not the browser)
-await p.reload({ waitUntil: 'networkidle' }); await settle(1500);
+await p.reload({ waitUntil: 'load' }); await waitFor(() => p.evaluate(() => window.__studio?.getState().posts.length > 0)); await settle(1500);
 const after = await p.evaluate((id) => window.__studio.getState().posts.find((x) => x.id === id), created.id);
 check('After reload the post is loaded back from disk', !!after && after.elements.find((e) => e.id === vid)?.baytLayout === 'side-by-side');
 
@@ -253,6 +254,44 @@ await p.getByRole('button', { name: 'Close' }).click(); await settle(300);
 await p.getByTestId('preset-style').click(); await settle(1200);
 await waitFor(() => disk(created.id).palette.paper === '#FAF3E8');
 check('“Style colours” brings back the style’s own palette', disk(created.id).palette.paper === '#FAF3E8', disk(created.id).palette.paper);
+
+// ── AI agent bridge (what Claude Code / Gemini CLI use through the MCP server) ──
+const agent = (action, args) => fetch('http://localhost:8765/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, args }) }).then((r) => r.json());
+const ag = await agent('mark_text', { id: pid, find: word, mark: 'highlight' });
+await waitFor(() => pEl().text.includes(`==${word}==`));
+const st = await agent('state', {});
+check('AI agent API: a command changes the live post instantly and state can be read back', ag.ok && pEl().text.includes(`==${word}==`) && st.ok && st.result.post.id === created.id, JSON.stringify(ag).slice(0, 80));
+
+// Highlight bar: height, position and colour
+await p.evaluate(() => window.__studio.getState().setLeftDock('styles'));
+await para.click(); await settle(400);
+const sH0 = await snap('22-highlight-default');
+await p.getByTestId('hl-height').fill('85'); await settle();
+await p.getByTestId('hl-lift').fill('0'); await settle();
+await p.getByTestId('hl-color').fill('#e0b04a'); await settle();
+await waitFor(() => pEl().highlightHeight === 85 && pEl().highlightLift === 0 && pEl().highlightColor === '#e0b04a');
+const sH1 = await snap('23-highlight-tall-gold');
+const bg = await para.locator('.marker-highlight').evaluate((n) => getComputedStyle(n).backgroundImage);
+check('Highlight bar height, position and colour change the canvas and are saved', pEl().highlightHeight === 85 && pEl().highlightLift === 0 && pEl().highlightColor === '#e0b04a' && sH1 !== sH0 && /224, 176, 74/.test(bg), bg.slice(0, 70));
+
+// With / without tashkeel (display only: the saved text keeps its diacritics)
+const harakat = /[ً-ْ]/;
+await p.getByTestId('tashkeel-hide').click(); await settle();
+await waitFor(() => pEl().hideTashkeel === true);
+const shownNo = await p.locator(`[data-el-id="${pid}"] [data-text-inner]`).textContent();
+const sK = await snap('24-without-tashkeel');
+await p.getByTestId('tashkeel-show').click(); await settle();
+const shownYes = await p.locator(`[data-el-id="${pid}"] [data-text-inner]`).textContent();
+check('Tashkeel can be hidden and shown again; the saved text keeps it', !harakat.test(shownNo) && harakat.test(shownYes) && harakat.test(pEl().text) && pEl().hideTashkeel === false && sK !== sH1, `hidden: “${shownNo.slice(0, 20)}”`);
+
+// Export at 2× (2160px) for sharper text
+await p.keyboard.press('Escape'); await settle(300);
+await p.getByTestId('export-scale-2').click(); await settle(300);
+const dl2 = p.waitForEvent('download'); await p.getByTestId('topbar-export').click(); await dl2; await settle(800);
+const f2 = fs.readdirSync(`${DATA}/exports`).sort((a, c) => fs.statSync(`${DATA}/exports/${c}`).mtimeMs - fs.statSync(`${DATA}/exports/${a}`).mtimeMs)[0];
+const png2 = fs.readFileSync(`${DATA}/exports/${f2}`);
+check('Export at 2× saves a 2160×2700 PNG', png2.readUInt32BE(16) === 2160 && png2.readUInt32BE(20) === 2700, `${f2} ${png2.readUInt32BE(16)}x${png2.readUInt32BE(20)}`);
+await p.getByTestId('export-scale-1').click(); await settle(300);
 
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));

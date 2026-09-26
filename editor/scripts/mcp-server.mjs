@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+// MCP server (stdio) so any MCP-capable AI can drive the studio live:
+// Claude Code, Gemini CLI, Antigravity, Cursor, Claude Desktop…  See AGENT.md for the one-line setup.
+// No dependencies: speaks JSON-RPC 2.0 over stdin/stdout, newline-delimited (MCP stdio transport).
+import readline from 'node:readline';
+
+const PORT = process.env.QABAS_PORT || process.env.PORT || 8765;
+const API = `http://localhost:${PORT}/api/agent`;
+
+async function studio(body) {
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return await r.json();
+  } catch (e) {
+    return { ok: false, error: `Qabas Studio is not running on port ${PORT}. Start it with "npm run studio" (in qabas-studio/editor) and keep the browser tab open. (${e.message})` };
+  }
+}
+async function actionList() {
+  try { const r = await (await fetch(API)).json(); return Object.entries(r.actions).map(([k, v]) => `- ${k}: ${v}`).join('\n'); }
+  catch { return '(start the studio to see the list)'; }
+}
+
+const TOOLS = [
+  { name: 'studio_state', description: 'Read the post open in Qabas Studio (Arabic poetry post editor): format, style, look, palette, texture, every element with id/type/text/font/size/colour/position, QA issues, and the list of posts. Call this first.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'studio_catalog', description: 'List what can be chosen: styles, profile presets, textures, fonts in the font folder, formats, element types, text markers, and all actions.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'studio_do', description: 'Run ONE action on the live studio (it updates instantly in the browser and can be undone). Common: new_post {style,format}, apply_style {style}, set_profile_preset {preset}, set_texture {texture,intensity,scale,tint,blend}, set_palette {ink,accent,…}, update_element {id or type+index, text/fontFamily/fontSize/color/x/y/width/height/rotation/baytLayout/hideTashkeel/highlightColor/highlightHeight/highlightLift…}, set_text, mark_text {type,find,mark}, add_element {type,…}, remove_element, set_tashkeel {hide}, undo, redo, qa, export {scale}. Call studio_catalog for the full list.', inputSchema: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object', description: 'Arguments for the action' } }, required: ['action'] } },
+  { name: 'studio_batch', description: 'Run several studio actions in order in one call (fast). commands = [{ action, args }, ...]. Stops at the first error.', inputSchema: { type: 'object', properties: { commands: { type: 'array', items: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object' } }, required: ['action'] } } }, required: ['commands'] } },
+  { name: 'studio_export', description: 'Export the open post as PNG into data/exports (scale 1 = 1080px wide, 2 = 2160px). Refused while the quality check has errors (they are returned).', inputSchema: { type: 'object', properties: { scale: { type: 'number', enum: [1, 2] } } } },
+];
+
+async function callTool(name, args = {}) {
+  switch (name) {
+    case 'studio_state': return studio({ action: 'state', args: {} });
+    case 'studio_catalog': return studio({ action: 'catalog', args: {} });
+    case 'studio_do': return studio({ action: args.action, args: args.args ?? {} });
+    case 'studio_batch': return studio({ commands: args.commands ?? [] });
+    case 'studio_export': return studio({ action: 'export', args: { scale: args.scale ?? 1 } });
+    default: return { ok: false, error: `Unknown tool ${name}` };
+  }
+}
+
+const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
+const rl = readline.createInterface({ input: process.stdin });
+rl.on('line', async (line) => {
+  if (!line.trim()) return;
+  let msg; try { msg = JSON.parse(line); } catch { return; }
+  const { id, method, params } = msg;
+  if (id === undefined) return; // notifications (e.g. notifications/initialized)
+  try {
+    if (method === 'initialize') {
+      send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'qabas-studio', version: '1.0.0' },
+        instructions: `Qabas Studio controls. Start with studio_state. Arabic text must keep its tashkeel unless asked. Actions:\n${await actionList()}` } });
+    } else if (method === 'tools/list') {
+      send({ jsonrpc: '2.0', id, result: { tools: TOOLS } });
+    } else if (method === 'tools/call') {
+      const r = await callTool(params.name, params.arguments);
+      send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(r, null, 2) }], isError: r.ok === false } });
+    } else if (method === 'ping') {
+      send({ jsonrpc: '2.0', id, result: {} });
+    } else {
+      send({ jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } });
+    }
+  } catch (e) {
+    send({ jsonrpc: '2.0', id, error: { code: -32603, message: e.message } });
+  }
+});
