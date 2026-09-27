@@ -1,0 +1,452 @@
+[
+  {
+    "id": 1,
+    "scholarId": "al-tarefe",
+    "category": "الحق والباطل وثبات المصلحين",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "مَن عَرَفَ الحَقَّ فَلْيَلْزَمْهُ وَلَوْ كَانَ وَحْدَهُ، فَيَوْمَ القِيَامَةِ سَيُسْأَلُ عَنِ الحَقِّ لَا عَنِ النَّاسِ الَّذِينَ كَانُوا مَعَهُ.",
+    "english": "Whoever recognizes the truth must adhere to it even if he stands alone. On the Day of Resurrection, he will be questioned about the truth, not about the people who were with him.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 2,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "الخَيْرُ كَالمَاءِ يَجِبُ تَكْرَارُهُ وَلَوْ كَانَ مَعْرُوفاً، فَالقُلُوبُ تَتَأَثَّرُ بِتَكْرَارِ الشَّرِّ عَلَيْهَا، وَذِكْرُ الخَيْرِ يَغْسِلُ شَرَّهَا وَيُلَيِّنُ قَسْوَتَهَا.",
+    "english": "Goodness is like water; it must be repeated even if known. Hearts are influenced by repeated evil, and the reminder of good cleanses their malice and softens their hardness.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 3,
+    "scholarId": "al-tarefe",
+    "category": "الحق والباطل وثبات المصلحين",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "كَثْرَةُ الشَّيْءِ وَانْتِشَارُهُ لَا تَعْنِي صَوَابَهُ، فَجَمِيعُ دَعْوَةِ الأَنْبِيَاءِ زَمَنَ كَثْرَةِ الشَّرِّ، وَالحَقُّ كَثِيرٌ بِنَفْسِهِ بِلَا أَحَدٍ، وَالبَاطِلُ قَلِيلٌ وَلَوْ مَعَهُ كُلُّ أَحَدٍ.",
+    "english": "The prevalence of a matter never implies its rectitude. Truth is immense by its very nature even if alone, while falsehood is trivial even if supported by everyone.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 4,
+    "scholarId": "al-tarefe",
+    "category": "السياسة الشرعية ونصرة المظلوم",
+    "source": "«العقلية الليبرالية في رداء الإسلام»",
+    "arabic": "كُلَّمَا كَثُرَتِ الفِتَنُ كَانَتِ الحَاجَةُ إِلَى العِلْمِ أَشَدَّ، لِأَنَّ لِلْفِتْنَةِ ظُلْمَةً تُحَيِّرُ وَالعِلْمُ نُورُهَا، وَأَكْثَرُ فِتَنِ الزَّمَانِ آخِرُهُ.",
+    "english": "Whenever tribulations multiply, the need for sacred knowledge becomes all the more dire; for trials cast a blinding darkness, and knowledge is their dispelling light.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 5,
+    "scholarId": "al-tarefe",
+    "category": "السنن الإلهية وحركة التاريخ",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "لَوْ كَانَ رَأْيُ الأَكْثَرِيَّةِ مُقَدَّماً لَكَانَ قَوْمُ لُوطٍ أَوْلَى مِن لُوطٍ، وَفِرْعَوْنُ أَوْلَى مِن مُوسَى؛ الأَكْثَرِيَّةُ مُعْتَبَرَةٌ لَكِنْ إِذَا كَانَتْ ضِدَّ الحَقِّ صَارَتْ صِفْراً.",
+    "english": "If majority took precedence, Pharaoh would precede Moses and Lot's people would precede Lot. A majority holds weight, but against truth, it amounts to zero.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 6,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "لَنْ يَسْلَمَ أَحَدٌ مِنْ كَلَامِ النَّاسِ حَتَّى الأَنْبِيَاءُ، وَمَنْ مَشَى وَاثِقاً مِنْ سَلَامَةِ الطَّرِيقِ لَمْ يَحْمِلْ هَمَّ آلَامِ الأَقْدَامِ.",
+    "english": "No one is spared the tongue of people, not even the prophets. He who marches confident in the rectitude of the road never burdens himself with the aches of his feet.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 7,
+    "scholarId": "al-tarefe",
+    "category": "الصبر والابتلاء والفرج",
+    "source": "«التفسير والبيان لأحكام القرآن»",
+    "arabic": "تَشْتَدُّ الكُرُبَاتُ وَفِي طَيَّاتِهَا رَحَمَاتٌ؛ تَمَنَّتْ مَرْيَمُ المَوْتَ مِنَ الكَرْبِ (يَا لَيْتَنِي مِتُّ قَبْلَ هَذَا) وَفِي بَطْنِهَا نَبِيٌّ وَرَحْمَةٌ لِلنَّاسِ.",
+    "english": "Severe afflictions often conceal divine mercies. Mary wished for death from sheer distress, while carrying within her a prophet and a mercy to mankind.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 8,
+    "scholarId": "al-tarefe",
+    "category": "العلم والعمل وأمانة العلماء",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "يَأْمُرُ كَبِيرُ السِّنِّ شَابّاً بِأَمْرٍ فَلَا يَرَى حِكْمَتَهُ وَيَسْخَرُ مِنْهُ، فَإِذَا كَبُرَ نَدِمَ؛ هَذَا وَبَيْنَهُمَا خِبْرَةُ سِنِينَ، فَكَمْ بَيْنَ اللهِ وَعَبْدِهِ مِن سَعَةٍ فِي العِلْمِ!.",
+    "english": "An elder advises a youth who mocks it, then later regrets ignoring it. If that is between human generations, how boundless then is the wisdom between Allah and His creation!",
+    "status": "needs_checking"
+  },
+  {
+    "id": 9,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "كُلُّ حُفْرَةٍ يُمْكِنُ أَنْ تَحْتَرِزَ مِنْهَا القَدَمُ إِلَّا حُفْرَةَ القَبْرِ، وَالعَاقِلُ يُعِدُّ لِيَوْمِ سُقُوطِهِ فِيهَا، فَإِنَّهُ سَيَنْدَمُ عَلَى كُلِّ خَطْوَةٍ إِلَّا مَا كَانَ للهِ.",
+    "english": "Every pit can be avoided by the foot except the grave. The wise prepares for that descent, for he will regret every step taken except what was purely for Allah.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 10,
+    "scholarId": "al-tarefe",
+    "category": "السياسة الشرعية ونصرة المظلوم",
+    "source": "«العقلية الليبرالية في رداء الإسلام»",
+    "arabic": "يَطْغَى الإِنْسَانُ وَيَظْلِمُ لِسَبَبَيْنِ: إِذَا اغْتَرَّ بِقُوَّتِهِ وَاسْتَضْعَفَ غَيْرَهُ، وَإِذَا أَمِنَ الرَّقِيبَ وَالعُقُوبَةَ؛ وَغَضَبُ اللهِ يُحِيطُ بِكُلِّ ظَالِمٍ.",
+    "english": "Man transgresses for two reasons: when deceived by his own power to oppress, and when he feels safe from scrutiny. Yet Allah's wrath surrounds every oppressor.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 11,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "إِذَا كَثُرَ سَمَاعُ الإِنْسَانِ لِمَدْحِهِ تَكَبَّرَ وَإِذَا كَثُرَ سَمَاعُ ذَمِّهِ انْكَسَرَ؛ وَالوَاجِبُ سِيَاسَةُ النَّفْسِ: عِنْدَ المَدْحِ يَذْكُرُ تَقْصِيرَهُ وَعِنْدَ الذَّمِّ يَذْكُرُ خَيْرَهُ.",
+    "english": "Excessive praise breeds vanity, while relentless slander breaks the spirit. The duty is discipline: recall your flaws when praised, and recall your virtues when maligned.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 12,
+    "scholarId": "al-tarefe",
+    "category": "العقيدة والتوكل وتعظيم الله",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "مَنْ عَرَفَ سَعَةَ (رَحْمَةِ اللهِ) اسْتَصْغَرَ الكَبَائِرَ، وَمَنْ عَرَفَ (شِدَّةَ عِقَابِهِ) اسْتَعْظَمَ الصَّغَائِرَ، وَالمُؤْمِنُ يَتَوَسَّطُ حَتَّى لَا يَأْمَنَ وَلَا يَقْنَطَ.",
+    "english": "He who contemplates Allah's mercy may trivialize major sins, while he who only views His severe penalty may despair. The believer walks the path between hope and reverence.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 13,
+    "scholarId": "al-tarefe",
+    "category": "العقيدة والتوكل وتعظيم الله",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "مَنِ اتَّقَى اللهَ فِي الخَفَاءِ لَا يَعْصِيهِ فِي العَلَانِيَةِ، وَمَنْ تَجَرَّأَ عَلَى عِصْيَانِهِ فِي العَلَنِ فَهُوَ فِي السِّرِّ أَجْرَأُ.",
+    "english": "Whoever fears Allah in secrecy will never disobey Him in public; and whoever dares to defy Him openly is inevitably far bolder in seclusion.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 14,
+    "scholarId": "al-tarefe",
+    "category": "العلم والعمل وأمانة العلماء",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "العِلْمُ الَّذِي لَا يُورِثُ الخَشْيَةَ للهِ حُجَّةٌ عَلَى صَاحِبِهِ، وَمَنْ زَادَ عِلْمُهُ وَلَمْ تَزْدَدْ خَشْيَتُهُ لَمْ يَزْدَدْ مِنَ اللهِ إِلَّا بُعْداً.",
+    "english": "Knowledge that bears no reverent awe of Allah is a burden against its possessor. He whose knowledge grows without reverence only grows in estrangement from his Lord.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 15,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "النِّفَاقُ مَرَضٌ خَفِيٌّ لَا يَسْلَمُ مِنْهُ إِلَّا مَنْ خَافَهُ عَلَى نَفْسِهِ، وَمَا خَافَهُ إِلَّا مُؤْمِنٌ وَلَا أَمِنَهُ إِلَّا مُنَافِقٌ.",
+    "english": "Hypocrisy is an insidious malady from which none is safe except he who dreads it for his soul. None fears it except a true believer, and none feels immune except a hypocrite.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 16,
+    "scholarId": "al-tarefe",
+    "category": "الحق والباطل وثبات المصلحين",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "أَعْظَمُ الغَبْنِ أَنْ يُبَاعَ الدِّينُ بِالدُّنْيَا، وَأَشَدُّ مِنْهُ غَبْناً أَنْ يَبِيعَ الإِنْسَانُ دِينَهُ بِدُنْيَا غَيْرِهِ.",
+    "english": "The supreme ruin is to barter religion for worldly gain, and far more tragic is the man who sells his faith for the worldly amusement of someone else.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 17,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "إِثْمُ الغِيبَةِ بِمِقْدَارِ عَدَدِ السَّامِعِينَ؛ وَالوَعِيدُ جَاءَ لِلْوَاحِدِ فَكَيْفَ بِالمَلَايِينِ؟! وَمَنِ اغْتَابَ أَحَداً فِي الإِعْلَامِ فَكَأَنَّمَا كَرَّرَ غِيبَتَهُ لِكُلِّ سَامِعٍ.",
+    "english": "The sin of backbiting scales with the audience. The grave warning was issued for a single listener—how then for millions through public broadcasts?!",
+    "status": "needs_checking"
+  },
+  {
+    "id": 18,
+    "scholarId": "al-tarefe",
+    "category": "القرآن وتدبر الوحي",
+    "source": "«التفسير والبيان لأحكام القرآن»",
+    "arabic": "تَدَبُّرُ القُرْآنِ يَمْنَحُ العَقْلَ مِيزَاناً ثَابِتاً يَزِنُ بِهِ الأَحْدَاثَ، فَلَا يَطِيشُ مَعَ الأَهْوَاءِ، وَلَا يَغْتَرُّ بِزَخَارِفِ الدَّعَاوَى.",
+    "english": "Reflecting upon the Quran endows the intellect with an unwavering criterion to weigh worldly events, protecting the mind from swaying with fleeting delusions.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 19,
+    "scholarId": "al-tarefe",
+    "category": "الصبر والابتلاء والفرج",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "المُصِيبَةُ إِذَا نَزَلَتْ بِالعَبْدِ فَقَرَّبَتْهُ إِلَى اللهِ كَانَتْ نِعْمَةً، وَالنِّعْمَةُ إِذَا أَبْعَدَتِ العَبْدَ عَنِ اللهِ كَانَتْ نِقْمَةً.",
+    "english": "An affliction that draws the servant closer to Allah is a true grace, while a worldly blessing that alienates him from Allah is an insidious curse.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 20,
+    "scholarId": "al-tarefe",
+    "category": "الحق والباطل وثبات المصلحين",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "أَهْلُ الحَقِّ يُعْرَفُونَ بِثَبَاتِهِمْ عِنْدَ الفِتَنِ، وَأَهْلُ البَاطِلِ تَتَقَلَّبُ بِهِمُ الأَهْوَاءُ كَتَقَلُّبِ الرِّيَاحِ بِالرِّيشَةِ.",
+    "english": "People of truth are distinguished by their composure amid storming trials, whereas followers of vanity fluctuate with shifting whims like feathers in the wind.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 21,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "صَلَاحُ القَلْبِ أَسَاسُ صَلَاحِ الجَوَارِحِ؛ فَإِذَا طَهُرَ البَاطِنُ زَكَتِ الأَعْمَالُ، وَإِذَا فَسَدَ البَاطِنُ لَمْ تَنْفَعْ ظَوَاهِرُ الأَفْعَالِ.",
+    "english": "The integrity of the heart is the foundation of all bodily deeds. If the inner sanctuary is pure, deeds flourish; if corrupt, outward rituals are in vain.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 22,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "مَنْ حَفِظَ لِسَانَهُ فِي الفِتَنِ سَلِمَ، وَأَكْثَرُ خَطَايَا ابْنِ آدَمَ مِنْ لِسَانِهِ، وَالكَلِمَةُ إِذَا خَرَجَتْ لَمْ تَعُدْ مِلْكَ صَاحِبِهَا.",
+    "english": "Whoever bridles his tongue during trials is safeguarded. Most human errors stem from speech, and once a word escapes the lips, it is no longer within its master's grasp.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 23,
+    "scholarId": "al-tarefe",
+    "category": "السياسة الشرعية ونصرة المظلوم",
+    "source": "«التفسير والبيان لأحكام القرآن»",
+    "arabic": "دَعْوَةُ المَظْلُومِ لَيْسَ بَيْنَهَا وَبَيْنَ اللهِ حِجَابٌ؛ يَرْفَعُهَا اللهُ فَوْقَ الغَمَامِ وَيَقُولُ: (وَعِزَّتِي وَجَلَالِي لَأَنْصُرَنَّكِ وَلَوْ بَعْدَ حِينٍ).",
+    "english": "The supplication of the oppressed knows no partition before Allah. He elevates it above the clouds and decrees: 'By My majesty, I shall grant you victory, even after a delay.'",
+    "status": "needs_checking"
+  },
+  {
+    "id": 24,
+    "scholarId": "al-tarefe",
+    "category": "العقيدة والتوكل وتعظيم الله",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "مَنْ تَعَلَّقَ بِغَيْرِ اللهِ وُكِلَ إِلَيْهِ، وَمَنْ تَوَكَّلَ عَلَى اللهِ كَفَاهُ مَا أَهَمَّهُ فِي دِينِهِ وَدُنْيَاهُ وَآخِرَتِهِ.",
+    "english": "Whoever anchors his hope in other than Allah is abandoned to their frailty; and whoever places his reliance in Allah, He suffices him in his faith, life, and destiny.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 25,
+    "scholarId": "al-tarefe",
+    "category": "القرآن وتدبر الوحي",
+    "source": "«التفسير والبيان لأحكام القرآن»",
+    "arabic": "القُرْآنُ رَبِيعُ القُلُوبِ؛ مَنْ أَقْبَلَ عَلَيْهِ بِصِدْقٍ نَالَ بِهِ الهِدَايَةَ وَالنُّورَ، وَمَنْ أَعْرَضَ عَنْهُ عَاشَ فِي ضَنْكٍ وَشَتَاتٍ.",
+    "english": "The Quran is the springtime of hearts. He who seeks it with sincerity attains illuminating guidance; and he who turns away lives in constriction and disarray.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 26,
+    "scholarId": "al-tarefe",
+    "category": "الصبر والابتلاء والفرج",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "الصَّبْرُ عَلَى طَاعَةِ اللهِ أَهْوَنُ مِنَ الصَّبْرِ عَلَى عَذَابِهِ، وَعَاقِبَةُ الصَّبْرِ الجَمِيلِ حَمِيدَةٌ فِي الدُّنْيَا وَالآخِرَةِ.",
+    "english": "Patience in enduring obedience to Allah is far lighter than enduring His punishment, and the conclusion of gracious perseverance is noble across both abodes.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 27,
+    "scholarId": "al-tarefe",
+    "category": "الحق والباطل وثبات المصلحين",
+    "source": "«العقلية الليبرالية في رداء الإسلام»",
+    "arabic": "أَفْضَلُ الجِهَادِ كَلِمَةُ حَقٍّ عِنْدَ سُلْطَانٍ جَائِرٍ، لِأَنَّ فِيهَا بَذْلَ النَّفْسِ وَنُصْرَةَ المَبْدَأِ وَتَجْرِيدَ الإِخْلَاصِ للهِ تَعَالَى.",
+    "english": "The supreme struggle is proclaiming truth before a tyrannical ruler, for it demands fearless sacrifice, defense of sacred principle, and utter sincerity unto Allah.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 28,
+    "scholarId": "al-tarefe",
+    "category": "السنن الإلهية وحركة التاريخ",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "التَّارِيخُ يُعِيدُ نَفْسَهُ لِأَنَّ طَبَائِعَ البَشَرِ وَسُنَنَ اللهِ فِي خَلْقِهِ ثَابِتَةٌ لَا تَتَبَدَّلُ وَلَا تَتَحَوَّلُ.",
+    "english": "History repeats itself because human tendencies and divine natural laws governing nations remain steadfast, never experiencing alteration or diversion.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 29,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "مَنْ أَرَادَ عِزّاً بِلَا عَشِيرَةٍ وَهَيْبَةً بِلَا سُلْطَانٍ، فَلْيَخْرُجْ مِنْ ذُلِّ مَعْصِيَةِ اللهِ إِلَى عِزِّ طَاعَتِهِ.",
+    "english": "Whoever seeks honor without a clan and majestic authority without office, let him emerge from the humiliation of sin into the majesty of divine devotion.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 30,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "الدُّنْيَا دَارُ مَمَرٍّ لَا دَارُ مَقَرٍّ، وَالعَاقِلُ مَنْ جَعَلَهَا مَزْرَعَةً لِآخِرَتِهِ وَلَمْ يَنْخَدِعْ بِزَخْرَفِهَا الفَانِي.",
+    "english": "This world is a bridge of passage, not an eternal dwelling. The truly wise cultivates it for the hereafter and is never deceived by its fleeting pageantry.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 31,
+    "scholarId": "al-tarefe",
+    "category": "الحق والباطل وثبات المصلحين",
+    "source": "«العقلية الليبرالية في رداء الإسلام»",
+    "arabic": "لَا يُصْلِحُ آخِرَ هَذِهِ الأُمَّةِ إِلَّا بِمَا صَلَحَ بِهِ أَوَّلُهَا: التَّمَسُّكُ بِالوَحْيِ وَتَحْكِيمُ الشَّرِيعَةِ وَتَرْكُ الأَهْوَاءِ.",
+    "english": "The latter portion of this civilization will never be reformed except by that which perfected its dawn: devotion to revelation and abandoning hollow whims.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 32,
+    "scholarId": "al-tarefe",
+    "category": "العلم والعمل وأمانة العلماء",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "إِذَا رَأَيْتَ العَالِمَ يُدَاهِنُ الظَّلَمَةَ وَيَتَّبِعُ أَهْوَاءَهُمْ، فَاعْلَمْ أَنَّهُ قَدْ خَانَ أَمَانَةَ العِلْمِ وَاشْتَرَى بِآيَاتِ اللهِ ثَمَناً قَلِيلاً.",
+    "english": "When a scholar flatters tyrants and condones their transgression, know that he has betrayed the trust of sacred knowledge and sold divine guidance for a paltry price.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 33,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "القَلْبُ كَالمِرْآةِ؛ كُلَّمَا صَفَتْ وَتَطَهَّرَتْ مِنَ الذُّنُوبِ تَجَلَّتْ فِيهَا حَقَائِقُ الإِيمَانِ وَأَنْوَارُ البَصِيرَةِ.",
+    "english": "The heart is like a mirror: the more it is cleansed from transgressions, the more luminous the realities of faith and insights of discernment shine within it.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 34,
+    "scholarId": "al-tarefe",
+    "category": "العقل والفكر ومزالق الأهواء",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "مَنْ حَكَّمَ عَقْلَهُ بِمَعْزِلٍ عَنِ الوَحْيِ ضَلَّ وَأَضَلَّ، فَالعَقْلُ بِلَا وَحْيٍ كَالعَيْنِ فِي الظَّلَامِ تَرَى لَكِنَّهَا لَا تُبْصِرُ.",
+    "english": "Whoever governs his thought detached from revelation wanders astray. An intellect without divine light is like an eye in utter darkness: capable of sight, yet seeing nothing.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 35,
+    "scholarId": "al-tarefe",
+    "category": "العقيدة والتوكل وتعظيم الله",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "أَعْظَمُ النِّعَمِ بَعْدَ الإِيمَانِ نِعْمَةُ العَافِيَةِ وَالسِّتْرِ، فَكَمْ مِنْ مَبْتَلًى يَتَمَنَّى لَحْظَةً مِنْ صِحَّتِكَ أَوْ أَمْنِكَ.",
+    "english": "The greatest blessings after faith are well-being and divine concealment. How many suffering souls yearn for a single fleeting moment of your health or tranquility.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 36,
+    "scholarId": "al-tarefe",
+    "category": "العقيدة والتوكل وتعظيم الله",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "مَنِ اسْتَغْنَى بِاللهِ أَغْنَاهُ اللهُ عَنِ النَّاسِ، وَمَنِ افْتَقَرَ إِلَى غَيْرِ اللهِ أَذَلَّهُ اللهُ وَأَحْوَجَهُ إِلَيْهِمْ.",
+    "english": "Whoever finds sufficiency in Allah, Allah renders him independent of creation; and whoever humbles himself before creation, Allah leaves him destitute.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 37,
+    "scholarId": "al-tarefe",
+    "category": "الصبر والابتلاء والفرج",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "الفِتَنُ تُمَحِّصُ الصُّفُوفَ وَتَكْشِفُ مَعَادِنَ الرِّجَالِ، فَفِي الرَّخَاءِ يَدَّعِي الجَمِيعُ الثَّبَاتَ، وَعِنْدَ الشَّدَائِدِ يَظْهَرُ الصَّادِقُونَ.",
+    "english": "Trials sift through the ranks and unveil the true essence of men. In days of ease, all claim steadfastness; but in crucible hours, the sincere stand manifest.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 38,
+    "scholarId": "al-tarefe",
+    "category": "العلم والعمل وأمانة العلماء",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "أَمَانَةُ الكَلِمَةِ عِنْدَ اللهِ عَظِيمَةٌ، فَرُبَّ كَلِمَةٍ لَا يُلْقِي لَهَا بَالاً تَهْوِي بِهِ فِي النَّارِ، وَرُبَّ كَلِمَةِ حَقٍّ تَرْفَعُهُ فِي الجَنَّةِ دَرَجَاتٍ.",
+    "english": "The gravity of a word is monumental before Allah. A careless utterance may cast a man into the abyss, while a word of truth elevates him through celestial ranks.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 39,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "مَنْ أَرَادَ أَنْ يَعْرِفَ قَدْرَهُ عِنْدَ اللهِ، فَلْيَنْظُرْ أَيْنَ أَقَامَهُ اللهُ، فَإِنَّ اللهَ لَا يُقِيمُ عَبْدَهُ إِلَّا فِيمَا يُحِبُّ إِذَا أَحَبَّهُ.",
+    "english": "Whoever desires to know his standing with Allah, let him observe where Allah has situated him; for Allah places the servant in righteous work when He loves him.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 40,
+    "scholarId": "al-tarefe",
+    "category": "السياسة الشرعية ونصرة المظلوم",
+    "source": "«العقلية الليبرالية في رداء الإسلام»",
+    "arabic": "تَخَاذُلُ الأُمَّةِ عَنْ نُصْرَةِ مَظْلُومِيهَا إِيذَانٌ بِحُلُولِ العُقُوبَاتِ العَامَّةِ، فَالظُّلْمُ إِذَا عَمَّ وَلَمْ يُنْكَرْ شَمِلَتِ النِّقْمَةُ الجَمِيعَ.",
+    "english": "When a community neglects its oppressed, it heralds collective retribution. When injustice becomes rampant and unchallenged, affliction encompasses all.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 41,
+    "scholarId": "al-tarefe",
+    "category": "الحق والباطل وثبات المصلحين",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "لَيْسَ الثَّبَاتُ أَنْ تَبْقَى عَلَى رَأْيِكَ، بَلِ الثَّبَاتُ أَنْ تَبْقَى عَلَى الحَقِّ وَإِنْ خَالَفَهُ أَهْلُ الأَرْضِ جَمِيعاً.",
+    "english": "Steadfastness is not clinging stubbornly to personal opinion; true steadfastness is holding unyieldingly to truth even if all inhabitants of earth oppose it.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 42,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "الذَّنْبُ يُورِثُ الظُّلْمَةَ فِي القَلْبِ وَالوَهْنَ فِي البَدَنِ، وَالطَّاعَةُ تُورِثُ النُّورَ فِي الوَجْهِ وَالبَرَكَةَ فِي الرِّزْقِ.",
+    "english": "Transgression yields darkness in the heart and debility in the spirit; while devotion produces illumination on the face and enduring blessing in sustenance.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 43,
+    "scholarId": "al-tarefe",
+    "category": "العقيدة والتوكل وتعظيم الله",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "إِذَا أَرَادَ اللهُ أَمْراً هَيَّأَ لَهُ أَسْبَابَهُ، وَلَوْ حَالَتْ دُونَهُ الجِبَالُ الرَّوَاسِي، فَمَا شَاءَ اللهُ كَانَ وَمَا لَمْ يَشَأْ لَمْ يَكُنْ.",
+    "english": "When Allah decrees an outcome, He orchestrates its causes even if towering mountains stand in its way. What He wills comes to pass, and what He wills not never is.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 44,
+    "scholarId": "al-tarefe",
+    "category": "القرآن وتدبر الوحي",
+    "source": "«التفسير والبيان لأحكام القرآن»",
+    "arabic": "القُرْآنُ شِفَاءٌ لِمَا فِي الصُّدُورِ مِنَ الشُّبُهَاتِ وَالشَّهَوَاتِ، وَمَنْ أَقْبَلَ عَلَيْهِ مُتَدَبِّراً كُشِفَتْ لَهُ حَقَائِقُ الأُمُورِ.",
+    "english": "The Quran is a cure for what resides in the breasts of doubts and desires. Whoever contemplates its verses with open clarity discovers the ultimate reality of things.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 45,
+    "scholarId": "al-tarefe",
+    "category": "العلم والعمل وأمانة العلماء",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "زَكَاةُ العِلْمِ بَذْلُهُ لِلنَّاسِ وَالصَّدْعُ بِالحَقِّ، وَكِتْمَانُ العِلْمِ عِنْدَ الحَاجَةِ إِلَيْهِ جَرِيمَةٌ تُوجِبُ لَعْنَةَ اللهِ وَالمَلَائِكَةِ.",
+    "english": "The purification of knowledge is dispensing it without fear and declaring the truth. Concealing guidance in times of need is an offense that invites divine reproach.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 46,
+    "scholarId": "al-tarefe",
+    "category": "الاستقامة والقلوب وتزكية النفس",
+    "source": "«الفصل بين النفس والعقل»",
+    "arabic": "مَنْ عَرَفَ نَفْسَهُ شُغِلَ بِعُيُوبِهِ عَنْ عُيُوبِ النَّاسِ، وَمَنْ جَهِلَ نَفْسَهُ تَتَبَّعَ عَثَرَاتِ الخَلْقِ وَنَسِيَ نَفْسَهُ.",
+    "english": "Whoever knows his soul is consumed with mending his own shortcomings rather than those of others; while the ignorant hunts the faults of mankind and forgets himself.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 47,
+    "scholarId": "al-tarefe",
+    "category": "الصبر والابتلاء والفرج",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "لَا تَقْنَطْ مِنْ فَرَجِ اللهِ وَإِنْ تَأَخَّرَ، فَإِنَّ مَعَ العُسْرِ يُسْراً، وَأَحْلَكُ سَاعَاتِ اللَّيْلِ هِيَ السَّاعَةُ الَّتِي يَلِيهَا الفَجْرُ.",
+    "english": "Never despair of divine relief, however delayed it seems. Verily with hardship comes ease, and the darkest hour of the night is the herald of imminent dawn.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 48,
+    "scholarId": "al-tarefe",
+    "category": "الحق والباطل وثبات المصلحين",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "الحَقُّ أَبْلَجُ وَالبَاطِلُ لَجْلَجٌ، وَمَهْمَا بَهْرَجَ أَهْلُ البَاطِلِ زُخْرُفَهُمْ، فَإِنَّ نُورَ الحَقِّ يَكْشِفُ عُوَارَهُمْ وَيُزْهِقُ بَاطِلَهُمْ.",
+    "english": "Truth is radiant and unambiguous, while falsehood is stammering. However much vanity bedizens its deceit, the dawn of truth exposes its vanity and shatters it.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 49,
+    "scholarId": "al-tarefe",
+    "category": "السنن الإلهية وحركة التاريخ",
+    "source": "«العقلية الليبرالية في رداء الإسلام»",
+    "arabic": "مَا مِنْ أُمَّةٍ تَرَكَتِ العَدْلَ وَنَصَرَتِ الظُّلْمَ إِلَّا جَعَلَ اللهُ بَأْسَهَا بَيْنَهَا وَأَذَلَّهَا عَلَى أَيْدِي أَعْدَائِهَا.",
+    "english": "Never has a nation discarded justice and harbored oppression except that Allah ignited discord within its ranks and humiliated it before its foes.",
+    "status": "needs_checking"
+  },
+  {
+    "id": 50,
+    "scholarId": "al-tarefe",
+    "category": "العقيدة والتوكل وتعظيم الله",
+    "source": "«أسطر: من النقل والعقل والفكر»",
+    "arabic": "مَنْ فَوَّضَ أَمْرَهُ إِلَى اللهِ كَفَاهُ، وَمَنْ رَضِيَ بِمَا قَسَمَهُ اللهُ لَهُ عَاشَ مَلِكاً فِي نَفْسِهِ، قَنُوعاً بِمَا آتَاهُ رَبُّهُ.",
+    "english": "Whoever surrenders his affairs unto Allah, He suffices him; and whoever is content with what Allah has apportioned lives as a sovereign in soul, serene in gratitude.",
+    "status": "needs_checking"
+  }
+]

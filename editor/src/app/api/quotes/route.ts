@@ -1,0 +1,78 @@
+import { NextResponse } from 'next/server';
+import fs from 'fs';
+import path from 'path';
+
+export const dynamic = 'force-dynamic';
+
+const CONTENT_DIR = path.join(process.cwd(), 'content');
+const DATA_DIR = path.join(process.cwd(), 'data');
+const REVIEW_FILE = path.join(DATA_DIR, 'quotes_review.json');
+
+function loadReviews(): Record<string, string> {
+  try {
+    if (fs.existsSync(REVIEW_FILE)) {
+      return JSON.parse(fs.readFileSync(REVIEW_FILE, 'utf8'));
+    }
+  } catch {}
+  return {};
+}
+
+function saveReviews(reviews: Record<string, string>) {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(REVIEW_FILE, JSON.stringify(reviews, null, 2), 'utf8');
+  } catch (err) {
+    console.error('Failed to save quote reviews:', err);
+  }
+}
+
+// GET /api/quotes -> list of quotes with merged review status
+export async function GET() {
+  try {
+    const scholarsPath = path.join(CONTENT_DIR, 'scholars.json');
+    const scholars = fs.existsSync(scholarsPath) ? JSON.parse(fs.readFileSync(scholarsPath, 'utf8')) : [];
+    
+    const quotesDir = path.join(CONTENT_DIR, 'quotes');
+    let allQuotes: any[] = [];
+    if (fs.existsSync(quotesDir)) {
+      const files = fs.readdirSync(quotesDir).filter((f) => f.endsWith('.json'));
+      for (const file of files) {
+        const fileContent = JSON.parse(fs.readFileSync(path.join(quotesDir, file), 'utf8'));
+        if (Array.isArray(fileContent)) {
+          allQuotes = allQuotes.concat(fileContent);
+        }
+      }
+    }
+
+    const reviews = loadReviews();
+    const quotesWithReview = allQuotes.map((q) => {
+      const key = `${q.scholarId || 'al-tarefe'}_${q.id}`;
+      return {
+        ...q,
+        status: reviews[key] || q.status || 'needs_checking',
+      };
+    });
+
+    return NextResponse.json({ scholars, quotes: quotesWithReview });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+// PATCH /api/quotes -> update review status { scholarId, id, status }
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const { scholarId = 'al-tarefe', id, status } = body;
+    if (id == null || !status) {
+      return NextResponse.json({ error: 'Missing id or status' }, { status: 400 });
+    }
+    const key = `${scholarId}_${id}`;
+    const reviews = loadReviews();
+    reviews[key] = status;
+    saveReviews(reviews);
+    return NextResponse.json({ ok: true, key, status });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}

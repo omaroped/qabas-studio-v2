@@ -1,0 +1,16 @@
+[
+  {
+    "id": "al-tarefe",
+    "nameAr": "الشيخ عبد العزيز الطريفي",
+    "nameEn": "Sheikh Abdulaziz Al-Tarefe",
+    "archiveLabel": "TAREFE ARCHIVE • دُرَرُ الطَّرِيفِي",
+    "defaultPhoto": "/api/photos/file/7d6a450578b1"
+  },
+  {
+    "id": "dr-nayef",
+    "nameAr": "د. نايف بن نهار",
+    "nameEn": "Dr. Nayef Bin Nahar",
+    "archiveLabel": "NAYEF ARCHIVE • مركز ابن خلدون",
+    "defaultPhoto": "/api/photos/file/317ebf82e5e4"
+  }
+]
