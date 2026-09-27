@@ -3,7 +3,8 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(ROOT, 'data', 'test-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const DATA = path.join(ROOT, 'data');
@@ -421,6 +422,75 @@ await p.getByTestId('lang-en').click(); await settle(800);
 const backLabel = await p.getByTestId('topbar-export').textContent();
 check('Arabic interface: mirrored and translated; the post (every element position + saved file) is unchanged', shellDir === 'rtl' && exportLabel.includes('تصدير') && inspX < canvasX && cAR === cEN && backLabel.includes('Export'),
   `dir=${shellDir}, button “${exportLabel.trim()}”, settings panel on the ${inspX < canvasX ? 'left' : 'right'}, canvas identical: ${cAR === cEN}`);
+
+// ── Scholar Presets, Photo Selection & Quotes Library ──
+// 1. Apply Scholar Portrait preset
+await p.evaluate(() => window.__studio.getState().applyStyle('scholar-portrait'));
+await waitFor(() => disk(created.id).styleId === 'scholar-portrait');
+await settle(1000);
+const imgLoaded = await p.evaluate(() => {
+  const img = document.querySelector('.studio-canvas img');
+  return img && img.complete && img.naturalWidth > 0;
+});
+const postScholar = await post();
+const qaScholar = await qa();
+const sScholar0 = await snap('35-scholar-portrait');
+check('Apply Scholar Portrait: photo loads (naturalWidth > 0), QA passes (0 errors), and post is saved',
+  imgLoaded && qaScholar.length === 0 && disk(created.id).styleId === 'scholar-portrait',
+  `img loaded: ${imgLoaded}, QA errors: ${qaScholar.length}`);
+
+// 2. Pick another photo from the library in the Inspector
+const imgEl = postScholar.elements.find((e) => e.type === 'image');
+await p.evaluate((id) => window.__studio.getState().selectElement(id), imgEl.id);
+const photoButtons = p.locator('[data-testid^="photo-thumb-"]');
+await waitFor(async () => (await photoButtons.count()) > 1);
+const photoCount = await photoButtons.count();
+if (photoCount > 1) {
+  await photoButtons.nth(1).click();
+  await waitFor(async () => {
+    const cur = await post();
+    const s = cur?.elements.find((e) => e.id === imgEl.id)?.src;
+    return s && s !== imgEl.src;
+  });
+  await settle(800);
+}
+const sScholar1 = await snap('36-photo-changed');
+const postNewPhoto = await post();
+const newPhotoSrc = postNewPhoto.elements.find((e) => e.id === imgEl.id)?.src;
+check('Pick another photo in Image Inspector: canvas changes and new photo src is saved',
+  photoCount > 1 && sScholar0 !== sScholar1 && newPhotoSrc !== imgEl.src && disk(created.id).elements.find((e) => e.id === imgEl.id)?.src === newPhotoSrc,
+  `photos available: ${photoCount}, new src: ${newPhotoSrc?.slice(0, 40)}`);
+
+// 3. Open Quotes Dock & Use Quote #5
+await p.evaluate(() => window.__studio.getState().setLeftDock('quotes'));
+await waitFor(() => p.getByTestId('use-quote-5').isVisible());
+await p.getByTestId('use-quote-5').click();
+await waitFor(() => disk(created.id).elements.find((e) => e.role === 'quote')?.text.includes('الأَكْثَرِيَّةِ'));
+await settle(800);
+const sQuote5 = await snap('37-quote-5-applied');
+const postQ5 = await post();
+const quoteTextEl = postQ5.elements.find((e) => e.role === 'quote');
+check('Use Quote #5: text is updated with auto-highlight and saved to disk',
+  quoteTextEl && quoteTextEl.text.includes('الأَكْثَرِيَّةِ') && quoteTextEl.text.includes('==') && disk(created.id).elements.find((e) => e.role === 'quote')?.text.includes('الأَكْثَرِيَّةِ'),
+  `quote text: “${quoteTextEl?.text?.slice(0, 50)}…”`);
+
+// 4. Update Quote Review Status by clicking toggle button
+const initialReviews = fs.existsSync(`${DATA}/quotes_review.json`) ? JSON.parse(fs.readFileSync(`${DATA}/quotes_review.json`, 'utf8')) : {};
+const curStatus = initialReviews['al-tarefe_5'] || 'needs_checking';
+const targetStatus = curStatus === 'needs_checking' ? 'checked' : curStatus === 'checked' ? 'wrong' : 'needs_checking';
+
+await p.getByTestId('quote-status-5').click();
+await waitFor(() => {
+  try {
+    const r = JSON.parse(fs.readFileSync(`${DATA}/quotes_review.json`, 'utf8'));
+    return r['al-tarefe_5'] === targetStatus;
+  } catch { return false; }
+});
+await settle(400);
+const reviewsDisk = fs.existsSync(`${DATA}/quotes_review.json`) ? JSON.parse(fs.readFileSync(`${DATA}/quotes_review.json`, 'utf8')) : {};
+check('Quote review status: clicking status button toggles to checked (✅) and persists to data/quotes_review.json',
+  reviewsDisk['al-tarefe_5'] === targetStatus,
+  `status in disk: ${reviewsDisk['al-tarefe_5']}`);
 
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
