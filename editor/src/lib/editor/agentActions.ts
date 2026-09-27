@@ -1,8 +1,15 @@
 // What an outside AI agent (Claude Code, Gemini CLI, Antigravity… via MCP or HTTP) can do in the studio.
 // Every action runs on the LIVE editor, exactly like clicking, so you see it happen and can undo it.
+// Before designing, read `taste` and follow it. When Omar says he likes/dislikes something, record it (rate_post / hide_font / add_rule).
 // Elements can be targeted by "id", or by "type" (+ optional "index", default 0), e.g. { "type": "verse" }.
 
 export const AGENT_ACTIONS: Record<string, string> = {
+  taste: "Omar's taste memory: fonts he hid, his rules, and what his 👍/👎 so far say (styles, presets, fonts, notes). Read it and follow it.",
+  hide_font: '{ family } — Omar does not like this font: hide it everywhere (picker, presets, agents).',
+  show_font: '{ family } — undo hide_font.',
+  add_rule: '{ rule } — save a lasting preference in Omar\'s words, e.g. "never use Kufi fonts for a bayt".',
+  remove_rule: '{ index }',
+  rate_post: '{ rating: like | dislike, note? } — record Omar\'s opinion of the open post (saved with its style, look and fonts).',
   state: 'Current post: format, style, look, palette, texture, every element (id, type, text, font, size, colour, position) and QA issues. Also the list of posts.',
   catalog: 'Everything you can choose from: styles, profile presets, textures, fonts (from the font folder), formats, element types, text markers.',
   new_post: '{ style?, format? } — create a post (format: feed | grid | square | story | reel).',

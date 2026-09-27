@@ -14,6 +14,7 @@ import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, s
 import { exportCurrentPost } from '@/lib/editor/renderPng';
 import { QABadge } from './QAList';
 import { SaveIndicator } from './SaveIndicator';
+import { FeedbackButtons } from './FeedbackButtons';
 import { toast } from '@/hooks/use-toast';
 
 const FORMAT_ICONS: Record<PostFormat, React.ReactNode> = {
@@ -160,6 +161,7 @@ export const TopBar: React.FC = () => {
 
           <div className="w-px h-5 bg-[var(--studio-border)] mx-1" />
 
+          <FeedbackButtons />
           <SaveIndicator />
           <QABadge onClick={() => setLeftDock('render')} />
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title="Export size">

@@ -68,7 +68,18 @@ Built on the a83a844d build, with these changes:
   All 15 styles pass QA (Coral Glossary has 3 low-contrast notes — faithful to the reference).
 - `npm run test:click`: 16-step Playwright test operating the UI like a user — 16/16 PASS.
 
-## Stage 2 — editing experience (NOT started)
+## STATUS — Stage 2 progress (Claude in Cowork, 2026-09-27) — click test 33/33
+Done (each with a click-test step):
+- Fonts: tatweel no longer required for "Arabic"; favorites = 42 master fonts (`master_fonts_registry.json`); font list no longer widens the inspector.
+- Handles: 8 resize handles + rotate knob (`SelectionHandles.tsx`), edge/centre/safe-margin snapping (`lib/editor/snap.ts`), nudge 2px / 20px.
+- On-canvas editing: double-click selects the word; toolbar writes markers (bold, accent, highlight, tag, palette colours `{muted|…}`, clear) — `RichEditable.tsx`, `lib/editor/richEdit.ts`, `markers.ts`.
+- Profile presets ported from the old social-studio (`lib/styles/profilePresets.ts`): one active look for all posts (`data/profile.json`), per-post override, grid preview, palette edits recolour elements (`lib/styles/recolor.ts`). Fonts a preset can't draw are reverted automatically.
+- Highlight bar colour/height/position per element; tashkeel with/without (display only); export 1080 or 2× (2160).
+- AI control: `scripts/mcp-server.mjs` (MCP, no deps) + `/api/agent` + SSE bridge (`lib/editor/agent.ts`), `npm run agent`. See `editor/AGENT.md`.
+- Taste memory: hide fonts, rules, 👍/👎 with notes (`data/taste.json`, `data/feedback.jsonl`); agents read it via `state` / `taste`.
+Not done yet: new-post flow (content type → style), content library/import from the Arabic AI's daily posts, new styles from the accounts Omar follows (no people photos, no copying logos/handles/text), add-element polish + "apply font to all", full inspector audit, `.agents` rules/skill for Antigravity.
+
+## Stage 2 — editing experience (original plan)
 1. Selection handles: resize/rotate with the mouse (use Moveable or similar, installed locally).
 2. Rich in-place editing: double-click to edit on canvas; select part of a text → floating mini
    toolbar (bold / accent / highlight / tag / palette colors / clear) writing the inline markers.

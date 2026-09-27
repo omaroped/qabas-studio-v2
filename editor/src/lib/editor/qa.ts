@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { Post, AnyElement, TextElement, PostFormat, FORMAT_DIMENSIONS } from './types';
 import { familyName } from './fonts';
 import { stripMarkers, stripTashkeel } from './markers';
+import { useTaste } from './taste';
 
 // ── QA gate ───────────────────────────────────────────────────────────────
 // Measures the REAL rendered DOM (not estimates). "error" issues block export.
@@ -156,6 +157,12 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
     }
   }
 
+  // fonts Omar hid (taste memory): allowed, but flagged so nobody uses them by accident
+  const banned = useTaste.getState().bannedFonts;
+  for (const el of post.elements) {
+    const f = (el as { fontFamily?: string }).fontFamily;
+    if (!el.hidden && f && banned.includes(familyName(f))) issues.push({ elementId: el.id, severity: 'warning', message: `${elementName(el)}: “${familyName(f)}” is a font you hid (you don't like it).` });
+  }
   issues.push(...(await glyphIssues(post)));
   return issues;
 }

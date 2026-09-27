@@ -12,6 +12,7 @@ import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, s
 import { exportCurrentPost } from './renderPng';
 import { AGENT_ACTIONS } from './agentActions';
 import { toast } from '@/hooks/use-toast';
+import { useTaste, sendFeedback } from './taste';
 
 // Runs agent commands (sent by /api/agent over Server-Sent Events) on the live editor.
 
@@ -59,7 +60,7 @@ function catalog() {
     styles: STYLE_PRESETS.map((s) => ({ id: s.id, name: s.name, defaultFormat: s.defaultFormat, description: s.description })),
     presets: PROFILE_PRESETS.map((p) => ({ id: p.id, name: p.name, nameAr: p.nameAr, description: p.description, palette: p.palette, fonts: p.fonts })),
     textures: TEXTURES.map((t) => ({ id: t.id, name: t.name })),
-    fonts: useFonts.getState().families.map((f) => ({ family: f.family, script: f.script, favorite: f.favorite })),
+    fonts: useFonts.getState().families.filter((f) => !useTaste.getState().bannedFonts.includes(f.family)).map((f) => ({ family: f.family, script: f.script, favorite: f.favorite })),
     formats: Object.fromEntries(Object.entries(FORMAT_DIMENSIONS).map(([k, v]) => [k, v.label])),
     elementTypes: ['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'rule', 'dots', 'seal', 'image'],
     markers: '==highlight== *accent* **bold** [[tag]] {muted|colour} (palette keys: paper ink accent muted panel, or #hex)',
@@ -91,7 +92,20 @@ function makeElement(a: Args): AnyElement {
 async function run(action: string, a: Args): Promise<unknown> {
   const s = S();
   switch (action) {
-    case 'state': return summary();
+    case 'taste': {
+      const t = await (await fetch('/api/taste')).json();
+      return { hiddenFonts: t.bannedFonts, rules: t.rules, feedback: t.feedback };
+    }
+    case 'hide_font': await useTaste.getState().banFont(String(a.family)); return { hiddenFonts: useTaste.getState().bannedFonts };
+    case 'show_font': await useTaste.getState().unbanFont(String(a.family)); return { hiddenFonts: useTaste.getState().bannedFonts };
+    case 'add_rule': await useTaste.getState().addRule(String(a.rule)); return { rules: useTaste.getState().rules };
+    case 'remove_rule': await useTaste.getState().removeRule(Number(a.index)); return { rules: useTaste.getState().rules };
+    case 'rate_post': {
+      const post = S().currentPost(); if (!post) throw new Error('No post is open.');
+      if (a.rating !== 'like' && a.rating !== 'dislike') throw new Error('rating must be "like" or "dislike".');
+      await sendFeedback(post, a.rating, a.note as string | undefined); return { saved: true };
+    }
+    case 'state': return { ...summary(), taste: { hiddenFonts: useTaste.getState().bannedFonts, rules: useTaste.getState().rules } };
     case 'catalog': return catalog();
     case 'new_post': { const id = s.newPost((a.style as string) || undefined, (a.format as PostFormat) || undefined); return { id }; }
     case 'select_post': s.selectPost(a.id as string); return { id: a.id };
@@ -109,6 +123,7 @@ async function run(action: string, a: Args): Promise<unknown> {
     case 'set_palette': s.updatePalette(a as never); return {};
     case 'update_element': case 'set_text': {
       const el = target(a);
+      if (typeof a.fontFamily === 'string' && useTaste.getState().bannedFonts.includes(a.fontFamily)) throw new Error(`Omar hid the font “${a.fontFamily}” (he doesn't like it). Pick another one.`);
       const { id: _i, type: _t, index: _x, ...patch } = a;
       s.updateElement(el.id, patch as Partial<AnyElement>);
       return { id: el.id };

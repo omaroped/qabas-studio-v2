@@ -293,6 +293,29 @@ const png2 = fs.readFileSync(`${DATA}/exports/${f2}`);
 check('Export at 2× saves a 2160×2700 PNG', png2.readUInt32BE(16) === 2160 && png2.readUInt32BE(20) === 2700, `${f2} ${png2.readUInt32BE(16)}x${png2.readUInt32BE(20)}`);
 await p.getByTestId('export-scale-1').click(); await settle(300);
 
+// ── Taste memory: hide a font, rate a post, rules for AI agents ──
+const readTaste = () => { try { return JSON.parse(fs.readFileSync(`${DATA}/taste.json`, 'utf8')); } catch { return { bannedFonts: [], rules: [] }; } };
+await verse.click(); await settle(300);
+await p.getByTestId('font-picker').click(); await settle(500);
+await p.locator('[data-font="Lateef"]').hover(); await p.getByTestId('ban-Lateef').click(); await settle(600);
+const goneFromList = (await p.locator('[data-font="Lateef"]').count()) === 0;
+const refused = await agent('update_element', { id: vid, fontFamily: 'Lateef' });
+await p.getByTestId('toggle-hidden-fonts').click(); await settle(300);
+await p.screenshot({ path: `${SHOTS}/25-hidden-font.png` });
+await p.getByTestId('unban-Lateef').click(); await settle(500);
+check('“Hide this font” removes it from the picker, saves it, and AI agents may not use it', goneFromList && refused.ok === false && /hid/.test(refused.error) && !readTaste().bannedFonts.includes('Lateef'),
+  `agent: ${refused.error?.slice(0, 50)}`);
+await p.keyboard.press('Escape'); await p.mouse.click(700, 880); await settle(300);
+
+await p.getByTestId('feedback-dislike').click(); await settle(300);
+await p.getByTestId('feedback-note').fill('[click-test] footer font too thin'); await p.getByTestId('feedback-save').click(); await settle(600);
+const fb = fs.readFileSync(`${DATA}/feedback.jsonl`, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+const rule = await agent('add_rule', { rule: '[click-test] never use Kufi for a bayt' });
+const taste = await agent('taste', {});
+await agent('remove_rule', { index: taste.result.rules.length - 1 });
+check('👎 with a note is saved with the post’s style and fonts; rules saved for AI agents', fb.rating === 'dislike' && fb.note.includes('too thin') && fb.style && Object.keys(fb.fonts).length > 0 && rule.ok && taste.result.rules.some((r) => r.includes('Kufi')) && !readTaste().rules.some((r) => r.includes('[click-test]')),
+  `feedback: ${fb.rating}/${fb.style}, rules seen by agent: ${taste.result.rules.length}`);
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

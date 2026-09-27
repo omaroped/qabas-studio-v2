@@ -11,6 +11,7 @@ import { withLook } from '../styles/look';
 import { recolorElements } from '../styles/recolor';
 import { useFonts, familyName } from './fonts';
 import { stripMarkers } from './markers';
+import { useTaste } from './taste';
 
 export type LeftDock = 'posts' | 'styles' | 'presets' | 'render' | 'layers';
 export type ZoomMode = 'fit' | '50' | '100';
@@ -132,7 +133,8 @@ async function guardFonts(pairs: { before: Post; after: Post }[]) {
 /** Fonts available on this computer (null until the list is loaded: then fonts are not checked). */
 function fontsAvail(): Set<string> | null {
   const f = useFonts.getState().families;
-  return f.length ? new Set(f.map((x) => x.family)) : null;
+  const banned = new Set(useTaste.getState().bannedFonts); // presets skip fonts Omar hid
+  return f.length ? new Set(f.map((x) => x.family).filter((x) => !banned.has(x))) : null;
 }
 
 export const useEditorStore = create<EditorState>()(
@@ -483,6 +485,7 @@ export async function ensureBootstrap() {
     hydrateFromDisk(),
     useFonts.getState().loaded ? null : useFonts.getState().load().catch(() => {}),
     fetch('/api/profile').then((r) => r.json()).then((p) => useEditorStore.setState({ activePresetId: p.activePresetId ?? null })).catch(() => {}),
+    useTaste.getState().load().catch(() => {}),
   ]);
   const s = useEditorStore.getState();
   if (s.posts.length === 0) {

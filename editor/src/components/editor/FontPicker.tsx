@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Star, Search, ChevronsUpDown, RefreshCw } from 'lucide-react';
+import { Star, Search, ChevronsUpDown, RefreshCw, EyeOff, Eye } from 'lucide-react';
+import { useTaste } from '@/lib/editor/taste';
 import { useFonts, familyName, SCRIPT_LABEL, TASHKEEL_SAMPLE, FontFamily } from '@/lib/editor/fonts';
 
 // Font picker that lists ONLY Omar's local fonts. Each row previews the font itself.
@@ -10,6 +11,8 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
   const { families, loaded, load } = useFonts();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [showHidden, setShowHidden] = useState(false);
+  const { bannedFonts, banFont, unbanFont } = useTaste();
   const box = useRef<HTMLDivElement>(null);
   const current = familyName(value);
 
@@ -22,8 +25,10 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
   }, [open]);
 
   const groups = useMemo(() => {
-    const f = families.filter((x) => !q || x.family.toLowerCase().includes(q.toLowerCase()));
+    const match = families.filter((x) => !q || x.family.toLowerCase().includes(q.toLowerCase()));
+    const f = match.filter((x) => !bannedFonts.includes(x.family)); // fonts you hid never show up
     const out: { title: string; items: FontFamily[] }[] = [];
+    if (showHidden) { const hid = match.filter((x) => bannedFonts.includes(x.family)); if (hid.length) out.push({ title: 'Hidden (you don’t like these)', items: hid }); }
     const fav = f.filter((x) => x.favorite);
     if (fav.length) out.push({ title: 'Favorites', items: fav });
     for (const s of ['arabic', 'arabic-no-tashkeel', 'latin'] as const) {
@@ -31,7 +36,7 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
       if (items.length) out.push({ title: SCRIPT_LABEL[s], items });
     }
     return out;
-  }, [families, q]);
+  }, [families, q, bannedFonts, showHidden]);
 
   const currentInfo = families.find((f) => f.family === current);
   const text = sample?.trim() ? sample.split('\n')[0].slice(0, 40) : TASHKEEL_SAMPLE;
@@ -64,11 +69,11 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
               <div key={g.title}>
                 <div data-testid="font-group" className="sticky top-0 bg-white/95 px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-neutral-400">{g.title}</div>
                 {g.items.map((f) => (
+                  <div key={f.family} className="group relative">
                   <button
-                    key={f.family}
                     data-font={f.family}
                     onClick={() => { onChange(f.family); setOpen(false); }}
-                    className={`w-full text-left px-2.5 py-1.5 hover:bg-neutral-50 ${f.family === current ? 'bg-neutral-100' : ''}`}
+                    className={`w-full text-left px-2.5 py-1.5 hover:bg-neutral-50 ${f.family === current ? 'bg-neutral-100' : ''} ${bannedFonts.includes(f.family) ? 'opacity-50' : ''}`}
                     style={{ contentVisibility: 'auto', containIntrinsicSize: '0 52px' } as React.CSSProperties}
                   >
                     <div className="flex items-center gap-1.5 text-[10px] text-neutral-500">
@@ -79,9 +84,20 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
                       {f.script === 'latin' ? 'QABAS · Arabic Culture' : text}
                     </div>
                   </button>
+                  {bannedFonts.includes(f.family) ? (
+                    <button data-testid={`unban-${f.family}`} title="Show this font again" onClick={() => unbanFont(f.family)} className="absolute right-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-500 hover:text-black"><Eye className="h-3 w-3" /></button>
+                  ) : (
+                    <button data-testid={`ban-${f.family}`} title="I don’t like this font — hide it (AI agents won’t use it either)" onClick={() => banFont(f.family)} className="absolute right-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-rose-600"><EyeOff className="h-3 w-3" /></button>
+                  )}
+                  </div>
                 ))}
               </div>
             ))}
+            {bannedFonts.length > 0 && (
+              <button data-testid="toggle-hidden-fonts" onClick={() => setShowHidden(!showHidden)} className="w-full px-2.5 py-2 text-left text-[10px] text-neutral-500 hover:text-black border-t border-[var(--studio-border)]">
+                {showHidden ? 'Hide the fonts you hid' : `Show ${bannedFonts.length} hidden font${bannedFonts.length > 1 ? 's' : ''}`}
+              </button>
+            )}
             {loaded && families.length === 0 && (
               <div className="p-3 text-[11px] text-neutral-500">No fonts found. Set <code>fontsDirs</code> in studio.config.json.</div>
             )}
