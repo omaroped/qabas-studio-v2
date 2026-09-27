@@ -6,7 +6,7 @@ exactly as if you had clicked. You see every change happen, and Ctrl+Z undoes it
 **Before you start:** run `npm run studio` and keep the browser tab open. The AI talks to that tab.
 
 Project path used below (change it if you unzipped somewhere else):
-`~/Desktop/programming/Daily activities/media_and_design_studio/3_poetry_and_reflections/qabas-studio/editor`
+`~/Desktop/programming/Daily activities/qabas-studio/editor`
 
 ## Chat inside the studio (Antigravity CLI)
 
@@ -31,7 +31,7 @@ Each message starts agy fresh, so a reply takes a few seconds. The time taken an
 
 **Claude Code**
 ```bash
-claude mcp add qabas-studio -- node "$HOME/Desktop/programming/Daily activities/media_and_design_studio/3_poetry_and_reflections/qabas-studio/editor/scripts/mcp-server.mjs"
+claude mcp add qabas-studio -- node "$HOME/Desktop/programming/Daily activities/qabas-studio/editor/scripts/mcp-server.mjs"
 ```
 
 **Gemini CLI**: add this to `~/.gemini/settings.json`:
@@ -40,7 +40,7 @@ claude mcp add qabas-studio -- node "$HOME/Desktop/programming/Daily activities/
   "mcpServers": {
     "qabas-studio": {
       "command": "node",
-      "args": ["/home/omar/Desktop/programming/Daily activities/media_and_design_studio/3_poetry_and_reflections/qabas-studio/editor/scripts/mcp-server.mjs"]
+      "args": ["/home/omar/Desktop/programming/Daily activities/qabas-studio/editor/scripts/mcp-server.mjs"]
     }
   }
 }
