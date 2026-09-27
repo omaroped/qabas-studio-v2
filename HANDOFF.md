@@ -118,3 +118,21 @@ Done (all 42 steps passing end-to-end):
 ## After the build
 Write `.agents/rules/social-studio.md` (short) and `.agents/skills/social-studio/SKILL.md` for the Antigravity agent: how to run the editor, where posts/styles/presets/fonts live, how to create posts by writing post JSON + rendering, and that it must never modify the editor's source code.
 
+
+## STATUS — Stage 4 Poetry designs port (Claude Code, 2026-09-28) — click test 44/44
+Brief: `media_and_design_studio/3_poetry_and_reflections/PROMPT-poetry-designs-port.md`.
+- Part 1 DONE — style `night-archive` ("الأرشيف الليلي"), numbers from `render_qabas_launch_pack.py`.
+  New: image **Blur** / **Darken** settings (`blur`, `darken`, `darkenColor`), text `shadow`, roles
+  (background, frame, brand, counter-label, location-label, poet, theme, seal-caption), DejaVu Sans / Mono
+  (open licence) in `editor/fonts/`, background photo `editor/templates/backgrounds/poetry_bg_scholar_study.jpg`
+  (photo id alias `study-night`). Not matched: the 2% film grain (the full-bleed photo covers the texture layer).
+- Part 2 DONE — format `avatar` "Profile picture / صورة الحساب" (1080×1080), dashed circle guide
+  (`data-editor-only`, never exported), QA warning when text leaves the circle, 5 styles `avatar-*` made by
+  one factory (`AVATAR_VARIANTS` in presets.ts) — chose 5 small styles over profile looks because profile looks
+  recolour every post. Format buttons now have `data-testid="format-<id>"`.
+- Part 3 NOT STARTED — carousel articles (`seriesId`, "Add slide", `[ NN / TT ]` counters, export carousel).
+  Sources still in place: `render_qabas_story_carousel.py`, `render_qabas_biocomputing_unified.py`, `social-studio/render_qabas_intro.py`.
+- Moved (not deleted) to `3_poetry_and_reflections/_to_delete/ported-to-qabas-studio-2026-09-28/`: the launch-pack and
+  avatar generator scripts and the old avatar PNGs (README there says how to undo).
+- Still needed by the studio, do not move: `social-studio/brand/fonts` (listed in `studio.config.json` fontsDirs).
+- The studio now runs in dev mode (`npm run studio`); the old `next start` production server did not pick up code changes.
