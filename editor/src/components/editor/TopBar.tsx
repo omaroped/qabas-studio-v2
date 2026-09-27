@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   Undo2, Redo2, ZoomIn, ZoomOut, Square, Maximize, RectangleHorizontal, RectangleVertical,
   Download, Plus, LayoutGrid, Eye, AlertTriangle, Keyboard,
+  Circle,
 } from 'lucide-react';
 import { useEditorStore, ZoomMode } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, PostFormat, AnyElement } from '@/lib/editor/types';
@@ -25,6 +26,7 @@ const FORMAT_ICONS: Record<PostFormat, React.ReactNode> = {
   square: <Square className="h-3.5 w-3.5" />,
   story: <RectangleHorizontal className="h-3.5 w-3.5" />,
   reel: <RectangleHorizontal className="h-3.5 w-3.5" />,
+  avatar: <Circle className="h-3.5 w-3.5" />,
 };
 
 export const TopBar: React.FC = () => {
@@ -98,6 +100,7 @@ export const TopBar: React.FC = () => {
               <Tooltip key={f}>
                 <TooltipTrigger asChild>
                   <button
+                    data-testid={`format-${f}`}
                     onClick={() => setFormat(f)}
                     className={`h-7 px-2 rounded text-[11px] flex items-center gap-1.5 transition-colors ${post?.format === f ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}
                   >

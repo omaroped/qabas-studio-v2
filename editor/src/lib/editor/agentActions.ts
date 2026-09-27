@@ -14,7 +14,7 @@ export const AGENT_ACTIONS: Record<string, string> = {
   rate_post: '{ rating: like | dislike, note? } — record Omar\'s opinion of the open post (saved with its style, look and fonts).',
   state: 'Current post: format, style, look, palette, texture, every element (id, type, text, font, size, colour, position) and QA issues. Also the list of posts.',
   catalog: 'Everything you can choose from: styles, profile presets, textures, fonts (from the font folder), formats, element types, text markers.',
-  new_post: '{ style?, format? } — create a post (format: feed | grid | square | story | reel).',
+  new_post: '{ style?, format? } — create a post (format: feed | grid | square | story | reel | avatar).',
   select_post: '{ id } — open another post.',
   set_format: '{ format }',
   apply_style: '{ style } — switch the layout style (id from catalog.styles). The profile look stays on.',

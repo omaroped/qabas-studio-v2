@@ -8,6 +8,47 @@ const AJUZ = 'وَتَأْتي عَلى قَدْرِ الكِرامِ المَك
 const POET = 'المُتَنَبِّي';
 const ATTR = '— المُتَنَبِّي';
 
+// ── Profile pictures ──────────────────────────────────────────────────────
+// One factory, five looks. Numbers from the script (1080×1080): tone circle r=430 with a 1px
+// stroke, inner hairline ring r=412, symbol in thmanyah serif display Black 530px (ق) / 380px (word),
+// optional caption at cy+430−95 with the symbol lifted 25px.
+interface AvatarVariant { id: string; name: string; ar: string; symbol: string; caption?: string; texture: string; palette: Palette; stroke: string; ring: string }
+const AVATAR_VARIANTS: AvatarVariant[] = [
+  { id: 'avatar-qaf-obsidian', name: 'Avatar ق · Obsidian', ar: 'صورة الحساب: ق (ليلي)', symbol: 'ق', texture: 'fine-dark-grain',
+    palette: { paper: '#111215', panel: '#181A1F', ink: '#EBE8E2', accent: '#EBE8E2', muted: '#8C877D' }, stroke: '#30343E', ring: '#373C46' },
+  { id: 'avatar-qabas-obsidian', name: 'Avatar قَبَس · Obsidian', ar: 'صورة الحساب: قَبَس (ليلي)', symbol: 'قَبَسْ', texture: 'fine-dark-grain',
+    palette: { paper: '#111215', panel: '#181A1F', ink: '#EBE8E2', accent: '#EBE8E2', muted: '#8C877D' }, stroke: '#30343E', ring: '#373C46' },
+  { id: 'avatar-qaf-cotton', name: 'Avatar ق · Cotton', ar: 'صورة الحساب: ق (عاجي وتيراكوتا)', symbol: 'ق', texture: 'cotton-paper',
+    palette: { paper: '#F4F1EA', panel: '#ECE8DF', ink: '#AF3C29', accent: '#AF3C29', muted: '#965041' }, stroke: '#D8D2C6', ring: '#C8C3B9' },
+  { id: 'avatar-qabas-sapphire', name: 'Avatar قَبَس · Sapphire', ar: 'صورة الحساب: قَبَس (ياقوتي)', symbol: 'قَبَسْ', texture: 'fine-dark-grain',
+    palette: { paper: '#0B1424', panel: '#101C30', ink: '#F0EEE8', accent: '#F0EEE8', muted: '#8296B4' }, stroke: '#1E304E', ring: '#233758' },
+  { id: 'avatar-qabas-citation', name: 'Avatar قَبَس · Citation', ar: 'صورة الحساب: قَبَس مع سطر توثيق', symbol: 'قَبَسْ', caption: '© Arabic literature', texture: 'fine-dark-grain',
+    palette: { paper: '#111215', panel: '#181A1F', ink: '#EBE8E2', accent: '#EBE8E2', muted: '#8C877D' }, stroke: '#30343E', ring: '#373C46' },
+];
+
+function avatarStyle(v: AvatarVariant): StylePreset {
+  return {
+    id: v.id,
+    name: v.name,
+    refId: 'AV',
+    description: `Profile picture: ${v.symbol} centred in a tone circle with a hairline ring${v.caption ? ', one tiny citation line' : ''}.`,
+    defaultFormat: 'avatar',
+    defaultTextureId: v.texture,
+    palette: v.palette,
+    buildElements: (f) => {
+      const k = DIMS[f].w / DIMS[f].h; // keep the circles round on non-square formats
+      const word = v.symbol !== 'ق';
+      const els: AnyElement[] = [
+        paragraph({ x: 50, y: 50, width: 79.63, height: 79.63 * k, role: 'frame', text: '', boxed: true, boxBg: v.palette.panel, boxBorder: `1px solid ${v.stroke}`, boxRadius: 430, zIndex: 1 }),
+        paragraph({ x: 50, y: 50, width: 76.3, height: 76.3 * k, role: 'frame', text: '', boxed: true, boxBg: 'transparent', boxBorder: `1px solid ${v.ring}`, boxRadius: 412, opacity: 0.55, zIndex: 2 }),
+        headline({ x: 50, y: 50 - (v.caption ? 2.3 * k : 0), width: 76, height: 64 * k, role: 'brand', text: v.symbol, color: v.palette.ink, fontFamily: '"thmanyah serif display", serif', fontSize: word ? 380 : 530, fontWeight: 900, lineHeight: 1.15, zIndex: 3 }),
+      ];
+      if (v.caption) els.push(paragraph({ x: 50, y: 50 + 32.5 * k, width: 40, height: 3 * k, role: 'seal-caption', text: v.caption, color: v.palette.muted, fontFamily: '"thmanyah serif text", serif', fontSize: 24, textAlign: 'center', lineHeight: 1.2, opacity: 0.86, zIndex: 3 }));
+      return els;
+    },
+  };
+}
+
 const RAW_PRESETS: StylePreset[] = [
   // ─────────────────────────────────────────────────────────────────────
   // 1. HAIRLINE CLASSIC (ref 01)
@@ -1164,6 +1205,10 @@ const RAW_PRESETS: StylePreset[] = [
       ];
     },
   },
+
+  // ─────────────────────────────────────────────────────────────────────
+  // 30–34. PROFILE PICTURES (archive_experiments/scripts/render_clean_avatars.py)
+  ...AVATAR_VARIANTS.map(avatarStyle),
 ];
 
 // ── Layout normalization ───────────────────────────────────────────────────
@@ -1174,9 +1219,9 @@ const RAW_PRESETS: StylePreset[] = [
 const TEXT_TYPES = new Set(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter']);
 const SAFE_PX: Record<PostFormat, { top: number; bottom: number; side: number }> = {
   feed: { top: 40, bottom: 40, side: 60 }, grid: { top: 40, bottom: 40, side: 60 }, square: { top: 40, bottom: 40, side: 60 },
-  story: { top: 250, bottom: 250, side: 60 }, reel: { top: 250, bottom: 400, side: 60 },
+  story: { top: 250, bottom: 250, side: 60 }, reel: { top: 250, bottom: 400, side: 60 }, avatar: { top: 40, bottom: 40, side: 60 },
 };
-const DIMS: Record<PostFormat, { w: number; h: number }> = { feed: { w: 1080, h: 1350 }, grid: { w: 1080, h: 1440 }, square: { w: 1080, h: 1080 }, story: { w: 1080, h: 1920 }, reel: { w: 1080, h: 1920 } };
+const DIMS: Record<PostFormat, { w: number; h: number }> = { feed: { w: 1080, h: 1350 }, grid: { w: 1080, h: 1440 }, square: { w: 1080, h: 1080 }, story: { w: 1080, h: 1920 }, reel: { w: 1080, h: 1920 }, avatar: { w: 1080, h: 1080 } };
 
 export function normalizeLayout(elements: AnyElement[], format: PostFormat): AnyElement[] {
   const safe = SAFE_PX[format], dim = DIMS[format];
@@ -1232,5 +1277,6 @@ export const STYLE_AR: Record<string, { name: string; description: string }> = {
   'torn-parchment-cyan': { name: 'الرَّقّ الممزق والهالة السماوية', description: 'هالة مشعة بلون سماوي تركوازي، بطاقة ورق ممزق عائمة، وتنسيق آيات القرآن بالأقواس المزهرة.' },
   'vintage-scrapbook': { name: 'سجل القصاصات العتيق (كولاج)', description: 'ورق كرافت عتيق بطابع البطاقات الفرنسية، هالة دافئة، علامات اقتباس ثلاثية الأبعاد، وتوقيع عريض.' },
   'night-archive': { name: 'الأرشيف الليلي', description: 'صورة مكتبة مموّهة تحت ستار داكن، إطار رفيع بزوايا ذهبية، تسميات لاتينية صغيرة، بيت عاجي مشكول، سطر الموضوع، ختم ق، والمكان والشاعر في الأسفل.' },
+  ...Object.fromEntries(AVATAR_VARIANTS.map((v) => [v.id, { name: v.ar, description: `صورة حساب دائرية: ${v.symbol} في وسط دائرة بلون هادئ وحلقة رفيعة${v.caption ? '، وسطر توثيق صغير' : ''}.` }])),
   'mustard-popart': { name: 'ورق الخردل والبوب آرت التعبيري', description: 'ورق خردلي دافئ، قصاصة ورقية مسننة بالوسط، تمييز أصفر خلف الكلمات المفتاحية، ومجسم فوتوغرافي مونوكروم.' },
 };

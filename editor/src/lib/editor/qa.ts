@@ -27,6 +27,7 @@ export const SAFE: Record<PostFormat, { top: number; bottom: number; side: numbe
   square: { top: 40, bottom: 40, side: 60 },
   story: { top: 250, bottom: 250, side: 60 },
   reel: { top: 250, bottom: 400, side: 60 },
+  avatar: { top: 40, bottom: 40, side: 60 }, // Instagram shows it as a circle: see the circle check below
 };
 
 const TEXT_TYPES = new Set(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter']);
@@ -122,6 +123,11 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
       } else if (r.l < safe.side || r.r > W - safe.side || r.t < safe.top || r.b > H - safe.bottom) {
         const where = r.t < safe.top ? 'top' : r.b > H - safe.bottom ? 'bottom' : 'side';
         issues.push({ elementId: el.id, severity: 'error', message: tr('{name}: too close to the {where} edge — Instagram {what} this area.', { name, where: tr(where), what: tr(post.format === 'story' || post.format === 'reel' ? 'buttons cover' : 'crops') }) });
+      }
+      // profile picture: Instagram crops it to a circle, so every corner of the text must be inside it
+      if (post.format === 'avatar') {
+        const R = W / 2, out = [[r.l, r.t], [r.r, r.t], [r.l, r.b], [r.r, r.b]].some(([x, y]) => Math.hypot(x - R, y - H / 2) > R);
+        if (out) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: goes outside the circle — Instagram shows profile pictures round.', { name }) });
       }
       inkRects.push({ id: el.id, ...r });
       // contrast against what is actually behind the text: a boxed panel under it, else the paper

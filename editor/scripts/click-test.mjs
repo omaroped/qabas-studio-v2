@@ -507,6 +507,32 @@ check('Apply Night Archive: blurred background photo loads, QA passes (0 errors)
   bgLoaded && qaNight.length === 0 && disk(created.id).styleId === 'night-archive',
   `photo loaded+blurred: ${bgLoaded}, QA errors: ${qaNight.length} ${qaNight[0] || ''}`);
 
+// Profile picture: format avatar → avatar style → 1080×1080 export without the circle guide
+await p.getByTestId('format-avatar').click(); await settle(500);
+await p.evaluate(() => window.__studio.getState().setLeftDock('styles')); await settle(300);
+await p.locator('aside').getByText('Avatar ق · Obsidian', { exact: true }).click();
+await waitFor(() => disk(created.id).styleId === 'avatar-qaf-obsidian' && disk(created.id).format === 'avatar');
+await settle(1200);
+const guideShown = await p.getByTestId('avatar-circle-guide').isVisible();
+const qaAvatar = await qa();
+const exA = exportsCount();
+const dlA = p.waitForEvent('download');
+await p.getByTestId('topbar-export').click(); await dlA; await settle(800);
+const avFile = fs.readdirSync(`${DATA}/exports`).sort((a, c) => fs.statSync(`${DATA}/exports/${c}`).mtimeMs - fs.statSync(`${DATA}/exports/${a}`).mtimeMs)[0];
+const avPng = fs.readFileSync(`${DATA}/exports/${avFile}`);
+const aw = avPng.readUInt32BE(16), ah = avPng.readUInt32BE(20);
+// read the pixel under the guide's corner-most point (the circle touches the edge at the middle of each side)
+const guidePx = await p.evaluate(async (b64) => {
+  const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  return [...g.getImageData(1, img.height / 2, 1, 1).data.slice(0, 3)];
+}, avPng.toString('base64'));
+const bgHex = '#' + guidePx.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+fs.copyFileSync(`${DATA}/exports/${avFile}`, `${SHOTS}/41-avatar-exported.png`);
+check('Profile picture: 1080×1080 export, dashed circle guide shown in the editor but NOT in the PNG',
+  exportsCount() === exA + 1 && aw === 1080 && ah === 1080 && guideShown && qaAvatar.length === 0 && bgHex === '#111215',
+  `${aw}x${ah}, guide in editor: ${guideShown}, pixel under guide: ${bgHex} (background #111215)`);
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

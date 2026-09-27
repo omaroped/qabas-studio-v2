@@ -160,6 +160,11 @@ export const Canvas: React.FC = () => {
             />
           ))}
 
+          {/* Profile picture: Instagram shows it as a circle (guide only, never exported) */}
+          {post.format === 'avatar' && (
+            <div data-editor-only data-testid="avatar-circle-guide" className="absolute inset-0 rounded-full border-2 border-dashed border-sky-500/80 pointer-events-none" style={{ zIndex: 9999 }} />
+          )}
+
           {/* Safe-area overlay */}
           {showSafeArea && (
             <>

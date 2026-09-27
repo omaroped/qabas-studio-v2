@@ -1,6 +1,6 @@
 // Core types for the Social Studio editor
 
-export type PostFormat = 'feed' | 'grid' | 'square' | 'story' | 'reel';
+export type PostFormat = 'feed' | 'grid' | 'square' | 'story' | 'reel' | 'avatar';
 
 export type ElementType =
   | 'verse'      // poetry bayt
@@ -200,4 +200,5 @@ export const FORMAT_DIMENSIONS: Record<PostFormat, { w: number; h: number; label
   square: { w: 1080, h: 1080, label: 'Square 1:1' },
   story:  { w: 1080, h: 1920, label: 'Story 9:16' },
   reel:   { w: 1080, h: 1920, label: 'Reel 9:16' },
+  avatar: { w: 1080, h: 1080, label: 'Profile picture' },
 };
