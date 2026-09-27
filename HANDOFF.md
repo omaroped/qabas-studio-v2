@@ -136,3 +136,14 @@ Brief: `media_and_design_studio/3_poetry_and_reflections/PROMPT-poetry-designs-p
   avatar generator scripts and the old avatar PNGs (README there says how to undo).
 - Still needed by the studio, do not move: `social-studio/brand/fonts` (listed in `studio.config.json` fontsDirs).
 - The studio now runs in dev mode (`npm run studio`); the old `next start` production server did not pick up code changes.
+
+## STATUS — Stage 5 Taking the good parts of GLM's design-brain build (2026-09-28) — click test 45/45
+Source: `workspace-a83a844d-…(2).tar` (GLM/Z.ai's own copy of the editor). Review: measuring code good, its design score unreliable;
+rule breaks: 6 API routes use GLM's z-ai key, Google Fonts, a git-push endpoint that takes a GitHub token — none of that is imported.
+- DONE #1 — `src/lib/editor/layoutReport.ts` (+ `bgPixels.ts`): agent action `layout_report` / MCP `studio_layout_report`.
+  Fixed vs GLM: ink boxes, live font size, contrast against pixels sampled from a text-less render, decorative photos/frames
+  excluded, empty space = union on a 4px grid, studio safe zones.
+- QA now samples the background on posts with a photo; contrast < 1.5:1 = error (blocks export). It caught Night Archive
+  recoloured to dark ink by the active profile look "Warm Paper & Ink" (fix for the user: Look → style colours).
+- NEXT (proposed, in order): #2 design rules from `design-grammar.json` checked one by one against Omar's real posts;
+  #3 carousel (their SlidesPanel as a reference); #4 one undo per AI batch; #5 MediaPipe background removal; #6 research cards.
