@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/i18n';
 import React, { useEffect } from 'react';
 import { useEditorStore } from '@/lib/editor/store';
 import {
@@ -62,9 +63,9 @@ export const ContextMenu: React.FC = () => {
           key={i}
           disabled={(it as any).disabled}
           onClick={() => { (it as any).action(); setContextMenu(null); }}
-          className={`w-full flex items-center justify-between gap-3 px-3 py-1.5 text-left hover:bg-black/[0.04] disabled:opacity-40 disabled:hover:bg-transparent ${(it as any).danger ? 'text-rose-600' : 'text-neutral-800'}`}
+          className={`w-full flex items-center justify-between gap-3 px-3 py-1.5 text-start hover:bg-black/[0.04] disabled:opacity-40 disabled:hover:bg-transparent ${(it as any).danger ? 'text-rose-600' : 'text-neutral-800'}`}
         >
-          <span className="flex items-center gap-2">{(it as any).icon}{(it as any).label}</span>
+          <span className="flex items-center gap-2">{(it as any).icon}{tr((it as any).label)}</span>
           {(it as any).shortcut && <span className="text-[10px] text-[var(--studio-muted)]">{(it as any).shortcut}</span>}
         </button>
       ))}

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/i18n';
 import React from 'react';
 import { useEditorStore } from '@/lib/editor/store';
 import { X } from 'lucide-react';
@@ -65,17 +66,17 @@ export const ShortcutsOverlay: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--studio-border)] sticky top-0 bg-white">
-          <h2 className="text-sm font-semibold">Keyboard shortcuts</h2>
+          <h2 className="text-sm font-semibold">{tr('Keyboard shortcuts')}</h2>
           <button onClick={() => setShow(false)} className="text-[var(--studio-muted)] hover:text-black"><X className="h-4 w-4" /></button>
         </div>
         <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
           {SHORTCUTS.map((g) => (
             <div key={g.group}>
-              <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] mb-2">{g.group}</div>
+              <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] mb-2">{tr(g.group)}</div>
               <div className="space-y-1.5">
                 {g.items.map((it) => (
                   <div key={it.label} className="flex items-center justify-between gap-4 text-xs">
-                    <span className="text-neutral-700">{it.label}</span>
+                    <span className="text-neutral-700">{tr(it.label)}</span>
                     <kbd className="text-[10px] font-mono bg-black/[0.04] border border-[var(--studio-border)] rounded px-1.5 py-0.5 text-neutral-600 whitespace-nowrap">{it.keys}</kbd>
                   </div>
                 ))}

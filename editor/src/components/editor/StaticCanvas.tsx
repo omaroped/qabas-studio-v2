@@ -29,6 +29,7 @@ export const StaticCanvas: React.FC<Props> = ({ post, width, showTexture = true,
 
   return (
     <div
+      dir="ltr"
       className={className}
       style={{
         width, height, position: 'relative', overflow: 'hidden',

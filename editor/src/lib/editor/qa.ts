@@ -5,6 +5,7 @@ import { Post, AnyElement, TextElement, PostFormat, FORMAT_DIMENSIONS } from './
 import { familyName } from './fonts';
 import { stripMarkers, stripTashkeel } from './markers';
 import { useTaste } from './taste';
+import { tr } from '../i18n';
 
 // ── QA gate ───────────────────────────────────────────────────────────────
 // Measures the REAL rendered DOM (not estimates). "error" issues block export.
@@ -38,9 +39,9 @@ const TYPE_NAME: Record<string, string> = {
 export const elementName = (e: AnyElement) => {
   if (isText(e)) {
     const t = stripMarkers(e.text).replace(/\s+/g, ' ').trim();
-    return `${TYPE_NAME[e.type] ?? e.type} “${t.slice(0, 18)}${t.length > 18 ? '…' : ''}”`;
+    return `${tr(TYPE_NAME[e.type] ?? e.type)} “${t.slice(0, 18)}${t.length > 18 ? '…' : ''}”`;
   }
-  return e.type.charAt(0).toUpperCase() + e.type.slice(1);
+  return tr(e.type.charAt(0).toUpperCase() + e.type.slice(1));
 };
 
 // cache of glyph checks: key -> missing chars
@@ -66,10 +67,10 @@ async function glyphIssues(post: Post): Promise<Issue[]> {
     if (!missing || missing.length === 0) continue;
     const el = post.elements.find((e) => e.id === i.id)!;
     if (missing[0] === '__family_not_found__') {
-      out.push({ elementId: i.id, severity: 'error', message: `${elementName(el)}: font “${i.family}” is not in your font folder.` });
+      out.push({ elementId: i.id, severity: 'error', message: tr('{name}: font “{f}” is not in your font folder.', { name: elementName(el), f: i.family }) });
     } else {
       const shown = missing.slice(0, 8).map((c) => (/[ً-ْ]/.test(c) ? `ـ${c}` : c)).join(' ');
-      out.push({ elementId: i.id, severity: 'error', message: `${elementName(el)}: “${i.family}” cannot draw ${shown}${missing.length > 8 ? ' …' : ''}. Pick another font.` });
+      out.push({ elementId: i.id, severity: 'error', message: tr('{name}: “{f}” cannot draw {chars}. Pick another font.', { name: elementName(el), f: i.family, chars: shown + (missing.length > 8 ? ' …' : '') }) });
     }
   }
   return out;
@@ -108,7 +109,7 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
     if (isText(el)) {
       if (!hasVisibleText(el)) continue;
       if (node.dataset.overflow === 'true') {
-        issues.push({ elementId: el.id, severity: 'error', message: `${name}: text doesn't fit its box. Make the box bigger, the text smaller, or turn on Auto-fit.` });
+        issues.push({ elementId: el.id, severity: 'error', message: tr("{name}: text doesn't fit its box. Make the box bigger, the text smaller, or turn on Auto-fit.", { name }) });
       }
       // measure the actual text (ink), not the element box
       const inner = node.querySelector('[data-text-inner]') as HTMLElement | null;
@@ -117,10 +118,10 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
       if (el.boxed) rect = node.getBoundingClientRect(); // a boxed tag's box is part of the design
       const r = toNative(rect);
       if (r.l < -1 || r.t < -1 || r.r > W + 1 || r.b > H + 1) {
-        issues.push({ elementId: el.id, severity: 'error', message: `${name}: goes past the edge of the post.` });
+        issues.push({ elementId: el.id, severity: 'error', message: tr('{name}: goes past the edge of the post.', { name }) });
       } else if (r.l < safe.side || r.r > W - safe.side || r.t < safe.top || r.b > H - safe.bottom) {
         const where = r.t < safe.top ? 'top' : r.b > H - safe.bottom ? 'bottom' : 'side';
-        issues.push({ elementId: el.id, severity: 'error', message: `${name}: too close to the ${where} edge — Instagram ${post.format === 'story' || post.format === 'reel' ? 'buttons cover' : 'crops'} this area.` });
+        issues.push({ elementId: el.id, severity: 'error', message: tr('{name}: too close to the {where} edge — Instagram {what} this area.', { name, where: tr(where), what: tr(post.format === 'story' || post.format === 'reel' ? 'buttons cover' : 'crops') }) });
       }
       inkRects.push({ id: el.id, ...r });
       // contrast against what is actually behind the text: a boxed panel under it, else the paper
@@ -132,13 +133,13 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
           .sort((a, b) => b.zIndex - a.zIndex)[0] as TextElement | undefined;
         const bg = under?.boxBg ?? post.palette.paper;
         const c = contrast(el.color, bg);
-        if (c != null && c < 3) issues.push({ elementId: el.id, severity: 'warning', message: `${name}: low contrast with the background (${c.toFixed(1)}:1).` });
+        if (c != null && c < 3) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: low contrast with the background ({c}:1).', { name, c: c.toFixed(1) }) });
       }
     } else {
       const r = toNative(node.getBoundingClientRect());
       const decorative = el.type === 'image';
       if (!decorative && (r.l < -1 || r.t < -1 || r.r > W + 1 || r.b > H + 1)) {
-        issues.push({ elementId: el.id, severity: 'warning', message: `${name}: partly outside the post.` });
+        issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: partly outside the post.', { name }) });
       }
     }
   }
@@ -152,7 +153,7 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
       // line boxes of tall scripts overlap slightly by design; only a real overlap counts
       if (ox > 4 && oy > 4 && oy > 0.3 * Math.min(a.b - a.t, b.b - b.t) && ox > 0.1 * Math.min(a.r - a.l, b.r - b.l)) {
         const ea = post.elements.find((e) => e.id === a.id)!, eb = post.elements.find((e) => e.id === b.id)!;
-        issues.push({ elementId: a.id, severity: 'error', message: `${elementName(ea)} overlaps ${elementName(eb)}.` });
+        issues.push({ elementId: a.id, severity: 'error', message: tr('{a} overlaps {b}.', { a: elementName(ea), b: elementName(eb) }) });
       }
     }
   }
@@ -161,7 +162,7 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
   const banned = useTaste.getState().bannedFonts;
   for (const el of post.elements) {
     const f = (el as { fontFamily?: string }).fontFamily;
-    if (!el.hidden && f && banned.includes(familyName(f))) issues.push({ elementId: el.id, severity: 'warning', message: `${elementName(el)}: “${familyName(f)}” is a font you hid (you don't like it).` });
+    if (!el.hidden && f && banned.includes(familyName(f))) issues.push({ elementId: el.id, severity: 'warning', message: tr("{name}: “{f}” is a font you hid (you don't like it).", { name: elementName(el), f: familyName(f) }) });
   }
   issues.push(...(await glyphIssues(post)));
   return issues;

@@ -447,3 +447,22 @@ export const STYLE_PRESETS: StylePreset[] = RAW_PRESETS.map((p) => ({ ...p, buil
 export function styleById(id: string): StylePreset {
   return STYLE_PRESETS.find((s) => s.id === id) || STYLE_PRESETS[0];
 }
+
+// Arabic names and descriptions for the interface in Arabic
+export const STYLE_AR: Record<string, { name: string; description: string }> = {
+  'hairline-classic': { name: 'الخطوط الرفيعة الكلاسيكية', description: 'ورق هادئ بين خطين رفيعين، تسمية صغيرة في الوسط، بيت مشكول بخط نسخ، واسم الشاعر بين نقطتين.' },
+  'highlighter-quote': { name: 'اقتباس مظلَّل', description: 'ورق بيج وشريط تظليل ناعم خلف العبارات المهمة، فقرة نسخ مضبوطة بين «»، وتوقيع تحت خط طويل.' },
+  'coral-glossary': { name: 'المعجم المرجاني', description: 'ورق كريمي ولون مرجاني: الكلمة وشرحها، عنوان فرعي، أبيات بالأسود، وتذييل بنقاط الشرائح.' },
+  'maroon-blush': { name: 'العنابي الوردي', description: 'ورق وردي وكل شيء بلون عنابي: عنوان خطي كبير وفقرة أصغر تحته.' },
+  'bold-hook': { name: 'غلاف العنوان العريض', description: 'غلاف رملي بخط أسود سميك في الأعلى، عنوان ضخم بعبارة ملوّنة، وعدّاد الشرائح في الأسفل.' },
+  'proverb-cover': { name: 'غلاف المثل', description: 'ورق كريمي وحبر بني داكن، رقم في مربع أعلى اليمين، مثل بخط كبير، والقائل في وسم معكوس.' },
+  'explainer-bayt': { name: 'شرح وبيت', description: 'فقرة شرح بكلمات بارزة يليها البيت متجاورًا كالديوان (صدر وعجز في سطر واحد).' },
+  'calligraphy-showcase': { name: 'معرض الخط', description: 'ورق رمادي بملمس حجري وحبر كحلي، تكوين خطي متتابع، ومكان لصورة خطك الخاص.' },
+  'calligraphic-watermark': { name: 'العلامة الخطية', description: 'ورق كريمي بحروف خطية باهتة في الخلفية، بيت في سطرين كبيرين، ونثر قصير بلون بني.' },
+  'title-over-faded-scene': { name: 'عنوان فوق مشهد متلاشٍ', description: 'كلمة عنوان ضخمة وعنوان فرعي أحمر، وصورة في الثلث السفلي تتلاشى في الخلفية.' },
+  'panel-card': { name: 'بطاقة اللوح', description: 'خلفية فاتحة ولوح داكن في الوسط بنص أبيض مضبوط، ومعيّنات صغيرة على الزوايا.' },
+  'reflection-question': { name: 'سؤال تأملي', description: 'أخضر داكن بزخرفة هندسية خافتة، تسمية في كبسولة، وسؤال أبيض في الوسط.' },
+  'illustrated-insight': { name: 'فائدة مصوّرة', description: 'خلفية بيضاء، آية أو بيت بخط أسود مع المرجع، وصورة توضيحية كبيرة حتى الحواف.' },
+  'cinematic-scene': { name: 'مشهد سينمائي', description: 'صورة تملأ المنشور مع تدرج داكن في الأعلى، بيت كبير بالأبيض، وتسميات صغيرة في الزوايا.' },
+  'dialogue': { name: 'حوار', description: 'خلفية سوداء بحبيبات ناعمة، صور دائرية بأسماء، وكلام بالأبيض يتناوب بين الجانبين.' },
+};

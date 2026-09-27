@@ -31,7 +31,7 @@ await p.locator('aside button').first(); // rail
 await p.evaluate(() => window.__studio.getState().setLeftDock('posts'));
 await settle(300);
 const before = (await post())?.id;
-await p.getByRole('button', { name: 'New' }).click(); await settle();
+await p.getByTestId('new-post').click(); await settle();
 const created = await post();
 check('New post creates a post and saves it to disk', created.id !== before && await waitFor(() => fs.existsSync(`${DATA}/posts/${created.id}.json`)));
 
@@ -132,7 +132,7 @@ await p.keyboard.press('Control+z'); await settle(1500);
 const pre = await qa();
 console.log('   QA before export:', pre);
 await verse.click(); await settle(300);
-await p.locator('div:has(> label:text-is("Auto-fit")) button').click(); await settle(1500);
+await p.getByTestId('autofit-toggle').click(); await settle(1500);
 const post13 = await qa();
 check('Turning Auto-fit on clears the problems', post13.length === 0, post13[0]);
 const exB = exportsCount();
@@ -250,7 +250,7 @@ await p.getByTestId('open-profile-grid').click(); await settle(1000);
 const cells = await p.getByTestId('grid-cell').count(), nPosts = await p.evaluate(() => window.__studio.getState().posts.length);
 await p.screenshot({ path: `${SHOTS}/21-profile-grid.png` });
 check('Profile grid preview shows every post', cells === nPosts && cells > 0, `${cells} tiles / ${nPosts} posts`);
-await p.getByRole('button', { name: 'Close' }).click(); await settle(300);
+await p.getByTestId('grid-close').click(); await settle(300);
 await p.getByTestId('preset-style').click(); await settle(1200);
 await waitFor(() => disk(created.id).palette.paper === '#FAF3E8');
 check('“Style colours” brings back the style’s own palette', disk(created.id).palette.paper === '#FAF3E8', disk(created.id).palette.paper);
@@ -315,6 +315,26 @@ const taste = await agent('taste', {});
 await agent('remove_rule', { index: taste.result.rules.length - 1 });
 check('👎 with a note is saved with the post’s style and fonts; rules saved for AI agents', fb.rating === 'dislike' && fb.note.includes('too thin') && fb.style && Object.keys(fb.fonts).length > 0 && rule.ok && taste.result.rules.some((r) => r.includes('Kufi')) && !readTaste().rules.some((r) => r.includes('[click-test]')),
   `feedback: ${fb.rating}/${fb.style}, rules seen by agent: ${taste.result.rules.length}`);
+
+// ── Arabic interface: the studio mirrors, the post does not change ──
+await p.keyboard.press('Escape'); await p.evaluate(() => window.__studio.getState().selectElement(null)); await settle(600);
+// every element's position inside the post, measured in the page, plus the saved post itself
+const layout = () => p.evaluate(() => { const c = document.querySelector('.studio-canvas').getBoundingClientRect();
+  return [...document.querySelectorAll('.studio-canvas [data-el-id]')].map((n) => { const r = n.getBoundingClientRect(); return [n.dataset.elId, Math.round(r.left - c.left), Math.round(r.top - c.top), Math.round(r.width), Math.round(r.height)].join(':'); }).join('|'); });
+const lEN = await layout(), jEN = JSON.stringify({ ...disk(created.id), updatedAt: 0 });
+await snap('26-canvas-english-ui');
+await p.getByTestId('lang-ar').click(); await settle(1200);
+await snap('27-canvas-arabic-ui');
+const lAR = await layout(), jAR = JSON.stringify({ ...disk(created.id), updatedAt: 0 });
+const cEN = lEN + jEN, cAR = lAR + jAR;
+await p.screenshot({ path: `${SHOTS}/28-arabic-interface.png` });
+const shellDir = await p.getByTestId('studio-shell').getAttribute('dir');
+const exportLabel = await p.getByTestId('topbar-export').textContent();
+const inspX = (await p.locator('aside').last().boundingBox()).x, canvasX = (await canvas().boundingBox()).x;
+await p.getByTestId('lang-en').click(); await settle(800);
+const backLabel = await p.getByTestId('topbar-export').textContent();
+check('Arabic interface: mirrored and translated; the post (every element position + saved file) is unchanged', shellDir === 'rtl' && exportLabel.includes('تصدير') && inspX < canvasX && cAR === cEN && backLabel.includes('Export'),
+  `dir=${shellDir}, button “${exportLabel.trim()}”, settings panel on the ${inspX < canvasX ? 'left' : 'right'}, canvas identical: ${cAR === cEN}`);
 
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));

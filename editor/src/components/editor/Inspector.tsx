@@ -19,6 +19,8 @@ import { QAList } from './QAList';
 import { STYLE_PRESETS } from '@/lib/styles/presets';
 import { TEXTURES } from '@/lib/styles/textures';
 import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
+import { tr, useLang } from '@/lib/i18n';
+import { STYLE_AR } from '@/lib/styles/presets';
 import { FORMAT_DIMENSIONS, AnyElement, TextElement, PostFormat, TextAlign, BaytLayout, Post } from '@/lib/editor/types';
 
 function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
@@ -26,7 +28,7 @@ function Section({ title, children, defaultOpen = true }: { title: string; child
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="border-b border-[var(--studio-border)]">
       <CollapsibleTrigger className="group flex w-full items-center justify-between px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--studio-muted)] hover:bg-black/[0.025] hover:text-neutral-700 transition-colors">
-        <span>{title}</span>
+        <span>{tr(title)}</span>
         <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${open ? '' : '-rotate-90'} group-hover:text-neutral-500`} />
       </CollapsibleTrigger>
       <CollapsibleContent>
@@ -39,7 +41,7 @@ function Section({ title, children, defaultOpen = true }: { title: string; child
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <Label className="text-[11px] text-[var(--studio-muted)] shrink-0">{label}</Label>
+      <Label className="text-[11px] text-[var(--studio-muted)] shrink-0">{tr(label)}</Label>
       <div className="flex-1 flex items-center justify-end gap-2">{children}</div>
     </div>
   );
@@ -92,11 +94,12 @@ function ColorField({ value, onChange, swatches, testId }: { value: string; onCh
 }
 
 export const Inspector: React.FC = () => {
+  useLang((st) => st.lang); // re-render on language change (children use tr())
   const post = useEditorStore((s) => s.currentPost());
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const element = post?.elements.find((e) => e.id === selectedElementId) || null;
 
-  if (!post) return <div className="w-72 border-l border-[var(--studio-border)] bg-[var(--studio-panel-bg)]" />;
+  if (!post) return <div className="w-72 border-s border-[var(--studio-border)] bg-[var(--studio-panel-bg)]" />;
 
   if (!element) return <PostInspector />;
 
@@ -113,16 +116,17 @@ const PostInspector: React.FC = () => {
   const updatePalette = useEditorStore((s) => s.updatePalette);
   const resetLayout = useEditorStore((s) => s.resetLayout);
   const setPostLook = useEditorStore((s) => s.setPostLook);
+  const ar = useLang((st) => st.lang) === 'ar';
   const setAllTashkeel = useEditorStore((s) => s.setAllTashkeel);
   const activePresetId = useEditorStore((s) => s.activePresetId);
 
   const paletteSwatches = [post.palette.paper, post.palette.ink, post.palette.accent, post.palette.muted, post.palette.panel || 'transparent'].filter(Boolean);
 
   return (
-    <aside className="w-72 shrink-0 border-l border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
+    <aside className="w-72 shrink-0 border-s border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
       <div className="px-4 py-3 border-b border-[var(--studio-border)]">
-        <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)]">Post</div>
-        <div className="text-sm font-medium mt-0.5">{post.styleId}</div>
+        <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)]">{tr('Post')}</div>
+        <div className="text-sm font-medium mt-0.5">{ar ? STYLE_AR[post.styleId]?.name ?? post.styleId : STYLE_PRESETS.find((x) => x.id === post.styleId)?.name ?? post.styleId}</div>
       </div>
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
         <Section title="Document">
@@ -134,19 +138,19 @@ const PostInspector: React.FC = () => {
               <SelectTrigger className="h-7 text-xs w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {(Object.keys(FORMAT_DIMENSIONS) as PostFormat[]).map((f) => (
-                  <SelectItem key={f} value={f}>{FORMAT_DIMENSIONS[f].label}</SelectItem>
+                  <SelectItem key={f} value={f}>{tr(FORMAT_DIMENSIONS[f].label)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Row>
           <Row label="Tashkeel">
             <div className="flex items-center gap-1">
-              <button data-testid="all-tashkeel-show" onClick={() => setAllTashkeel(false)} className="text-[10px] px-2 py-1 rounded border border-[var(--studio-border)] hover:border-neutral-400">Show on all</button>
-              <button data-testid="all-tashkeel-hide" onClick={() => setAllTashkeel(true)} className="text-[10px] px-2 py-1 rounded border border-[var(--studio-border)] hover:border-neutral-400">Hide on all</button>
+              <button data-testid="all-tashkeel-show" onClick={() => setAllTashkeel(false)} className="text-[10px] px-2 py-1 rounded border border-[var(--studio-border)] hover:border-neutral-400">{tr('Show on all')}</button>
+              <button data-testid="all-tashkeel-hide" onClick={() => setAllTashkeel(true)} className="text-[10px] px-2 py-1 rounded border border-[var(--studio-border)] hover:border-neutral-400">{tr('Hide on all')}</button>
             </div>
           </Row>
           <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={resetLayout}>
-            <RotateCcw className="h-3 w-3 mr-1.5" /> Reset layout
+            <RotateCcw className="h-3 w-3 me-1.5" /> {tr('Reset layout')}
           </Button>
         </Section>
 
@@ -154,9 +158,9 @@ const PostInspector: React.FC = () => {
           <Select value={post.followProfile === false ? (post.presetId ?? 'style') : 'profile'} onValueChange={setPostLook}>
             <SelectTrigger data-testid="post-look" className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="profile"><span className="text-xs">Follow profile ({presetById(activePresetId)?.name ?? 'style colours'})</span></SelectItem>
-              {PROFILE_PRESETS.map((p) => <SelectItem key={p.id} value={p.id}><span className="text-xs">{p.name} — this post only</span></SelectItem>)}
-              <SelectItem value="style"><span className="text-xs">Style colours — this post only</span></SelectItem>
+              <SelectItem value="profile"><span className="text-xs">{tr('Follow profile ({name})', { name: (ar ? presetById(activePresetId)?.nameAr : presetById(activePresetId)?.name) ?? tr('style colours') })}</span></SelectItem>
+              {PROFILE_PRESETS.map((p) => <SelectItem key={p.id} value={p.id}><span className="text-xs">{tr('{name} — this post only', { name: ar ? p.nameAr : p.name })}</span></SelectItem>)}
+              <SelectItem value="style"><span className="text-xs">{tr('Style colours — this post only')}</span></SelectItem>
             </SelectContent>
           </Select>
         </Section>
@@ -167,13 +171,13 @@ const PostInspector: React.FC = () => {
             <SelectContent>
               {STYLE_PRESETS.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
-                  <span className="text-xs">{s.name}</span>
+                  <span className="text-xs">{ar ? STYLE_AR[s.id]?.name ?? s.name : s.name}</span>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <p className="text-[10px] text-[var(--studio-muted)] leading-relaxed">
-            {STYLE_PRESETS.find((s) => s.id === post.styleId)?.description}
+            {ar ? STYLE_AR[post.styleId]?.description : STYLE_PRESETS.find((s) => s.id === post.styleId)?.description}
           </p>
         </Section>
 
@@ -182,20 +186,20 @@ const PostInspector: React.FC = () => {
             <SelectTrigger data-testid="texture-select" className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {TEXTURES.map((t) => (
-                <SelectItem key={t.id} value={t.id}><span className="text-xs">{t.name}</span></SelectItem>
+                <SelectItem key={t.id} value={t.id}><span className="text-xs">{tr(t.name)}</span></SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Row label="Intensity">
             <div className="flex items-center gap-2 w-40">
               <Slider value={[post.textureConfig.intensity * 100]} min={0} max={100} step={1} onValueChange={([v]) => updateTextureConfig({ intensity: v / 100 })} className="flex-1" />
-              <span className="text-[10px] text-[var(--studio-muted)] w-8 text-right">{Math.round(post.textureConfig.intensity * 100)}%</span>
+              <span className="text-[10px] text-[var(--studio-muted)] w-8 text-end">{Math.round(post.textureConfig.intensity * 100)}%</span>
             </div>
           </Row>
           <Row label="Scale">
             <div className="flex items-center gap-2 w-40">
               <Slider value={[post.textureConfig.scale * 100]} min={25} max={400} step={5} onValueChange={([v]) => updateTextureConfig({ scale: v / 100 })} className="flex-1" />
-              <span className="text-[10px] text-[var(--studio-muted)] w-8 text-right">{Math.round(post.textureConfig.scale * 100)}%</span>
+              <span className="text-[10px] text-[var(--studio-muted)] w-8 text-end">{Math.round(post.textureConfig.scale * 100)}%</span>
             </div>
           </Row>
           <Row label="Tint">
@@ -206,7 +210,7 @@ const PostInspector: React.FC = () => {
               <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {['multiply', 'screen', 'overlay', 'darken', 'lighten', 'normal'].map((b) => (
-                  <SelectItem key={b} value={b}><span className="text-xs capitalize">{b}</span></SelectItem>
+                  <SelectItem key={b} value={b}><span className="text-xs capitalize">{tr(b)}</span></SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -243,18 +247,18 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
   const overflowWarning = <QAList onlyElementId={element.id} />;
 
   return (
-    <aside className="w-72 shrink-0 border-l border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
+    <aside className="w-72 shrink-0 border-s border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
       <div className="px-4 py-3 border-b border-[var(--studio-border)] flex items-center justify-between">
         <div className="min-w-0">
-          <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)]">Element</div>
-          <div className="text-sm font-medium mt-0.5 capitalize truncate">{element.type}</div>
+          <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)]">{tr('Element')}</div>
+          <div className="text-sm font-medium mt-0.5 capitalize truncate">{tr(element.type)}</div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.locked ? 'text-amber-600 bg-amber-50' : ''}`} onClick={() => toggleLock(element.id)} title="Lock (L)">{element.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</Button>
-          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.hidden ? 'text-blue-600 bg-blue-50' : ''}`} onClick={() => toggleHidden(element.id)} title="Hide (H)">{element.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
+          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.locked ? 'text-amber-600 bg-amber-50' : ''}`} onClick={() => toggleLock(element.id)} title={tr('Lock (L)')}>{element.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</Button>
+          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.hidden ? 'text-blue-600 bg-blue-50' : ''}`} onClick={() => toggleHidden(element.id)} title={tr('Hide (H)')}>{element.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
           <div className="w-px h-5 bg-[var(--studio-border)] mx-0.5" />
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => bringToFront(element.id)} title="Bring to front"><ArrowUp className="h-3.5 w-3.5" /></Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => sendToBack(element.id)} title="Send to back"><ArrowDown className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => bringToFront(element.id)} title={tr('Bring to front')}><ArrowUp className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => sendToBack(element.id)} title={tr('Send to back')}><ArrowDown className="h-3.5 w-3.5" /></Button>
         </div>
       </div>
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
@@ -267,11 +271,11 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
           <Row label="Opacity">
             <div className="flex items-center gap-2 w-40">
               <Slider value={[element.opacity * 100]} min={0} max={100} step={1} onValueChange={([v]) => updateElement(element.id, { opacity: v / 100 })} className="flex-1" />
-              <span className="text-[10px] text-[var(--studio-muted)] w-8 text-right">{Math.round(element.opacity * 100)}%</span>
+              <span className="text-[10px] text-[var(--studio-muted)] w-8 text-end">{Math.round(element.opacity * 100)}%</span>
             </div>
           </Row>
           <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => resetElementPosition(element.id)}>
-            <RotateCcw className="h-3 w-3 mr-1.5" /> Reset position
+            <RotateCcw className="h-3 w-3 me-1.5" /> {tr('Reset position')}
           </Button>
         </Section>
 
@@ -284,14 +288,14 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
 
         <Section title="Actions" defaultOpen={false}>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => duplicateElement(element.id)}><Copy className="h-3 w-3 mr-1.5" /> Duplicate</Button>
-            <Button variant="outline" size="sm" className="h-7 text-xs text-rose-600 hover:text-rose-700" onClick={() => removeElement(element.id)}><Trash2 className="h-3 w-3 mr-1.5" /> Delete</Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => duplicateElement(element.id)}><Copy className="h-3 w-3 me-1.5" /> {tr('Duplicate')}</Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs text-rose-600 hover:text-rose-700" onClick={() => removeElement(element.id)}><Trash2 className="h-3 w-3 me-1.5" /> {tr('Delete')}</Button>
           </div>
         </Section>
 
         <div className="px-4 py-3 text-[10px] text-[var(--studio-muted)] leading-relaxed border-t border-[var(--studio-border)]">
-          <div className="font-semibold mb-1 text-[var(--studio-muted)]">Shortcuts</div>
-          Drag to move · Handles resize (Shift keeps proportions) · Top knob rotates · Arrow keys nudge 2px, Shift+Arrow 20px · Alt while dragging turns snapping off · Double-click edits text · Ctrl+D duplicate · Delete removes · Ctrl+Z undo
+          <div className="font-semibold mb-1 text-[var(--studio-muted)]">{tr('Shortcuts')}</div>
+          {tr('Drag to move · Handles resize (Shift keeps proportions) · Top knob rotates · Arrow keys nudge 2px, Shift+Arrow 20px · Alt while dragging turns snapping off · Double-click edits text · Ctrl+D duplicate · Delete removes · Ctrl+Z undo')}
         </div>
       </ScrollArea>
     </aside>
@@ -312,19 +316,20 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
         />
       </Row>
       <div className="text-[10px] text-[var(--studio-muted)] leading-relaxed bg-black/[0.02] rounded p-2">
-        <div className="font-semibold mb-0.5">Style part of the text</div>
-        Double-click the text on the canvas, select words, use the toolbar. Or type: ==highlight== · *accent* · **bold** · [[tag]] · {'{muted|colour}'}
+        <div className="font-semibold mb-0.5">{tr('Style part of the text')}</div>
+        {tr('Double-click the text on the canvas, select words, use the toolbar. Or type:')} <span dir="ltr" className="inline-block">==highlight== · *accent* · **bold** · [[tag]] · {'{muted|colour}'}</span>
       </div>
       <div className="space-y-1.5">
-        <Label className="text-[11px] text-[var(--studio-muted)]">Font</Label>
+        <Label className="text-[11px] text-[var(--studio-muted)]">{tr('Font')}</Label>
         <FontPicker testId="font-picker" value={element.fontFamily} sample={element.text.replace(/==|\*\*|\*|\[\[|\]\]/g, '')} onChange={(v) => updateElement(element.id, { fontFamily: v } as Partial<AnyElement>)} />
       </div>
       <Row label="Auto-fit">
         <button
+          data-testid="autofit-toggle"
           onClick={() => updateElement(element.id, { fontSizeAuto: !element.fontSizeAuto } as Partial<AnyElement>)}
           className={`text-[10px] px-2 py-1 rounded border ${element.fontSizeAuto ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
         >
-          {element.fontSizeAuto ? 'ON' : 'OFF'}
+          {element.fontSizeAuto ? tr('ON') : tr('OFF')}
         </button>
       </Row>
       <Row label="Size">
@@ -377,14 +382,14 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
               <button key={String(hide)} data-testid={hide ? 'tashkeel-hide' : 'tashkeel-show'}
                 onClick={() => updateElement(element.id, { hideTashkeel: hide } as Partial<AnyElement>)}
                 className={`text-[10px] px-2 py-1 rounded border ${!!element.hideTashkeel === hide ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-              >{hide ? 'Without' : 'With'}</button>
+              >{hide ? tr('Without') : tr('With')}</button>
             ))}
           </div>
         </Row>
       )}
       {element.text.includes('==') && (
         <div className="space-y-2.5 rounded-md bg-black/[0.025] p-2">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--studio-muted)]">Highlight bar</div>
+          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--studio-muted)]">{tr('Highlight bar')}</div>
           <Row label="Colour"><ColorField value={(element.highlightColor && element.highlightColor.startsWith('#')) ? element.highlightColor : (post?.palette.highlight || post?.palette.accent || '#E9D9A6')} onChange={(c) => updateElement(element.id, { highlightColor: c } as Partial<AnyElement>)} swatches={[...(post?.palette.highlight ? [post.palette.highlight] : []), ...paletteSwatches]} testId="hl-color" /></Row>
           <Row label="Height">
             <div className="flex items-center gap-2 w-40">
@@ -405,8 +410,8 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
           <Select value={(element as any).baytLayout || 'stacked'} onValueChange={(v) => updateElement(element.id, { baytLayout: v as BaytLayout } as Partial<AnyElement>)}>
             <SelectTrigger data-testid="bayt-select" className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="stacked">Stacked (sadr / ajuz)</SelectItem>
-              <SelectItem value="side-by-side">Side-by-side (diwan)</SelectItem>
+              <SelectItem value="stacked">{tr('Stacked (sadr / ajuz)')}</SelectItem>
+              <SelectItem value="side-by-side">{tr('Side-by-side (diwan)')}</SelectItem>
             </SelectContent>
           </Select>
         </Row>
@@ -417,7 +422,7 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
             onClick={() => updateElement(element.id, { boxed: !element.boxed } as Partial<AnyElement>)}
             className={`text-[10px] px-2 py-1 rounded border ${element.boxed ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
           >
-            {element.boxed ? 'ON' : 'OFF'}
+            {element.boxed ? tr('ON') : tr('OFF')}
           </button>
         </Row>
       )}
@@ -446,17 +451,17 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
       <Row label="Fit">
         <Select value={element.fit} onValueChange={(v) => updateElement(element.id, { fit: v as 'cover' | 'contain' })}>
           <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="cover">Cover</SelectItem><SelectItem value="contain">Contain</SelectItem></SelectContent>
+          <SelectContent><SelectItem value="cover">{tr('Cover')}</SelectItem><SelectItem value="contain">{tr('Contain')}</SelectItem></SelectContent>
         </Select>
       </Row>
       <Row label="Position">
         <Select value={element.objectPosition} onValueChange={(v) => updateElement(element.id, { objectPosition: v as 'center' | 'top' | 'bottom' })}>
           <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="center">Center</SelectItem><SelectItem value="top">Top</SelectItem><SelectItem value="bottom">Bottom</SelectItem></SelectContent>
+          <SelectContent><SelectItem value="center">{tr('Center')}</SelectItem><SelectItem value="top">{tr('Top')}</SelectItem><SelectItem value="bottom">{tr('Bottom')}</SelectItem></SelectContent>
         </Select>
       </Row>
       <Row label="Fade mask">
-        <button onClick={() => updateElement(element.id, { fadeMask: !element.fadeMask })} className={`text-[10px] px-2 py-1 rounded border ${element.fadeMask ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}>{element.fadeMask ? 'ON' : 'OFF'}</button>
+        <button onClick={() => updateElement(element.id, { fadeMask: !element.fadeMask })} className={`text-[10px] px-2 py-1 rounded border ${element.fadeMask ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}>{element.fadeMask ? tr('ON') : tr('OFF')}</button>
       </Row>
       <Row label="Radius">
         <div className="flex items-center gap-2 w-40">
@@ -492,7 +497,7 @@ const DotsSection: React.FC<{ element: any; updateElement: (id: string, patch: P
 const SealSection: React.FC<{ element: any; updateElement: (id: string, patch: Partial<AnyElement>) => void; paletteSwatches: string[] }> = ({ element, updateElement, paletteSwatches }) => (
   <Section title="Seal">
     <Row label="Text"><Input value={element.text} onChange={(e) => updateElement(element.id, { text: e.target.value })} className="h-7 text-xs w-32" dir="rtl" /></Row>
-    <div className="space-y-1.5"><Label className="text-[11px] text-[var(--studio-muted)]">Font</Label><FontPicker value={element.fontFamily} sample={element.text} onChange={(v) => updateElement(element.id, { fontFamily: v })} /></div>
+    <div className="space-y-1.5"><Label className="text-[11px] text-[var(--studio-muted)]">{tr('Font')}</Label><FontPicker value={element.fontFamily} sample={element.text} onChange={(v) => updateElement(element.id, { fontFamily: v })} /></div>
     <Row label="Size"><NumberField value={element.fontSize} onChange={(v) => updateElement(element.id, { fontSize: v })} step={1} min={8} max={80} /></Row>
     <Row label="Color"><ColorField value={element.color} onChange={(c) => updateElement(element.id, { color: c })} swatches={paletteSwatches} /></Row>
     <Row label="Ring"><ColorField value={element.ringColor} onChange={(c) => updateElement(element.id, { ringColor: c })} swatches={paletteSwatches} /></Row>

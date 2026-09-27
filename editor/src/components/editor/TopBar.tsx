@@ -15,6 +15,7 @@ import { exportCurrentPost } from '@/lib/editor/renderPng';
 import { QABadge } from './QAList';
 import { SaveIndicator } from './SaveIndicator';
 import { FeedbackButtons } from './FeedbackButtons';
+import { useT, tr, useLang, plural } from '@/lib/i18n';
 import { toast } from '@/hooks/use-toast';
 
 const FORMAT_ICONS: Record<PostFormat, React.ReactNode> = {
@@ -43,6 +44,10 @@ export const TopBar: React.FC = () => {
   const setExportScale = useEditorStore((s) => s.setExportScale);
 
   const [rendering, setRendering] = useState(false);
+  const t = useT();
+  const tt = t;
+  const lang = useLang((s) => s.lang);
+  const setLang = useLang((s) => s.setLang);
 
   const onAdd = (kind: AnyElement['type']) => {
     let el: AnyElement;
@@ -70,12 +75,12 @@ export const TopBar: React.FC = () => {
       const r = await exportCurrentPost();
       if (!r.ok) {
         setLeftDock('render');
-        toast({ title: 'Export blocked', description: `${r.issues.length} problem${r.issues.length > 1 ? 's' : ''} to fix first — see the list on the left.`, variant: 'destructive' });
+        toast({ title: tr('Export blocked'), description: plural('{n} problem(s) to fix first — see the list on the left.', r.issues.length), variant: 'destructive' });
       } else {
-        toast({ title: 'Exported', description: `Saved ${r.fileName} to data/exports` });
+        toast({ title: tr('Exported'), description: tr('Saved {file} to data/exports', { file: r.fileName }) });
       }
     } catch (e) {
-      toast({ title: 'Export failed', description: (e as Error).message, variant: 'destructive' });
+      toast({ title: tr('Export failed'), description: (e as Error).message, variant: 'destructive' });
     } finally {
       setRendering(false);
     }
@@ -86,7 +91,7 @@ export const TopBar: React.FC = () => {
       <header className="h-12 shrink-0 border-b border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex items-center justify-between px-3 gap-3">
         {/* Left: format switcher */}
         <div className="flex items-center gap-1">
-          <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] mr-2 hidden md:inline">Format</span>
+          <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] me-2 hidden md:inline">{t('Format')}</span>
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5">
             {(Object.keys(FORMAT_DIMENSIONS) as PostFormat[]).map((f) => (
               <Tooltip key={f}>
@@ -96,10 +101,10 @@ export const TopBar: React.FC = () => {
                     className={`h-7 px-2 rounded text-[11px] flex items-center gap-1.5 transition-colors ${post?.format === f ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}
                   >
                     {FORMAT_ICONS[f]}
-                    <span className="hidden lg:inline capitalize">{f}</span>
+                    <span className="hidden lg:inline capitalize">{t(f.charAt(0).toUpperCase() + f.slice(1))}</span>
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="bottom">{FORMAT_DIMENSIONS[f].label}</TooltipContent>
+                <TooltipContent side="bottom">{t(FORMAT_DIMENSIONS[f].label)}</TooltipContent>
               </Tooltip>
             ))}
           </div>
@@ -109,12 +114,12 @@ export const TopBar: React.FC = () => {
         <div className="flex items-center gap-2">
           <Select onValueChange={(v) => onAdd(v as AnyElement['type'])}>
             <SelectTrigger className="h-7 w-[130px] text-xs">
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              <SelectValue placeholder="Add element" />
+              <Plus className="h-3.5 w-3.5 me-1" />
+              <SelectValue placeholder={t('Add element')} />
             </SelectTrigger>
             <SelectContent>
               {(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'rule', 'dots', 'seal', 'image'] as AnyElement['type'][]).map((t) => (
-                <SelectItem key={t} value={t}><span className="text-xs capitalize">{t}</span></SelectItem>
+                <SelectItem key={t} value={t}><span className="text-xs capitalize">{tt(t)}</span></SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -126,13 +131,13 @@ export const TopBar: React.FC = () => {
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={undo} disabled={!canUndo}><Undo2 className="h-4 w-4" /></Button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">Undo (Ctrl+Z)</TooltipContent>
+            <TooltipContent side="bottom">{t('Undo (Ctrl+Z)')}</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={redo} disabled={!canRedo}><Redo2 className="h-4 w-4" /></Button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">Redo (Ctrl+Shift+Z)</TooltipContent>
+            <TooltipContent side="bottom">{t('Redo (Ctrl+Shift+Z)')}</TooltipContent>
           </Tooltip>
 
           <div className="w-px h-5 bg-[var(--studio-border)] mx-1" />
@@ -141,30 +146,38 @@ export const TopBar: React.FC = () => {
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" className={`h-8 w-8 ${showSafeArea ? 'bg-rose-50 text-rose-600' : ''}`} onClick={() => setShowSafeArea(!showSafeArea)}><Eye className="h-4 w-4" /></Button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">Toggle safe-area overlay</TooltipContent>
+            <TooltipContent side="bottom">{t('Toggle safe-area overlay')}</TooltipContent>
           </Tooltip>
 
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowShortcuts(true)}><Keyboard className="h-4 w-4" /></Button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">Keyboard shortcuts (?)</TooltipContent>
+            <TooltipContent side="bottom">{t('Keyboard shortcuts (?)')}</TooltipContent>
           </Tooltip>
 
-          <div className="flex items-center bg-black/[0.04] rounded-md p-0.5 ml-1">
+          <div className="flex items-center bg-black/[0.04] rounded-md p-0.5 ms-1">
             {(['fit', '50', '100'] as ZoomMode[]).map((z) => (
               <button key={z} onClick={() => setZoomMode(z)} className={`h-7 px-2 rounded text-[11px] ${zoomMode === z ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
-                {z === 'fit' ? 'Fit' : `${z}%`}
+                {z === 'fit' ? t('Fit') : `${z}%`}
               </button>
             ))}
           </div>
 
           <div className="w-px h-5 bg-[var(--studio-border)] mx-1" />
 
+          <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title={t('Interface language')}>
+            {(['en', 'ar'] as const).map((l) => (
+              <button key={l} data-testid={`lang-${l}`} onClick={() => setLang(l)}
+                className={`h-7 px-2 rounded text-[11px] ${lang === l ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
+                {l === 'en' ? 'EN' : 'ع'}
+              </button>
+            ))}
+          </div>
           <FeedbackButtons />
           <SaveIndicator />
           <QABadge onClick={() => setLeftDock('render')} />
-          <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title="Export size">
+          <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title={t('Export size')}>
             {([1, 2] as const).map((k) => (
               <button key={k} data-testid={`export-scale-${k}`} onClick={() => setExportScale(k)}
                 className={`h-7 px-2 rounded text-[11px] ${exportScale === k ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
@@ -173,7 +186,7 @@ export const TopBar: React.FC = () => {
             ))}
           </div>
           <Button data-testid="topbar-export" onClick={onRender} size="sm" className="h-8" disabled={rendering}>
-            <Download className="h-3.5 w-3.5 mr-1.5" /> {rendering ? 'Rendering…' : 'Export PNG'}
+            <Download className="h-3.5 w-3.5 me-1.5" /> {rendering ? t('Rendering…') : t('Export PNG')}
           </Button>
         </div>
       </header>

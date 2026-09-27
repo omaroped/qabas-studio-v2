@@ -8,6 +8,7 @@ import { CanvasElement } from './CanvasElement';
 import { runQA, useQA, SAFE } from '@/lib/editor/qa';
 
 import { Guides } from '@/lib/editor/snap';
+import { useLang } from '@/lib/i18n';
 
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -27,6 +28,7 @@ export const Canvas: React.FC = () => {
   const setShowShortcuts = useEditorStore((s) => s.setShowShortcuts);
   const showShortcuts = useEditorStore((s) => s.showShortcuts);
   const setContextMenu = useEditorStore((s) => s.setContextMenu);
+  const lang = useLang((s) => s.lang);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -89,7 +91,7 @@ export const Canvas: React.FC = () => {
     document.fonts?.addEventListener?.('loadingdone', onFonts);
     return () => { cancelled = true; clearTimeout(t); document.fonts?.removeEventListener?.('loadingdone', onFonts); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [postKey, scale, setIssues]);
+  }, [postKey, scale, setIssues, lang]);
 
   // click on empty canvas -> deselect
   const onCanvasPointerDown = useCallback((e: React.PointerEvent) => {
@@ -113,7 +115,7 @@ export const Canvas: React.FC = () => {
   const sorted = [...post.elements].sort((a, b) => a.zIndex - b.zIndex);
 
   return (
-    <div ref={containerRef} className="flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex items-center justify-center p-6">
+    <div ref={containerRef} dir="ltr" className="flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex items-center justify-center p-6">
       <div style={{ width: displayW, height: displayH }} className="relative shrink-0">
         <div
           ref={canvasRef}

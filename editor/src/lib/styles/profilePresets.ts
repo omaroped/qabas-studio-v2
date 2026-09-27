@@ -10,6 +10,7 @@ export interface ProfilePreset {
   name: string;
   nameAr: string;
   description: string;
+  descriptionAr?: string;
   palette: Palette;
   // font families from your font folder. body: bayt + paragraphs; display: headlines; brand: logo + seal.
   // Latin labels keep their font. A font that is missing on this computer is skipped.
@@ -21,6 +22,7 @@ export interface ProfilePreset {
 export const PROFILE_PRESETS: ProfilePreset[] = [
   {
     id: 'warm-paper-ink',
+    descriptionAr: 'ورق عاجي بشبكة نقاط ناعمة، حبر فحمي، ولون تمييز قرمزي واحد.',
     name: 'Warm Paper & Ink',
     nameAr: 'ورق عاجي وحبر فحمي',
     description: 'Ivory paper with a fine dot grid, charcoal ink, one cinnabar accent.',
@@ -31,6 +33,7 @@ export const PROFILE_PRESETS: ProfilePreset[] = [
   },
   {
     id: 'midnight-brass',
+    descriptionAr: 'ليل ياقوتي عميق بحبيبات كالنجوم ولون نحاسي مصقول.',
     name: 'Midnight Indigo & Brass',
     nameAr: 'كحلي ملكي ونحاس مصقول',
     description: 'Deep sapphire night, starlight grain, burnished brass accent.',
@@ -41,6 +44,7 @@ export const PROFILE_PRESETS: ProfilePreset[] = [
   },
   {
     id: 'andalusian-twilight',
+    descriptionAr: 'أزرق ليلي بشبكة نجوم ثمانية خافتة، حبر عاجي ولون ذهبي.',
     name: 'Andalusian Twilight',
     nameAr: 'غسق أندلسي',
     description: 'Night-blue with a faint eight-point star lattice, ivory ink, gold accent.',
@@ -52,6 +56,7 @@ export const PROFILE_PRESETS: ProfilePreset[] = [
   {
     // The old andalusian_olive.css was an exact copy of Twilight's colours; here it is actually olive.
     id: 'andalusian-olive',
+    descriptionAr: 'زيتوني عميق بشبكة النجوم، حبر كريمي ولون ذهبي.',
     name: 'Andalusian Olive',
     nameAr: 'زيتون أندلسي',
     description: 'Deep olive with the star lattice, cream ink, gold accent.',
@@ -62,6 +67,7 @@ export const PROFILE_PRESETS: ProfilePreset[] = [
   },
   {
     id: 'editorial-mono',
+    descriptionAr: 'أسود تقريبًا بشبكة نقاط خافتة، حبر أبيض ولون بلاتيني.',
     name: 'Editorial Monochrome',
     nameAr: 'أبيض وأسود تحريري',
     description: 'Near-black with a faint dot grid, white ink, platinum accent.',

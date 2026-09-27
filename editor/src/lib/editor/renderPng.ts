@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/i18n';
 import { toPng } from 'html-to-image';
 import { useEditorStore } from './store';
 import { useQA, runQA, Issue } from './qa';
@@ -56,7 +57,7 @@ export async function exportCurrentPost(): Promise<ExportResult> {
   const store = useEditorStore.getState();
   const post = store.currentPost();
   const canvas = document.querySelector('.studio-canvas') as HTMLElement | null;
-  if (!post || !canvas) return { ok: false, issues: [{ elementId: null, severity: 'error', message: 'Nothing to export.' }] };
+  if (!post || !canvas) return { ok: false, issues: [{ elementId: null, severity: 'error', message: tr('Nothing to export.') }] };
   const issues = await runQA(post, canvas);
   useQA.getState().set(issues);
   const blocking = issues.filter((i) => i.severity === 'error');

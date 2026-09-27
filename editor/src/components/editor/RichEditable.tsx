@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/i18n';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bold, Highlighter, Eraser, Tag } from 'lucide-react';
@@ -129,15 +130,15 @@ export const RichEditable: React.FC<Props> = ({ el, palette, style, editPoint, r
           className="fixed z-[1000] flex items-center gap-0.5 rounded-lg bg-neutral-900/95 px-1 py-1 shadow-lg"
           style={{ left: bar.x, top: Math.max(8, bar.y - 44), transform: 'translateX(-50%)' }}
         >
-          {btn('bold', 'Bold (Ctrl+B)', { kind: 'bold' }, <Bold className="h-3.5 w-3.5" />)}
-          {btn('accent', 'Accent colour', { kind: 'accent' }, <span className="font-semibold" style={{ color: palette.accent }}>A</span>)}
-          {btn('highlight', 'Highlight', { kind: 'highlight' }, <Highlighter className="h-3.5 w-3.5" />)}
-          {btn('tag', 'Inverted tag', { kind: 'tag' }, <Tag className="h-3.5 w-3.5" />)}
+          {btn('bold', tr('Bold (Ctrl+B)'), { kind: 'bold' }, <Bold className="h-3.5 w-3.5" />)}
+          {btn('accent', tr('Accent colour'), { kind: 'accent' }, <span className="font-semibold" style={{ color: palette.accent }}>A</span>)}
+          {btn('highlight', tr('Highlight'), { kind: 'highlight' }, <Highlighter className="h-3.5 w-3.5" />)}
+          {btn('tag', tr('Inverted tag'), { kind: 'tag' }, <Tag className="h-3.5 w-3.5" />)}
           <span className="mx-1 h-4 w-px bg-white/20" />
-          {colours.map((c) => btn(`color-${c.key}`, `Colour: ${c.key}`, { kind: 'color', color: c.key },
+          {colours.map((c) => btn(`color-${c.key}`, tr('Colour: {c}', { c: tr(c.key) }), { kind: 'color', color: c.key },
             <span className="h-3.5 w-3.5 rounded-full border border-white/40" style={{ background: c.value }} />))}
           <span className="mx-1 h-4 w-px bg-white/20" />
-          {btn('clear', 'Clear styling', { kind: 'plain' }, <Eraser className="h-3.5 w-3.5" />)}
+          {btn('clear', tr('Clear styling'), { kind: 'plain' }, <Eraser className="h-3.5 w-3.5" />)}
         </div>,
         document.body,
       )}

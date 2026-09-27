@@ -3,6 +3,8 @@
 import React, { useEffect } from 'react';
 import { useEditorStore, ensureBootstrap } from '@/lib/editor/store';
 import { startAgentBridge } from '@/lib/editor/agent';
+import { DirectionProvider } from '@radix-ui/react-direction';
+import { useLang } from '@/lib/i18n';
 import { LeftRail } from './LeftRail';
 import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
@@ -16,14 +18,18 @@ export const Editor: React.FC = () => {
   useEffect(() => { ensureBootstrap().then(startAgentBridge); }, []);
   const leftDock = useEditorStore((s) => s.leftDock);
   const leftDockOpen = useEditorStore((s) => s.leftDockOpen);
+  const lang = useLang((s) => s.lang);
+  const dir = lang === 'ar' ? 'rtl' : 'ltr';
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[var(--studio-panel-bg)] text-[var(--foreground)]">
+    <DirectionProvider dir={dir}>
+    {/* the interface mirrors in Arabic; the canvas itself is always dir="ltr" so the post never changes */}
+    <div data-testid="studio-shell" dir={dir} lang={lang} className="h-screen w-screen flex flex-col bg-[var(--studio-panel-bg)] text-[var(--foreground)]">
       <TopBar />
       <div className="flex-1 flex min-h-0">
         <LeftRail />
         {leftDockOpen && (
-          <aside className="w-[260px] shrink-0 border-r border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
+          <aside className="w-[260px] shrink-0 border-e border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
             {leftDock === 'posts' && <PostsPanel />}
             {leftDock === 'styles' && <StylesPanel />}
             {leftDock === 'presets' && <PresetsPanel />}
@@ -38,5 +44,6 @@ export const Editor: React.FC = () => {
       <ShortcutsOverlay />
       <ProfileGrid />
     </div>
+    </DirectionProvider>
   );
 };

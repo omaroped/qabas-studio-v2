@@ -3,6 +3,7 @@
 import React from 'react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEditorStore, LeftDock } from '@/lib/editor/store';
+import { useT, useLang } from '@/lib/i18n';
 import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard } from 'lucide-react';
 
 const ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
@@ -18,6 +19,8 @@ export const LeftRail: React.FC = () => {
   const setLeftDock = useEditorStore((s) => s.setLeftDock);
   const toggleLeftDock = useEditorStore((s) => s.toggleLeftDock);
   const setShowShortcuts = useEditorStore((s) => s.setShowShortcuts);
+  const t = useT();
+  const side = useLang((st) => st.lang) === 'ar' ? 'left' : 'right';
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -32,7 +35,7 @@ export const LeftRail: React.FC = () => {
                 {it.icon}
               </button>
             </TooltipTrigger>
-            <TooltipContent side="right">{it.label}</TooltipContent>
+            <TooltipContent side={side}>{t(it.label)}</TooltipContent>
           </Tooltip>
         ))}
         <div className="flex-1" />
@@ -45,7 +48,7 @@ export const LeftRail: React.FC = () => {
               <Keyboard className="h-4 w-4" />
             </button>
           </TooltipTrigger>
-          <TooltipContent side="right">Keyboard shortcuts (?)</TooltipContent>
+          <TooltipContent side={side}>{t('Keyboard shortcuts (?)')}</TooltipContent>
         </Tooltip>
         <div className="pt-2">
           <div className="text-[8px] text-white/40 font-medium tracking-wider">QABAS</div>

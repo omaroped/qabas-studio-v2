@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/i18n';
 import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
 function elementLabel(el: AnyElement): string {
   const t = (el as any).text || '';
   const preview = t.replace(/==|\*{1,2}|\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 28);
-  return preview || el.type;
+  return preview || tr(el.type);
 }
 
 export const LayersPanel: React.FC = () => {
@@ -41,7 +42,7 @@ export const LayersPanel: React.FC = () => {
   const moveElementForward = useEditorStore((s) => s.moveElementForward);
   const moveElementBackward = useEditorStore((s) => s.moveElementBackward);
 
-  if (!post) return <div className="p-4 text-xs text-[var(--studio-muted)]">No post selected.</div>;
+  if (!post) return <div className="p-4 text-xs text-[var(--studio-muted)]">{tr('No post selected.')}</div>;
 
   // Top of list = front (highest zIndex). Render in reverse order.
   const layers = [...post.elements].sort((a, b) => b.zIndex - a.zIndex);
@@ -50,7 +51,7 @@ export const LayersPanel: React.FC = () => {
     <div className="h-full flex flex-col">
       <div className="px-3 py-2.5 border-b border-[var(--studio-border)] flex items-center justify-between">
         <div>
-          <div className="text-sm font-semibold">Layers</div>
+          <div className="text-sm font-semibold">{tr('Layers')}</div>
           <div className="text-[10px] text-[var(--studio-muted)]">{post.elements.length} element(s) · top = front</div>
         </div>
       </div>
@@ -70,18 +71,18 @@ export const LayersPanel: React.FC = () => {
                   <button
                     onClick={(e) => { e.stopPropagation(); moveElementForward(el.id); }}
                     className={`p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                    title="Forward"
+                    title={tr('Forward')}
                   ><ArrowUp className="h-3 w-3" /></button>
                   <button
                     onClick={(e) => { e.stopPropagation(); moveElementBackward(el.id); }}
                     className={`p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                    title="Backward"
+                    title={tr('Backward')}
                   ><ArrowDown className="h-3 w-3" /></button>
                 </div>
                 <button
                   onClick={(e) => { e.stopPropagation(); duplicateElement(el.id); }}
                   className={`p-1 rounded hover:bg-white/10 opacity-0 group-hover:opacity-100 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                  title="Duplicate"
+                  title={tr('Duplicate')}
                 ><Copy className="h-3 w-3" /></button>
                 <button
                   onClick={(e) => { e.stopPropagation(); toggleHidden(el.id); }}
@@ -96,12 +97,12 @@ export const LayersPanel: React.FC = () => {
                 <button
                   onClick={(e) => { e.stopPropagation(); removeElement(el.id); }}
                   className={`p-1 rounded hover:bg-white/10 opacity-0 group-hover:opacity-100 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                  title="Delete"
+                  title={tr('Delete')}
                 ><Trash2 className="h-3 w-3" /></button>
               </div>
             );
           })}
-          {layers.length === 0 && <div className="text-xs text-[var(--studio-muted)] text-center py-6">No elements. Add one from the top bar.</div>}
+          {layers.length === 0 && <div className="text-xs text-[var(--studio-muted)] text-center py-6">{tr('No elements. Add one from the top bar.')}</div>}
         </div>
       </ScrollArea>
     </div>

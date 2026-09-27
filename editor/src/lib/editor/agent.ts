@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/i18n';
 import { useEditorStore } from './store';
 import { useQA, runQA } from './qa';
 import { useFonts } from './fonts';
@@ -182,7 +183,7 @@ export function startAgentBridge() {
       let reply: Record<string, unknown>;
       try { reply = { ok: true, result: await run(cmd.action, cmd.args ?? {}) }; }
       catch (e) { reply = { ok: false, error: (e as Error).message }; }
-      if (!['state', 'catalog', 'qa'].includes(cmd.action)) toast({ title: `AI agent: ${cmd.action.replace(/_/g, ' ')}`, description: reply.ok ? undefined : String(reply.error) });
+      if (!['state', 'catalog', 'qa'].includes(cmd.action)) toast({ title: tr('AI agent: {a}', { a: cmd.action.replace(/_/g, ' ') }), description: reply.ok ? undefined : String(reply.error) });
       fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmd.id, ...reply }) }).catch(() => {});
     };
     es.onerror = () => { es.close(); setTimeout(connect, 2000); }; // the studio server restarted: reconnect

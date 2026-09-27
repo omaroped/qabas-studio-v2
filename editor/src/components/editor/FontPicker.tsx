@@ -1,5 +1,6 @@
 'use client';
 
+import { tr, plural } from '@/lib/i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Star, Search, ChevronsUpDown, RefreshCw, EyeOff, Eye } from 'lucide-react';
 import { useTaste } from '@/lib/editor/taste';
@@ -28,12 +29,12 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
     const match = families.filter((x) => !q || x.family.toLowerCase().includes(q.toLowerCase()));
     const f = match.filter((x) => !bannedFonts.includes(x.family)); // fonts you hid never show up
     const out: { title: string; items: FontFamily[] }[] = [];
-    if (showHidden) { const hid = match.filter((x) => bannedFonts.includes(x.family)); if (hid.length) out.push({ title: 'Hidden (you don’t like these)', items: hid }); }
+    if (showHidden) { const hid = match.filter((x) => bannedFonts.includes(x.family)); if (hid.length) out.push({ title: tr('Hidden (you don’t like these)'), items: hid }); }
     const fav = f.filter((x) => x.favorite);
-    if (fav.length) out.push({ title: 'Favorites', items: fav });
+    if (fav.length) out.push({ title: tr('Favorites'), items: fav });
     for (const s of ['arabic', 'arabic-no-tashkeel', 'latin'] as const) {
       const items = f.filter((x) => !x.favorite && x.script === s);
-      if (items.length) out.push({ title: SCRIPT_LABEL[s], items });
+      if (items.length) out.push({ title: tr(SCRIPT_LABEL[s]), items });
     }
     return out;
   }, [families, q, bannedFonts, showHidden]);
@@ -46,14 +47,14 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
       <button
         data-testid={testId}
         onClick={() => setOpen(!open)}
-        className="w-full h-9 px-2.5 flex items-center justify-between gap-2 rounded-md border border-[var(--studio-border)] bg-white hover:border-neutral-400 text-left"
+        className="w-full h-9 px-2.5 flex items-center justify-between gap-2 rounded-md border border-[var(--studio-border)] bg-white hover:border-neutral-400 text-start"
       >
         <span className="flex flex-col min-w-0">
           <span className="text-[11px] text-neutral-800 truncate">{current}</span>
           {currentInfo && currentInfo.script !== 'arabic' && (
-            <span className="text-[9px] text-amber-700">{SCRIPT_LABEL[currentInfo.script]}</span>
+            <span className="text-[9px] text-amber-700">{tr(SCRIPT_LABEL[currentInfo.script])}</span>
           )}
-          {loaded && !currentInfo && <span className="text-[9px] text-red-600">Not in your font folder</span>}
+          {loaded && !currentInfo && <span className="text-[9px] text-red-600">{tr('Not in your font folder')}</span>}
         </span>
         <ChevronsUpDown className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
       </button>
@@ -61,8 +62,8 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
         <div className="mt-1 w-full max-h-[380px] flex flex-col rounded-lg border border-[var(--studio-border)] bg-white shadow-sm">
           <div className="flex items-center gap-2 px-2.5 py-2 border-b border-[var(--studio-border)]">
             <Search className="h-3.5 w-3.5 text-neutral-400" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${families.length} fonts`} className="flex-1 text-xs outline-none bg-transparent" />
-            <button title="Rescan font folder" onClick={() => load(true)} className="text-neutral-400 hover:text-neutral-700"><RefreshCw className="h-3.5 w-3.5" /></button>
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search {n} fonts', { n: families.length - bannedFonts.length })} className="flex-1 text-xs outline-none bg-transparent" />
+            <button title={tr('Rescan font folder')} onClick={() => load(true)} className="text-neutral-400 hover:text-neutral-700"><RefreshCw className="h-3.5 w-3.5" /></button>
           </div>
           <div className="overflow-y-auto studio-scroll">
             {groups.map((g) => (
@@ -73,7 +74,7 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
                   <button
                     data-font={f.family}
                     onClick={() => { onChange(f.family); setOpen(false); }}
-                    className={`w-full text-left px-2.5 py-1.5 hover:bg-neutral-50 ${f.family === current ? 'bg-neutral-100' : ''} ${bannedFonts.includes(f.family) ? 'opacity-50' : ''}`}
+                    className={`w-full text-start px-2.5 py-1.5 hover:bg-neutral-50 ${f.family === current ? 'bg-neutral-100' : ''} ${bannedFonts.includes(f.family) ? 'opacity-50' : ''}`}
                     style={{ contentVisibility: 'auto', containIntrinsicSize: '0 52px' } as React.CSSProperties}
                   >
                     <div className="flex items-center gap-1.5 text-[10px] text-neutral-500">
@@ -85,21 +86,21 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
                     </div>
                   </button>
                   {bannedFonts.includes(f.family) ? (
-                    <button data-testid={`unban-${f.family}`} title="Show this font again" onClick={() => unbanFont(f.family)} className="absolute right-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-500 hover:text-black"><Eye className="h-3 w-3" /></button>
+                    <button data-testid={`unban-${f.family}`} title={tr('Show this font again')} onClick={() => unbanFont(f.family)} className="absolute end-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-500 hover:text-black"><Eye className="h-3 w-3" /></button>
                   ) : (
-                    <button data-testid={`ban-${f.family}`} title="I don’t like this font — hide it (AI agents won’t use it either)" onClick={() => banFont(f.family)} className="absolute right-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-rose-600"><EyeOff className="h-3 w-3" /></button>
+                    <button data-testid={`ban-${f.family}`} title={tr('I don’t like this font — hide it (AI agents won’t use it either)')} onClick={() => banFont(f.family)} className="absolute end-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-rose-600"><EyeOff className="h-3 w-3" /></button>
                   )}
                   </div>
                 ))}
               </div>
             ))}
             {bannedFonts.length > 0 && (
-              <button data-testid="toggle-hidden-fonts" onClick={() => setShowHidden(!showHidden)} className="w-full px-2.5 py-2 text-left text-[10px] text-neutral-500 hover:text-black border-t border-[var(--studio-border)]">
-                {showHidden ? 'Hide the fonts you hid' : `Show ${bannedFonts.length} hidden font${bannedFonts.length > 1 ? 's' : ''}`}
+              <button data-testid="toggle-hidden-fonts" onClick={() => setShowHidden(!showHidden)} className="w-full px-2.5 py-2 text-start text-[10px] text-neutral-500 hover:text-black border-t border-[var(--studio-border)]">
+                {showHidden ? tr('Hide the fonts you hid') : plural('Show {n} hidden font(s)', bannedFonts.length)}
               </button>
             )}
             {loaded && families.length === 0 && (
-              <div className="p-3 text-[11px] text-neutral-500">No fonts found. Set <code>fontsDirs</code> in studio.config.json.</div>
+              <div className="p-3 text-[11px] text-neutral-500">{tr('No fonts found. Set fontsDirs in studio.config.json.')}</div>
             )}
           </div>
         </div>

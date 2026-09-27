@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/i18n';
 import React, { useRef } from 'react';
 import { AnyElement } from '@/lib/editor/types';
 import { useEditorStore } from '@/lib/editor/store';
@@ -116,7 +117,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
       <div style={{ position: 'absolute', left: '50%', top: -26 / scale, width: stroke, height: 26 / scale, background: '#4a90e2', transform: 'translateX(-50%)' }} />
       <div
         data-handle="rotate"
-        title="Drag to rotate (Shift = 15° steps)"
+        title={tr('Drag to rotate (Shift = 15° steps)')}
         onPointerDown={(e) => begin(e, 'rotate')} onPointerMove={move} onPointerUp={end}
         style={{ ...common, left: '50%', top: -26 / scale, borderRadius: '50%', cursor: 'grab', pointerEvents: 'auto' }}
       />

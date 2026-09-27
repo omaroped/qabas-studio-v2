@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/i18n';
 import React, { useCallback, useRef } from 'react';
 import { AnyElement } from '@/lib/editor/types';
 import { ElementContent } from './ElementContent';
@@ -177,8 +178,8 @@ export const CanvasElement: React.FC<Props> = ({
       )}
       {selected && !editing && (
         <div data-editor-only className="absolute left-0 font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5" style={{ fontSize: 10 * canvasW / displayW, top: -16 * canvasW / displayW }}>
-          <span>{element.type}</span>
-          {element.locked && <span title="Locked" className="text-amber-600">🔒</span>}
+          <span>{tr(element.type)}</span>
+          {element.locked && <span title={tr('Locked')} className="text-amber-600">🔒</span>}
         </div>
       )}
     </div>
