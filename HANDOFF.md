@@ -81,6 +81,18 @@ Done (each with a click-test step):
 - AI chat inside the studio (✦ AI button): `/api/assistant` spawns the Antigravity CLI (`agy -p … --output-format stream-json`, stdin closed) in `data/agy-workspace/` (its `.agents/mcp_config.json` → scripts/mcp-server.mjs). Replies stream to `AssistantPanel`, and the conversation continues via `--conversation`. **Allow** adds `mcp(qabas-studio/*)` to `~/.gemini/antigravity-cli/settings.json`. The click test uses `scripts/agy-stub.mjs`. Real agy has not been run by me (no account here), so verify it on Omar's laptop.
 Not done yet: new-post flow (content type → style), content library/import from the Arabic AI's daily posts, new styles from the accounts Omar follows (no people photos, no copying logos/handles/text), add-element polish + "apply font to all", full inspector audit, `.agents` rules/skill for Antigravity.
 
+## STATUS — Stage 3 Scholar Layouts & Precision Port (2026-09-27) — click test 42/42
+Done (all 42 steps passing end-to-end):
+- Photo Library: integrated `photosDirs` (`templates/`, `static_posts/templates/`), endpoints `/api/photos` and `/api/photos/file/[id]`, image picker grid with transparent cutouts, circular halos (`haloSize` clamped to ≤85%, `haloY` centered), and soft drop shadows.
+- 4 Scholar Layouts ported from `static_posts`:
+  1. `scholar-portrait` (Layout A): Centered scholar cutout with halo disc, category pill with garnet diamond, source header, centered quote with yellow marker bar, and sand bottom band.
+  2. `scholar-side` (Layout B): Left-aligned quote and translation column with right-side scholar bust portrait.
+  3. `scholar-podcast` (Layout C): Circular podcast halo cutout with prominent headline verse and speaker card.
+  4. `scholar-card` (Layout D): Compact avatar card with framed citation, diamond hairlines, and author title.
+- 50 Scholar Quotes Pipeline: `content/quotes/al-tarefe.json` and `content/scholars.json` integrated with search, category filtering, and review status persistence (✅ / ⚠️ / ❌) in `data/quotes_review.json`. "Use" button auto-maps quotes to scholar layout roles.
+- Typography & Anti-Collision: Amiri fully eradicated; boxed element contrast fallbacks resolved; geometric safe margins (≥50px) and vertical separation rules enforced in `data/taste.json` and `scripts/mcp-server.mjs`.
+- 6 Showcase Book Introduction Posts rendered with Playwright to `exports/showcase_previews/`.
+
 ## Stage 2 — editing experience (original plan)
 1. Selection handles: resize/rotate with the mouse (use Moveable or similar, installed locally).
 2. Rich in-place editing: double-click to edit on canvas; select part of a text → floating mini
@@ -106,4 +118,3 @@ Not done yet: new-post flow (content type → style), content library/import fro
 ## After the build
 Write `.agents/rules/social-studio.md` (short) and `.agents/skills/social-studio/SKILL.md` for the Antigravity agent: how to run the editor, where posts/styles/presets/fonts live, how to create posts by writing post JSON + rendering, and that it must never modify the editor's source code.
 
-Start by: `cd editor && npm install && npm run studio`, run `npm run test:click` to confirm 16/16 on this laptop, check that Omar's fonts appear in the font picker, then present a short Stage 2 plan and wait for Omar's go.
