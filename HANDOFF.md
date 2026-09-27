@@ -77,6 +77,7 @@ Done (each with a click-test step):
 - Highlight bar colour/height/position per element; tashkeel with/without (display only); export 1080 or 2× (2160).
 - AI control: `scripts/mcp-server.mjs` (MCP, no deps) + `/api/agent` + SSE bridge (`lib/editor/agent.ts`), `npm run agent`. See `editor/AGENT.md`.
 - Taste memory: hide fonts, rules, 👍/👎 with notes (`data/taste.json`, `data/feedback.jsonl`); agents read it via `state` / `taste`.
+- Fonts: ⭐ star a font → it goes to the very top of the list (`favoriteFonts`, newest first). Hiding a font (eye icon) also replaces it in every post with the top starred/master Arabic font, and it is swept out of posts on startup and after any style/reset. Agent actions `favorite_font` / `unfavorite_font`. Omar hid Amiri.
 Not done yet: new-post flow (content type → style), content library/import from the Arabic AI's daily posts, new styles from the accounts Omar follows (no people photos, no copying logos/handles/text), add-element polish + "apply font to all", full inspector audit, `.agents` rules/skill for Antigravity.
 
 ## Stage 2 — editing experience (original plan)

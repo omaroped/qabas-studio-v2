@@ -3,8 +3,10 @@
 import { tr, plural } from '@/lib/i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Star, Search, ChevronsUpDown, RefreshCw, EyeOff, Eye } from 'lucide-react';
-import { useTaste } from '@/lib/editor/taste';
+import { useTaste, isFavorite, orderFavorites } from '@/lib/editor/taste';
 import { useFonts, familyName, SCRIPT_LABEL, TASHKEEL_SAMPLE, FontFamily } from '@/lib/editor/fonts';
+import { useEditorStore } from '@/lib/editor/store';
+import { toast } from '@/hooks/use-toast';
 
 // Font picker that lists ONLY Omar's local fonts. Each row previews the font itself.
 // Rows use content-visibility so fonts are only downloaded for rows actually scrolled into view.
@@ -13,7 +15,13 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [showHidden, setShowHidden] = useState(false);
-  const { bannedFonts, banFont, unbanFont } = useTaste();
+  const { bannedFonts, unbanFont, favoriteFonts, unfavoriteFonts, toggleFavorite } = useTaste();
+  const hideFont = useEditorStore((s) => s.hideFont);
+  // hiding a font takes it out of every post too (your top favorite stands in)
+  const hide = async (family: string) => {
+    const r = await hideFont(family);
+    toast({ title: r.replaced && r.with ? tr('“{f}” removed: replaced with “{g}” in {n} post(s).', { f: family, g: r.with, n: r.replaced }) : tr('“{f}” hidden.', { f: family }) });
+  };
   const box = useRef<HTMLDivElement>(null);
   const current = familyName(value);
 
@@ -30,14 +38,15 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
     const f = match.filter((x) => !bannedFonts.includes(x.family)); // fonts you hid never show up
     const out: { title: string; items: FontFamily[] }[] = [];
     if (showHidden) { const hid = match.filter((x) => bannedFonts.includes(x.family)); if (hid.length) out.push({ title: tr('Hidden (you don’t like these)'), items: hid }); }
-    const fav = f.filter((x) => x.favorite);
+    const fav = orderFavorites(f); // the fonts you star go to the very top
     if (fav.length) out.push({ title: tr('Favorites'), items: fav });
     for (const s of ['arabic', 'arabic-no-tashkeel', 'latin'] as const) {
-      const items = f.filter((x) => !x.favorite && x.script === s);
+      const items = f.filter((x) => !isFavorite(x) && x.script === s);
       if (items.length) out.push({ title: tr(SCRIPT_LABEL[s]), items });
     }
     return out;
-  }, [families, q, bannedFonts, showHidden]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [families, q, bannedFonts, showHidden, favoriteFonts, unfavoriteFonts]);
 
   const currentInfo = families.find((f) => f.family === current);
   const text = sample?.trim() ? sample.split('\n')[0].slice(0, 40) : TASHKEEL_SAMPLE;
@@ -78,17 +87,24 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
                     style={{ contentVisibility: 'auto', containIntrinsicSize: '0 52px' } as React.CSSProperties}
                   >
                     <div className="flex items-center gap-1.5 text-[10px] text-neutral-500">
-                      {f.favorite && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
+                      {isFavorite(f) && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
                       <span className="truncate">{f.family}</span>
                     </div>
                     <div dir="rtl" className="text-[19px] leading-[1.6] text-neutral-900 truncate" style={{ fontFamily: `"${f.family}"` }}>
                       {f.script === 'latin' ? 'QABAS · Arabic Culture' : text}
                     </div>
                   </button>
+                  {!bannedFonts.includes(f.family) && (
+                    <button data-testid={`fav-${f.family}`} title={isFavorite(f) ? tr('Remove from favorites') : tr('Add to favorites (goes to the top)')}
+                      onClick={() => toggleFavorite(f.family, isFavorite(f))}
+                      className={`absolute end-8 top-1.5 rounded bg-white/90 p-1 ${isFavorite(f) ? 'text-amber-500' : 'text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-amber-500'}`}>
+                      <Star className={`h-3 w-3 ${isFavorite(f) ? 'fill-amber-400' : ''}`} />
+                    </button>
+                  )}
                   {bannedFonts.includes(f.family) ? (
                     <button data-testid={`unban-${f.family}`} title={tr('Show this font again')} onClick={() => unbanFont(f.family)} className="absolute end-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-500 hover:text-black"><Eye className="h-3 w-3" /></button>
                   ) : (
-                    <button data-testid={`ban-${f.family}`} title={tr('I don’t like this font — hide it (AI agents won’t use it either)')} onClick={() => banFont(f.family)} className="absolute end-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-rose-600"><EyeOff className="h-3 w-3" /></button>
+                    <button data-testid={`ban-${f.family}`} title={tr('I don’t like this font — hide it (AI agents won’t use it either)')} onClick={() => hide(f.family)} className="absolute end-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-rose-600"><EyeOff className="h-3 w-3" /></button>
                   )}
                   </div>
                 ))}

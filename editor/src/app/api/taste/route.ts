@@ -7,5 +7,6 @@ export async function GET() { return NextResponse.json({ ...readTaste(), feedbac
 export async function PUT(req: Request) {
   const body = await req.json();
   const cur = readTaste();
-  return NextResponse.json(writeTaste({ bannedFonts: Array.isArray(body.bannedFonts) ? body.bannedFonts : cur.bannedFonts, rules: Array.isArray(body.rules) ? body.rules : cur.rules }));
+  const pick = (k: 'bannedFonts' | 'rules' | 'favoriteFonts' | 'unfavoriteFonts') => (Array.isArray(body[k]) ? body[k] : cur[k]);
+  return NextResponse.json(writeTaste({ bannedFonts: pick('bannedFonts'), rules: pick('rules'), favoriteFonts: pick('favoriteFonts'), unfavoriteFonts: pick('unfavoriteFonts') }));
 }

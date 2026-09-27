@@ -5,17 +5,18 @@ import { loadConfig, ensureDir } from './config';
 // Omar's taste memory, read by every AI that drives the studio.
 //   data/taste.json      { bannedFonts: [], rules: [] }        (explicit likes/dislikes)
 //   data/feedback.jsonl  one line per 👍/👎 with the post's settings (learn what works)
-export interface Taste { bannedFonts: string[]; rules: string[] }
+export interface Taste { bannedFonts: string[]; rules: string[]; favoriteFonts: string[]; unfavoriteFonts: string[] }
 const dir = () => ensureDir(loadConfig().dataDir);
 const tasteFile = () => path.join(dir(), 'taste.json');
 const feedbackFile = () => path.join(dir(), 'feedback.jsonl');
 
 export function readTaste(): Taste {
-  try { const t = JSON.parse(fs.readFileSync(tasteFile(), 'utf8')); return { bannedFonts: t.bannedFonts ?? [], rules: t.rules ?? [] }; }
-  catch { return { bannedFonts: [], rules: [] }; }
+  try { const t = JSON.parse(fs.readFileSync(tasteFile(), 'utf8')); return { bannedFonts: t.bannedFonts ?? [], rules: t.rules ?? [], favoriteFonts: t.favoriteFonts ?? [], unfavoriteFonts: t.unfavoriteFonts ?? [] }; }
+  catch { return { bannedFonts: [], rules: [], favoriteFonts: [], unfavoriteFonts: [] }; }
 }
 export function writeTaste(t: Taste) {
-  const clean = { bannedFonts: [...new Set(t.bannedFonts.filter(Boolean))], rules: t.rules.filter((r) => r && r.trim()) };
+  const uniq = (a: string[]) => [...new Set((a ?? []).filter(Boolean))];
+  const clean = { bannedFonts: uniq(t.bannedFonts), rules: (t.rules ?? []).filter((r) => r && r.trim()), favoriteFonts: uniq(t.favoriteFonts), unfavoriteFonts: uniq(t.unfavoriteFonts) };
   fs.writeFileSync(tasteFile(), JSON.stringify(clean, null, 2));
   return clean;
 }

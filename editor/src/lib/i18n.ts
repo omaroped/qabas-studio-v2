@@ -73,7 +73,8 @@ const AR: Record<string, string> = {
   'Arabic + tashkeel': 'عربي + تشكيل', 'Arabic, no tashkeel': 'عربي بلا تشكيل', 'Latin only': 'لاتيني فقط',
   'Hidden (you don’t like these)': 'مخفية (لا تعجبك)', 'Not in your font folder': 'ليس في مجلد خطوطك',
   'I don’t like this font — hide it (AI agents won’t use it either)': 'لا يعجبني هذا الخط — أخفِه (ولن يستخدمه وكلاء الذكاء الاصطناعي)',
-  'Show this font again': 'أظهر هذا الخط مجددًا', 'Show {n} hidden font(s)': 'إظهار الخطوط المخفية ({n})', 'Hide the fonts you hid': 'إخفاء الخطوط المخفية',
+  'Show this font again': 'أظهر هذا الخط مجددًا', 'Remove from favorites': 'إزالة من المفضلة', 'Add to favorites (goes to the top)': 'أضف إلى المفضلة (يصعد إلى الأعلى)',
+  '“{f}” removed: replaced with “{g}” in {n} post(s).': 'أُزيل «{f}»: استُبدل بـ«{g}» في {n} منشور.', '“{f}” hidden.': 'أُخفي «{f}».', 'Show {n} hidden font(s)': 'إظهار الخطوط المخفية ({n})', 'Hide the fonts you hid': 'إخفاء الخطوط المخفية',
   'No fonts found. Set fontsDirs in studio.config.json.': 'لم توجد خطوط. حدّد fontsDirs في studio.config.json.',
   // feedback
   'I like this post': 'يعجبني هذا المنشور', "I don't like this post": 'لا يعجبني هذا المنشور',

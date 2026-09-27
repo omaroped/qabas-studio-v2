@@ -13,7 +13,7 @@ import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, s
 import { exportCurrentPost } from './renderPng';
 import { AGENT_ACTIONS } from './agentActions';
 import { toast } from '@/hooks/use-toast';
-import { useTaste, sendFeedback } from './taste';
+import { useTaste, sendFeedback, isFavorite, orderFavorites } from './taste';
 
 // Runs agent commands (sent by /api/agent over Server-Sent Events) on the live editor.
 
@@ -61,7 +61,7 @@ function catalog() {
     styles: STYLE_PRESETS.map((s) => ({ id: s.id, name: s.name, defaultFormat: s.defaultFormat, description: s.description })),
     presets: PROFILE_PRESETS.map((p) => ({ id: p.id, name: p.name, nameAr: p.nameAr, description: p.description, palette: p.palette, fonts: p.fonts })),
     textures: TEXTURES.map((t) => ({ id: t.id, name: t.name })),
-    fonts: useFonts.getState().families.filter((f) => !useTaste.getState().bannedFonts.includes(f.family)).map((f) => ({ family: f.family, script: f.script, favorite: f.favorite })),
+    fonts: [...orderFavorites(useFonts.getState().families), ...useFonts.getState().families.filter((f) => !isFavorite(f))].filter((f) => !useTaste.getState().bannedFonts.includes(f.family)).map((f) => ({ family: f.family, script: f.script, favorite: isFavorite(f) })),
     formats: Object.fromEntries(Object.entries(FORMAT_DIMENSIONS).map(([k, v]) => [k, v.label])),
     elementTypes: ['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'rule', 'dots', 'seal', 'image'],
     markers: '==highlight== *accent* **bold** [[tag]] {muted|colour} (palette keys: paper ink accent muted panel, or #hex)',
@@ -95,9 +95,15 @@ async function run(action: string, a: Args): Promise<unknown> {
   switch (action) {
     case 'taste': {
       const t = await (await fetch('/api/taste')).json();
-      return { hiddenFonts: t.bannedFonts, rules: t.rules, feedback: t.feedback };
+      return { hiddenFonts: t.bannedFonts, favoriteFonts: t.favoriteFonts, rules: t.rules, feedback: t.feedback };
     }
-    case 'hide_font': await useTaste.getState().banFont(String(a.family)); return { hiddenFonts: useTaste.getState().bannedFonts };
+    case 'hide_font': { const r = await S().hideFont(String(a.family)); return { hiddenFonts: useTaste.getState().bannedFonts, postsChanged: r.replaced, replacedWith: r.with }; }
+    case 'favorite_font': case 'unfavorite_font': {
+      const f = useFonts.getState().families.find((x) => x.family === String(a.family));
+      if (!f) throw new Error(`No font called "${a.family}". Use catalog to see the fonts.`);
+      if ((action === 'favorite_font') !== isFavorite(f)) await useTaste.getState().toggleFavorite(f.family, isFavorite(f));
+      return { favorites: orderFavorites(useFonts.getState().families).map((x) => x.family) };
+    }
     case 'show_font': await useTaste.getState().unbanFont(String(a.family)); return { hiddenFonts: useTaste.getState().bannedFonts };
     case 'add_rule': await useTaste.getState().addRule(String(a.rule)); return { rules: useTaste.getState().rules };
     case 'remove_rule': await useTaste.getState().removeRule(Number(a.index)); return { rules: useTaste.getState().rules };

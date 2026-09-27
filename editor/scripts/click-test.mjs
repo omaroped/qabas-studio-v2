@@ -294,18 +294,71 @@ check('Export at 2× saves a 2160×2700 PNG', png2.readUInt32BE(16) === 2160 && 
 await p.getByTestId('export-scale-1').click(); await settle(300);
 
 // ── Taste memory: hide a font, rate a post, rules for AI agents ──
-const readTaste = () => { try { return JSON.parse(fs.readFileSync(`${DATA}/taste.json`, 'utf8')); } catch { return { bannedFonts: [], rules: [] }; } };
+const readTaste = () => { try { return { bannedFonts: [], rules: [], favoriteFonts: [], unfavoriteFonts: [], ...JSON.parse(fs.readFileSync(`${DATA}/taste.json`, 'utf8')) }; } catch { return { bannedFonts: [], rules: [], favoriteFonts: [], unfavoriteFonts: [] }; } };
+const taste0 = readTaste();
+const isFav = (f, t) => t.favoriteFonts.includes(f.family) || (f.favorite && !t.unfavoriteFonts.includes(f.family));
+// fonts used by any post on disk: the test only hides a font nobody uses, so none of your posts change
+const usedFonts = new Set(fs.readdirSync(`${DATA}/posts`).filter((f) => f.endsWith('.json')).flatMap((f) => { try { return JSON.parse(fs.readFileSync(`${DATA}/posts/${f}`, 'utf8')).elements.map((e) => (e.fontFamily || '').split(',')[0].replace(/["']/g, '').trim()); } catch { return []; } }));
+const spare = famList.filter((f) => f.script === 'arabic' && !isFav(f, taste0) && !taste0.bannedFonts.includes(f.family) && !usedFonts.has(f.family));
+const X = spare[0].family, Y = spare[1].family;
+
+// Star a font: it jumps to the very top of the list (and AI agents see it first)
 await verse.click(); await settle(300);
 await p.getByTestId('font-picker').click(); await settle(500);
-await p.locator('[data-font="Lateef"]').hover(); await p.getByTestId('ban-Lateef').click(); await settle(600);
-const goneFromList = (await p.locator('[data-font="Lateef"]').count()) === 0;
-const refused = await agent('update_element', { id: vid, fontFamily: 'Lateef' });
-await p.getByTestId('toggle-hidden-fonts').click(); await settle(300);
-await p.screenshot({ path: `${SHOTS}/25-hidden-font.png` });
-await p.getByTestId('unban-Lateef').click(); await settle(500);
-check('“Hide this font” removes it from the picker, saves it, and AI agents may not use it', goneFromList && refused.ok === false && /hid/.test(refused.error) && !readTaste().bannedFonts.includes('Lateef'),
-  `agent: ${refused.error?.slice(0, 50)}`);
+await p.locator(`[data-font="${X}"]`).scrollIntoViewIfNeeded(); await p.locator(`[data-font="${X}"]`).hover();
+await p.getByTestId(`fav-${X}`).click(); await settle(500);
+await p.locator('[data-font]').first().scrollIntoViewIfNeeded(); await settle(200);
+const topAfterStar = await p.locator('[data-font]').first().getAttribute('data-font');
+await p.screenshot({ path: `${SHOTS}/25-starred-font-on-top.png` });
+const cat = await agent('catalog', {});
+await p.getByTestId(`fav-${X}`).first().click(); await settle(500);
+const topAfterUnstar = await p.locator('[data-font]').first().getAttribute('data-font');
+const viaAgent = await agent('favorite_font', { family: X }); await agent('unfavorite_font', { family: X });
+const t1 = readTaste();
+check('⭐ Star a font: it goes to the very top of the list; un-star puts it back (nothing left behind)',
+  topAfterStar === X && cat.result.fonts[0].family === X && topAfterUnstar !== X && viaAgent.result?.favorites?.[0] === X
+  && JSON.stringify(t1.favoriteFonts) === JSON.stringify(taste0.favoriteFonts) && JSON.stringify(t1.unfavoriteFonts) === JSON.stringify(taste0.unfavoriteFonts),
+  `starred “${X}” → first: “${topAfterStar}”, after un-star first: “${topAfterUnstar}”`);
 await p.keyboard.press('Escape'); await p.mouse.click(700, 880); await settle(300);
+
+// Hide a font: it leaves the picker, every post that used it gets your top favorite instead, AI agents may not use it
+const vFont = () => post().then((q) => q.elements.find((e) => e.id === vid).fontFamily);
+await verse.click(); await settle(300);
+await p.getByTestId('font-picker').click(); await settle(500);
+await p.locator(`[data-font="${Y}"]`).scrollIntoViewIfNeeded(); await p.locator(`[data-font="${Y}"]`).click(); await settle(600);
+const usedY = (await vFont()) === Y;
+await p.getByTestId('font-picker').click(); await settle(500);
+await p.locator(`[data-font="${Y}"]`).scrollIntoViewIfNeeded(); await p.locator(`[data-font="${Y}"]`).hover(); await p.getByTestId(`ban-${Y}`).click();
+await waitFor(async () => (await vFont()) !== Y); await settle(900);
+const tAfter = readTaste();
+const expected = [...famList.filter((f) => tAfter.favoriteFonts.includes(f.family)).sort((a, c) => tAfter.favoriteFonts.indexOf(a.family) - tAfter.favoriteFonts.indexOf(c.family)), ...famList.filter((f) => !tAfter.favoriteFonts.includes(f.family) && isFav(f, tAfter))]
+  .find((f) => f.script === 'arabic' && !tAfter.bannedFonts.includes(f.family))?.family;
+const replacedWith = await vFont();
+const toastText = await p.locator('ol li[data-state="open"]').last().textContent({ timeout: 3000 }).catch(() => '');
+const goneFromList = (await p.locator(`[data-font="${Y}"]`).count()) === 0;
+const refused = await agent('update_element', { id: vid, fontFamily: Y });
+await waitFor(() => !JSON.stringify(disk(created.id)).includes(`"${Y}"`));
+const savedClean = !JSON.stringify(disk(created.id)).includes(`"${Y}"`);
+await p.getByTestId('toggle-hidden-fonts').click(); await settle(300);
+await p.screenshot({ path: `${SHOTS}/26-hidden-font-replaced.png` });
+await p.getByTestId(`unban-${Y}`).click(); await settle(500);
+check('🚫 Hiding a font removes it from the picker AND from the post (your top favorite takes its place); agents may not use it',
+  usedY && replacedWith === expected && goneFromList && savedClean && refused.ok === false && /hid/.test(refused.error) && /replaced/.test(toastText) && !readTaste().bannedFonts.includes(Y),
+  `“${Y}” → “${replacedWith}” (expected your top favorite “${expected}”), toast: “${toastText.trim().slice(0, 60)}”`);
+await p.keyboard.press('Escape'); await p.mouse.click(700, 880); await settle(300);
+
+// A hidden font never comes back from a style's defaults (new post / apply style / reset layout)
+await p.evaluate(() => window.__studio.getState().resetLayout()); await settle(400);
+const famOf = (v) => (v || '').split(',')[0].replace(/["']/g, '').trim();
+const vFont2 = () => post().then((q) => famOf(q.elements.find((e) => e.type === 'verse').fontFamily)); // reset gives new element ids
+const Z = await vFont2();
+await p.evaluate((f) => window.__taste.getState().banFont(f), Z); await settle(300);
+await p.evaluate(() => window.__studio.getState().resetLayout()); await settle(600);
+const fontsNow = (await post()).elements.map((e) => famOf(e.fontFamily)).filter(Boolean);
+const verseNow = await vFont2();
+await p.evaluate((f) => window.__taste.getState().unbanFont(f), Z); await settle(400);
+check('A hidden font is not used again when a style is re-applied', fontsNow.length > 0 && !fontsNow.includes(Z) && !readTaste().bannedFonts.includes(Z) && JSON.stringify(readTaste().bannedFonts) === JSON.stringify(taste0.bannedFonts),
+  `style default “${Z}” hidden → bayt now “${verseNow}”`);
 
 await p.getByTestId('feedback-dislike').click(); await settle(300);
 await p.getByTestId('feedback-note').fill('[click-test] footer font too thin'); await p.getByTestId('feedback-save').click(); await settle(600);
@@ -322,12 +375,12 @@ await p.keyboard.press('Escape'); await p.evaluate(() => window.__studio.getStat
 const layout = () => p.evaluate(() => { const c = document.querySelector('.studio-canvas').getBoundingClientRect();
   return [...document.querySelectorAll('.studio-canvas [data-el-id]')].map((n) => { const r = n.getBoundingClientRect(); return [n.dataset.elId, Math.round(r.left - c.left), Math.round(r.top - c.top), Math.round(r.width), Math.round(r.height)].join(':'); }).join('|'); });
 const lEN = await layout(), jEN = JSON.stringify({ ...disk(created.id), updatedAt: 0 });
-await snap('26-canvas-english-ui');
+await snap('27-canvas-english-ui');
 await p.getByTestId('lang-ar').click(); await settle(1200);
-await snap('27-canvas-arabic-ui');
+await snap('28-canvas-arabic-ui');
 const lAR = await layout(), jAR = JSON.stringify({ ...disk(created.id), updatedAt: 0 });
 const cEN = lEN + jEN, cAR = lAR + jAR;
-await p.screenshot({ path: `${SHOTS}/28-arabic-interface.png` });
+await p.screenshot({ path: `${SHOTS}/29-arabic-interface.png` });
 const shellDir = await p.getByTestId('studio-shell').getAttribute('dir');
 const exportLabel = await p.getByTestId('topbar-export').textContent();
 const inspX = (await p.locator('aside').last().boundingBox()).x, canvasX = (await canvas().boundingBox()).x;

@@ -11,7 +11,7 @@ import { withLook } from '../styles/look';
 import { recolorElements } from '../styles/recolor';
 import { useFonts, familyName } from './fonts';
 import { stripMarkers } from './markers';
-import { useTaste } from './taste';
+import { useTaste, orderFavorites } from './taste';
 
 export type LeftDock = 'posts' | 'styles' | 'presets' | 'render' | 'layers';
 export type ZoomMode = 'fit' | '50' | '100';
@@ -69,6 +69,7 @@ interface EditorState {
   setPostLook: (mode: 'profile' | 'style' | string) => void;
   setShowProfileGrid: (b: boolean) => void;
   setAllTashkeel: (hide: boolean) => void;
+  hideFont: (family: string) => Promise<{ replaced: number; with: string | null }>;
   exportScale: 1 | 2;
   setExportScale: (k: 1 | 2) => void;
 
@@ -137,6 +138,48 @@ function fontsAvail(): Set<string> | null {
   return f.length ? new Set(f.map((x) => x.family).filter((x) => !banned.has(x))) : null;
 }
 
+const ARABIC_RE = /[\u0600-\u06FF]/;
+
+/** The font that stands in for a hidden one: your top favorite (Arabic text: one with full tashkeel), else the first font you haven't hidden. */
+export function preferredFont(forArabic = true): string | null {
+  const banned = new Set(useTaste.getState().bannedFonts);
+  const fams = useFonts.getState().families.filter((f) => !banned.has(f.family) && (!forArabic || f.script === 'arabic'));
+  return (orderFavorites(fams)[0] ?? fams[0])?.family ?? null;
+}
+
+/** Elements that use a font you hid get the preferred font instead (returns the same post if nothing changed). */
+function dropHidden(post: Post): Post {
+  const banned = new Set(useTaste.getState().bannedFonts);
+  if (!banned.size) return post;
+  let changed = false;
+  const elements = post.elements.map((e) => {
+    const t = e as { fontFamily?: string; text?: string };
+    if (!t.fontFamily || !banned.has(familyName(t.fontFamily))) return e;
+    const sub = preferredFont(t.text == null || ARABIC_RE.test(t.text));
+    if (!sub) return e;
+    changed = true;
+    return { ...e, fontFamily: sub } as AnyElement;
+  });
+  return changed ? { ...post, elements } : post;
+}
+
+/** Take every hidden font out of every post (one undo step per post that changed). Returns how many posts changed. */
+function sweepHidden(): number {
+  let replaced = 0;
+  useEditorStore.setState((s) => {
+    const undoStack = { ...s.undoStack };
+    const posts = s.posts.map((p) => {
+      const next = dropHidden(p);
+      if (next === p) return p;
+      replaced++;
+      undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)];
+      return next;
+    });
+    return replaced ? { posts, undoStack } : {};
+  });
+  return replaced;
+}
+
 export const useEditorStore = create<EditorState>()(
   persist(
     (set, get) => ({
@@ -167,7 +210,7 @@ export const useEditorStore = create<EditorState>()(
 
       newPost: (styleId = 'hairline-classic', format = 'feed') => {
         const style = styleById(styleId);
-        const base = { ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now(), followProfile: true };
+        const base = dropHidden({ ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now(), followProfile: true });
         const active = presetById(get().activePresetId);
         const post = active ? withLook(base, active, fontsAvail()) : base;
         if (active) setTimeout(() => guardFonts([{ before: base, after: post }]), 0);
@@ -211,7 +254,7 @@ export const useEditorStore = create<EditorState>()(
         const prev = snapshot(post);
         const tex = textureById(style.defaultTextureId);
         const textureConfig: TextureConfig = { tint: tex.defaultTint, intensity: tex.defaultIntensity, scale: tex.defaultScale, blend: tex.defaultBlend };
-        const fresh: Post = { ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: style.buildElements(post.format), presetId: null };
+        const fresh: Post = dropHidden({ ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: style.buildElements(post.format), presetId: null });
         // keep the post's look: the profile preset (or its own override) is applied on top of the new layout
         const look = post.followProfile === false ? presetById(post.presetId) : presetById(get().activePresetId);
         const next = look ? withLook(fresh, look, fontsAvail()) : fresh;
@@ -302,6 +345,11 @@ export const useEditorStore = create<EditorState>()(
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
       },
 
+      hideFont: async (family) => {
+        await useTaste.getState().banFont(family);
+        return { replaced: sweepHidden(), with: preferredFont() };
+      },
+
       updateElement: (id, patch, opts) => {
         const post = get().currentPost();
         if (!post) return;
@@ -372,7 +420,7 @@ export const useEditorStore = create<EditorState>()(
         if (!post) return;
         const style = styleById(post.styleId);
         const prev = snapshot(post);
-        const fresh = { ...post, palette: { ...style.palette }, elements: style.buildElements(post.format) };
+        const fresh = dropHidden({ ...post, palette: { ...style.palette }, elements: style.buildElements(post.format) });
         const look = post.followProfile === false ? presetById(post.presetId) : presetById(get().activePresetId);
         const next = look ? withLook(fresh, look, fontsAvail()) : withLook(fresh, null, null);
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), selectedElementId: null, undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
@@ -487,6 +535,8 @@ export async function ensureBootstrap() {
     fetch('/api/profile').then((r) => r.json()).then((p) => useEditorStore.setState({ activePresetId: p.activePresetId ?? null })).catch(() => {}),
     useTaste.getState().load().catch(() => {}),
   ]);
+  // a font you hid never stays in a post (e.g. hidden from another tab or by an AI agent while this tab was closed)
+  if (useFonts.getState().families.length) sweepHidden();
   const s = useEditorStore.getState();
   if (s.posts.length === 0) {
     const first = STYLE_PRESETS[0];

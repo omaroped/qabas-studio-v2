@@ -5,7 +5,9 @@
 
 export const AGENT_ACTIONS: Record<string, string> = {
   taste: "Omar's taste memory: fonts he hid, his rules, and what his 👍/👎 so far say (styles, presets, fonts, notes). Read it and follow it.",
-  hide_font: '{ family } — Omar does not like this font: hide it everywhere (picker, presets, agents).',
+  hide_font: '{ family } — Omar does not like this font: hide it everywhere (picker, presets, agents) and replace it in every post with his top favorite.',
+  favorite_font: '{ family } — star a font: it goes to the very top of the font list (use favorites first when choosing fonts).',
+  unfavorite_font: '{ family } — remove a font from the favorites.',
   show_font: '{ family } — undo hide_font.',
   add_rule: '{ rule } — save a lasting preference in Omar\'s words, e.g. "never use Kufi fonts for a bayt".',
   remove_rule: '{ index }',
