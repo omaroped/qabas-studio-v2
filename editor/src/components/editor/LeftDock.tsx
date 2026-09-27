@@ -16,6 +16,7 @@ import { makePost } from '@/lib/editor/elements';
 import { StaticCanvas } from './StaticCanvas';
 import { exportCurrentPost } from '@/lib/editor/renderPng';
 import { QAList } from './QAList';
+import { useQuotesStore, QuoteItem, QuoteStatus, ScholarInfo } from '@/lib/editor/quotes';
 
 function buildPreviewPost(styleId: string, format?: PostFormat): Post {
   const style = styleById(styleId);
@@ -97,6 +98,131 @@ export const StylesPanel: React.FC = () => {
                     </div>
                   </div>
                 </button>
+              </div>
+            );
+          })}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+};
+
+// ─────────────────────────────── Quotes ───────────────────────────────
+export const QuotesPanel: React.FC = () => {
+  const t = useT();
+  const ar = useLang((st) => st.lang) === 'ar';
+  const { scholars, quotes, loading, selectedScholarId, search, selectedCategory, fetchQuotes, updateStatus, setSelectedScholarId, setSearch, setSelectedCategory } = useQuotesStore();
+  const useQuote = useEditorStore((s) => s.useQuote);
+
+  React.useEffect(() => {
+    fetchQuotes();
+  }, [fetchQuotes]);
+
+  const categories = Array.from(new Set(quotes.map((q) => q.category).filter(Boolean)));
+
+  const filtered = quotes.filter((q) => {
+    if (selectedScholarId !== 'all' && (q.scholarId || 'al-tarefe') !== selectedScholarId) return false;
+    if (selectedCategory !== 'all' && q.category !== selectedCategory) return false;
+    if (search.trim()) {
+      const s = search.toLowerCase();
+      const matchArabic = (q.arabic || '').toLowerCase().includes(s);
+      const matchEnglish = (q.english || '').toLowerCase().includes(s);
+      const matchCat = (q.category || '').toLowerCase().includes(s);
+      const matchSource = (q.source || '').toLowerCase().includes(s);
+      if (!matchArabic && !matchEnglish && !matchCat && !matchSource) return false;
+    }
+    return true;
+  });
+
+  const nextStatus = (current: QuoteStatus): QuoteStatus => {
+    if (current === 'needs_checking') return 'checked';
+    if (current === 'checked') return 'wrong';
+    return 'needs_checking';
+  };
+
+  const statusBadge = (q: QuoteItem) => {
+    const isChecked = q.status === 'checked';
+    const isWrong = q.status === 'wrong';
+    const label = isChecked ? '✅ ' + t('Checked') : isWrong ? '❌ ' + t('Wrong') : '⚠️ ' + t('Needs Checking');
+    const colorClass = isChecked ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : isWrong ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-700 border-amber-200';
+
+    return (
+      <button
+        type="button"
+        data-testid={`quote-status-${q.id}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          updateStatus(q.scholarId || 'al-tarefe', q.id, nextStatus(q.status));
+        }}
+        title={t('Click to cycle review status')}
+        className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${colorClass} transition-colors`}
+      >
+        {label}
+      </button>
+    );
+  };
+
+  return (
+    <div className="h-full flex flex-col">
+      <PanelHeader title={t('Quotes')} subtitle={plural('{n} quotes', filtered.length)} />
+      <div className="p-3 border-b border-[var(--studio-border)] space-y-2 bg-[var(--studio-panel-bg)]">
+        <Input
+          placeholder={t('Search quotes...')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="h-7 text-xs"
+        />
+        {categories.length > 1 && (
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="w-full h-7 text-xs bg-white border border-[var(--studio-border)] rounded px-2"
+          >
+            <option value="all">{t('All Categories')}</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      <ScrollArea className="flex-1 min-h-0 studio-scroll">
+        <div className="p-3 space-y-3">
+          {loading && <div className="text-center text-xs text-[var(--studio-muted)] py-6">{t('Loading quotes...')}</div>}
+          {!loading && filtered.length === 0 && (
+            <div className="text-center text-xs text-[var(--studio-muted)] py-6">{t('No quotes found')}</div>
+          )}
+          {filtered.map((q) => {
+            const scholar = scholars.find((s) => s.id === (q.scholarId || 'al-tarefe'));
+            return (
+              <div key={`${q.scholarId || 'al-tarefe'}_${q.id}`} className="rounded-lg border border-[var(--studio-border)] bg-white p-3 space-y-2 hover:border-neutral-400 transition-colors">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[10px] font-mono text-[var(--studio-muted)] bg-black/[0.04] px-1.5 py-0.5 rounded">#{q.id}</span>
+                  {statusBadge(q)}
+                </div>
+                <div className="text-[11px] font-medium text-amber-900/80 bg-amber-500/10 px-1.5 py-0.5 rounded inline-block">
+                  {q.category}
+                </div>
+                <p dir="rtl" className="text-xs font-serif leading-relaxed text-neutral-900">
+                  {q.arabic}
+                </p>
+                <p dir="ltr" className="text-[11px] text-[var(--studio-muted)] italic leading-snug">
+                  {q.english}
+                </p>
+                <div className="text-[10px] text-[var(--studio-muted)] truncate" dir="rtl">
+                  {q.source}
+                </div>
+                <div className="pt-1 flex items-center justify-between border-t border-[var(--studio-border)]">
+                  <span className="text-[10px] text-[var(--studio-muted)]">{scholar?.nameAr || 'الشيخ عبد العزيز الطريفي'}</span>
+                  <Button
+                    data-testid={`use-quote-${q.id}`}
+                    size="sm"
+                    variant="default"
+                    className="h-6 text-[11px] px-2.5"
+                    onClick={() => useQuote(q, scholar)}
+                  >
+                    {t('Use')}
+                  </Button>
+                </div>
               </div>
             );
           })}

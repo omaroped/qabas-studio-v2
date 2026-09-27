@@ -13,7 +13,9 @@ import { useFonts, familyName } from './fonts';
 import { stripMarkers } from './markers';
 import { useTaste, orderFavorites } from './taste';
 
-export type LeftDock = 'posts' | 'styles' | 'presets' | 'render' | 'layers';
+import { applyQuoteToPost, QuoteItem, ScholarInfo } from './quotes';
+
+export type LeftDock = 'posts' | 'styles' | 'quotes' | 'presets' | 'render' | 'layers';
 export type ZoomMode = 'fit' | '50' | '100';
 
 interface EditorState {
@@ -59,6 +61,7 @@ interface EditorState {
   setShowShortcuts: (b: boolean) => void;
   selectElement: (id: string | null) => void;
 
+  useQuote: (quote: QuoteItem, scholar?: ScholarInfo) => void;
   applyStyle: (styleId: string) => void;
   applyTexture: (textureId: string) => void;
   updateTextureConfig: (patch: Partial<TextureConfig>) => void;
@@ -246,6 +249,19 @@ export const useEditorStore = create<EditorState>()(
       setShowSafeArea: (b) => set({ showSafeArea: b }),
       setShowShortcuts: (b) => set({ showShortcuts: b }),
       selectElement: (id) => set({ selectedElementId: id }),
+
+      useQuote: (quote, scholar) => {
+        const post = get().currentPost();
+        if (!post) return;
+        const prev = snapshot(post);
+        const next = applyQuoteToPost(post, quote, scholar);
+        set((s) => ({
+          posts: s.posts.map((p) => (p.id === next.id ? next : p)),
+          selectedElementId: null,
+          undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] },
+          redoStack: { ...s.redoStack, [post.id]: [] },
+        }));
+      },
 
       applyStyle: (styleId) => {
         const style = styleById(styleId);

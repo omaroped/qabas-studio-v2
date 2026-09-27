@@ -15,6 +15,18 @@ export type ElementType =
   | 'dots'       // carousel pagination dots
   | 'counter';   // "01 / 11" page counter
 
+export type ElementRole =
+  | 'quote'
+  | 'translation'
+  | 'category'
+  | 'source'
+  | 'archive'
+  | 'scholar'
+  | 'scholar-latin'
+  | 'portrait'
+  | 'band'
+  | 'divider';
+
 export type TextAlign = 'right' | 'center' | 'left' | 'justify';
 export type BaytLayout = 'stacked' | 'side-by-side';
 export type ImageFit = 'cover' | 'contain';
@@ -22,6 +34,7 @@ export type ImageFit = 'cover' | 'contain';
 export interface BaseElement {
   id: string;
   type: ElementType;
+  role?: ElementRole;
   // Position & size as PERCENTAGE of canvas (0–100) so switching formats works
   x: number;
   y: number;
@@ -44,6 +57,7 @@ export interface TextElement extends BaseElement {
   lineHeight: number;
   letterSpacing: number;
   fontWeight: number;
+  fontStyle?: 'normal' | 'italic';
   textAlign: TextAlign;
   color: string;        // hex
   baytLayout?: BaytLayout; // only for verse
@@ -51,6 +65,8 @@ export interface TextElement extends BaseElement {
   boxed?: boolean;       // draw a box around (inverted tag)
   boxBg?: string;
   boxColor?: string;
+  boxBorder?: string;    // border colour / width (e.g. "1px solid #D4AF73")
+  boxRadius?: number;    // border radius in px at 1080
   highlightColor?: string;   // ==highlight== bar colour: palette key or #hex (default: palette highlight)
   highlightHeight?: number;  // bar thickness, % of the line (default 37)
   highlightLift?: number;    // gap between the bar and the bottom of the line, % (default 8)
@@ -64,6 +80,11 @@ export interface ImageElement extends BaseElement {
   objectPosition: 'center' | 'top' | 'bottom';
   fadeMask: boolean;
   borderRadius: number;  // percent
+  halo?: boolean;        // circle halo behind portrait
+  haloColor?: string;    // halo fill color
+  haloSize?: number;     // halo diameter as % of element width
+  haloY?: number;        // halo vertical offset %
+  shadow?: boolean;      // soft gaussian drop shadow behind portrait
 }
 
 export interface RuleElement extends BaseElement {

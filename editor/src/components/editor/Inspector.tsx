@@ -263,6 +263,24 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
       </div>
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
         <Section title="Transform">
+          <Row label="Role">
+            <Select value={element.role || 'none'} onValueChange={(v) => updateElement(element.id, { role: v === 'none' ? undefined : (v as any) })}>
+              <SelectTrigger className="h-7 text-xs w-36"><SelectValue placeholder={tr('None')} /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{tr('None')}</SelectItem>
+                <SelectItem value="quote">{tr('Quote')}</SelectItem>
+                <SelectItem value="translation">{tr('Translation')}</SelectItem>
+                <SelectItem value="category">{tr('Category')}</SelectItem>
+                <SelectItem value="source">{tr('Source')}</SelectItem>
+                <SelectItem value="archive">{tr('Archive')}</SelectItem>
+                <SelectItem value="scholar">{tr('Scholar Name')}</SelectItem>
+                <SelectItem value="scholar-latin">{tr('Scholar Latin')}</SelectItem>
+                <SelectItem value="portrait">{tr('Portrait')}</SelectItem>
+                <SelectItem value="band">{tr('Band')}</SelectItem>
+                <SelectItem value="divider">{tr('Divider')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </Row>
           <Row label="X"><NumberField value={element.x} onChange={(v) => updateElement(element.id, { x: v })} step={0.5} suffix="%" /></Row>
           <Row label="Y"><NumberField value={element.y} onChange={(v) => updateElement(element.id, { y: v })} step={0.5} suffix="%" /></Row>
           <Row label="Width"><NumberField value={element.width} onChange={(v) => updateElement(element.id, { width: v })} step={0.5} suffix="%" /></Row>
@@ -281,7 +299,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
 
         {isText && <TypographySection element={element as TextElement} updateElement={updateElement} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}
 
-        {element.type === 'image' && <ImageSection element={element as any} updateElement={updateElement} />}
+        {element.type === 'image' && <ImageSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}
         {element.type === 'rule' && <RuleSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}
         {element.type === 'dots' && <DotsSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}
         {element.type === 'seal' && <SealSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}
@@ -360,6 +378,22 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
           </SelectContent>
         </Select>
       </Row>
+      <Row label="Style">
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => updateElement(element.id, { fontStyle: 'normal' } as Partial<AnyElement>)}
+            className={`text-[10px] px-2 py-1 rounded border ${(element.fontStyle || 'normal') === 'normal' ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
+          >
+            {tr('Normal')}
+          </button>
+          <button
+            onClick={() => updateElement(element.id, { fontStyle: 'italic' } as Partial<AnyElement>)}
+            className={`text-[10px] px-2 py-1 rounded border ${element.fontStyle === 'italic' ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'} italic font-serif`}
+          >
+            {tr('Italic')}
+          </button>
+        </div>
+      </Row>
       <Row label="Align">
         <div className="flex items-center gap-1">
           {(['right', 'center', 'left', 'justify'] as TextAlign[]).map((a) => (
@@ -430,13 +464,76 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
         <>
           <Row label="Box bg"><ColorField value={element.boxBg || post?.palette?.ink || '#1a1a1a'} onChange={(c) => updateElement(element.id, { boxBg: c } as Partial<AnyElement>)} swatches={paletteSwatches} /></Row>
           <Row label="Box fg"><ColorField value={element.boxColor || post?.palette?.paper || '#fff'} onChange={(c) => updateElement(element.id, { boxColor: c } as Partial<AnyElement>)} swatches={paletteSwatches} /></Row>
+          <Row label="Border"><Input value={element.boxBorder || ''} placeholder="1px solid #D4AF73" onChange={(e) => updateElement(element.id, { boxBorder: e.target.value } as Partial<AnyElement>)} className="h-7 text-xs w-36" /></Row>
+          <Row label="Radius">
+            <div className="flex items-center gap-2 w-40">
+              <Slider value={[element.boxRadius ?? 3]} min={0} max={50} step={1} onValueChange={([v]) => updateElement(element.id, { boxRadius: v } as Partial<AnyElement>)} className="flex-1" />
+              <NumberField value={element.boxRadius ?? 3} onChange={(v) => updateElement(element.id, { boxRadius: v } as Partial<AnyElement>)} step={1} suffix="px" />
+            </div>
+          </Row>
         </>
       )}
     </Section>
   );
 };
 
-const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: Partial<AnyElement>) => void }> = ({ element, updateElement }) => {
+const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }> = ({ value, onSelect }) => {
+  const [photos, setPhotos] = useState<Array<{ id: string; fileName: string; label: string; url: string; category: string }>>([]);
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+
+  React.useEffect(() => {
+    setLoading(true);
+    fetch('/api/photos')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.photos) setPhotos(data.photos);
+      })
+      .catch((err) => console.error('Failed to load photos:', err))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const filtered = photos.filter((p) => (p.label || p.fileName || '').toLowerCase().includes(search.toLowerCase()) || (p.category || '').toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <Label className="text-[11px] text-[var(--studio-muted)]">{tr('Photo Library')} ({photos.length})</Label>
+      </div>
+      {photos.length > 4 && (
+        <Input
+          placeholder={tr('Search photos...')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="h-6 text-[11px]"
+        />
+      )}
+      <div className="grid grid-cols-4 gap-1.5 max-h-36 overflow-y-auto p-1 bg-black/[0.02] border border-[var(--studio-border)] rounded">
+        {loading && <div className="col-span-4 text-center text-[10px] text-[var(--studio-muted)] py-3">{tr('Loading photos...')}</div>}
+        {!loading && filtered.length === 0 && <div className="col-span-4 text-center text-[10px] text-[var(--studio-muted)] py-3">{tr('No photos found')}</div>}
+        {filtered.map((p) => {
+          const isSelected = value === p.url;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              data-testid={`photo-thumb-${p.id}`}
+              onClick={() => onSelect(p.url)}
+              title={p.label || p.fileName}
+              className={`relative aspect-square rounded overflow-hidden border transition-all ${
+                isSelected ? 'border-amber-600 ring-2 ring-amber-600/30' : 'border-[var(--studio-border)] hover:border-neutral-400'
+              } bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:6px_6px]`}
+            >
+              <img src={p.url} alt={p.label || p.fileName} className="w-full h-full object-contain p-0.5" />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: Partial<AnyElement>) => void; paletteSwatches?: string[] }> = ({ element, updateElement, paletteSwatches = [] }) => {
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -446,8 +543,16 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
   };
   return (
     <Section title="Image">
-      <input type="file" accept="image/*" onChange={onFile} className="text-[10px] w-full" />
-      {element.src && <img src={element.src} alt="" className="w-full h-20 object-cover rounded border border-[var(--studio-border)]" />}
+      <PhotoPicker value={element.src} onSelect={(url) => updateElement(element.id, { src: url })} />
+      <div className="pt-1">
+        <Label className="text-[11px] text-[var(--studio-muted)] mb-1.5 block">{tr('Custom Upload')}</Label>
+        <input type="file" accept="image/*" onChange={onFile} className="text-[10px] w-full" />
+      </div>
+      {element.src && (
+        <div className="relative w-full h-24 rounded border border-[var(--studio-border)] overflow-hidden bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:8px_8px] flex items-center justify-center">
+          <img src={element.src} alt="" className="max-w-full max-h-full object-contain" />
+        </div>
+      )}
       <Row label="Fit">
         <Select value={element.fit} onValueChange={(v) => updateElement(element.id, { fit: v as 'cover' | 'contain' })}>
           <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
@@ -468,6 +573,41 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
           <Slider value={[element.borderRadius]} min={0} max={50} step={1} onValueChange={([v]) => updateElement(element.id, { borderRadius: v })} className="flex-1" />
           <NumberField value={element.borderRadius} onChange={(v) => updateElement(element.id, { borderRadius: v })} step={1} suffix="%" />
         </div>
+      </Row>
+      <Row label="Halo circle">
+        <button
+          data-testid="halo-toggle"
+          onClick={() => updateElement(element.id, { halo: !element.halo })}
+          className={`text-[10px] px-2 py-1 rounded border ${element.halo ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
+        >
+          {element.halo ? tr('ON') : tr('OFF')}
+        </button>
+      </Row>
+      {element.halo && (
+        <div className="space-y-2.5 rounded-md bg-black/[0.025] p-2">
+          <Row label="Halo Color"><ColorField value={element.haloColor || '#E0A39A'} onChange={(c) => updateElement(element.id, { haloColor: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Halo Size">
+            <div className="flex items-center gap-2 w-40">
+              <Slider value={[element.haloSize ?? 75]} min={20} max={150} step={1} onValueChange={([v]) => updateElement(element.id, { haloSize: v })} className="flex-1" />
+              <NumberField value={element.haloSize ?? 75} onChange={(v) => updateElement(element.id, { haloSize: v })} step={1} suffix="%" />
+            </div>
+          </Row>
+          <Row label="Halo Y">
+            <div className="flex items-center gap-2 w-40">
+              <Slider value={[element.haloY ?? 38]} min={0} max={100} step={1} onValueChange={([v]) => updateElement(element.id, { haloY: v })} className="flex-1" />
+              <NumberField value={element.haloY ?? 38} onChange={(v) => updateElement(element.id, { haloY: v })} step={1} suffix="%" />
+            </div>
+          </Row>
+        </div>
+      )}
+      <Row label="Drop Shadow">
+        <button
+          data-testid="shadow-toggle"
+          onClick={() => updateElement(element.id, { shadow: !element.shadow })}
+          className={`text-[10px] px-2 py-1 rounded border ${element.shadow ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
+        >
+          {element.shadow ? tr('ON') : tr('OFF')}
+        </button>
       </Row>
     </Section>
   );

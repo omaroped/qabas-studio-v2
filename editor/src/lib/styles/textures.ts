@@ -217,7 +217,7 @@ export const TEXTURES: TexturePreset[] = [
       const x = w * 0.5;
       const y = h * 0.55;
       return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-        <text x="${x}" y="${y}" font-family="Amiri, serif" font-size="${size.toFixed(0)}" fill="${rgba(tint, intensity)}" text-anchor="middle" dominant-baseline="middle">${letter}</text>
+        <text x="${x}" y="${y}" font-family="Aref Ruqaa, serif" font-size="${size.toFixed(0)}" fill="${rgba(tint, intensity)}" text-anchor="middle" dominant-baseline="middle">${letter}</text>
       </svg>`;
     },
   },
@@ -237,6 +237,47 @@ TEXTURES.push({
     let dots = '';
     for (let y = step / 2; y < h; y += step) for (let x = step / 2; x < w; x += step) dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}"/>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g fill="${rgba(tint, Math.min(1, intensity))}">${dots}</g></svg>`;
+  },
+});
+
+// 5mm Math Graph Paper / Student Ruled Grid (Style C)
+TEXTURES.push({
+  id: 'notebook-grid',
+  name: 'Notebook Grid (Graph Paper)',
+  category: 'pattern',
+  defaultIntensity: 0.22,
+  defaultScale: 1,
+  defaultTint: '#7B8494',
+  defaultBlend: 'multiply',
+  build: (w, h, tint, intensity, scale) => {
+    const step = 22 * scale;
+    let grid = '';
+    for (let x = 0; x <= w; x += step) grid += `<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="${rgba(tint, intensity * 0.75)}" stroke-width="0.75"/>`;
+    for (let y = 0; y <= h; y += step) grid += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="${rgba(tint, intensity * 0.75)}" stroke-width="0.75"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${grid}</svg>`;
+  },
+});
+
+// Coarse Stucco / Chalk Plaster Wall (Style E)
+TEXTURES.push({
+  id: 'stucco-plaster',
+  name: 'Stucco Wall Plaster',
+  category: 'grain',
+  defaultIntensity: 0.28,
+  defaultScale: 1,
+  defaultTint: '#3E4652',
+  defaultBlend: 'multiply',
+  build: (w, h, tint, intensity, _scale) => {
+    const rng = mulberry32(89);
+    let specks = '';
+    const count = Math.floor((w * h) / 160);
+    for (let i = 0; i < count; i++) {
+      const x = rng() * w;
+      const y = rng() * h;
+      const r = rng() * 1.4 + 0.3;
+      specks += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="${rgba(tint, intensity * (0.4 + rng() * 0.6))}"/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${specks}</svg>`;
   },
 });
 

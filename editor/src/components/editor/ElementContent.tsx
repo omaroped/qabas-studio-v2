@@ -156,6 +156,7 @@ const TextContent: React.FC<{
     lineHeight: el.lineHeight,
     letterSpacing: `${el.letterSpacing * fs}px`,
     fontWeight: el.fontWeight,
+    fontStyle: el.fontStyle || 'normal',
     textAlign: el.textAlign,
     textAlignLast: el.textAlign === 'justify' ? 'right' : undefined,
     color: el.color,
@@ -168,9 +169,10 @@ const TextContent: React.FC<{
   if (el.boxed) {
     const bg = el.boxBg || palette.ink;
     boxStyle.background = bg;
-    boxStyle.borderRadius = '3px';
+    boxStyle.borderRadius = el.boxRadius != null ? `${el.boxRadius * fs}px` : '3px';
+    if (el.boxBorder) boxStyle.border = el.boxBorder;
     boxStyle.padding = `${0.35 * fontSizePx}px ${0.7 * fontSizePx}px`;
-    innerStyle.color = el.boxColor || palette.paper;
+    innerStyle.color = el.boxColor || el.color || palette.paper;
   }
 
   if (editing) {
@@ -238,15 +240,41 @@ const ImageContent: React.FC<{ el: ImageElement; canvasW: number; canvasH: numbe
     );
   }
   return (
-    <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: `${radius}px`, overflow: 'hidden' }}>
-      <img src={el.src} alt="" style={{ width: '100%', height: '100%', objectFit: el.fit, objectPosition: el.objectPosition }} crossOrigin="anonymous" />
-      {el.fadeMask && (
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: 'linear-gradient(to bottom, transparent 40%, var(--fade-color, rgba(0,0,0,0.6)) 100%)',
-          ['--fade-color' as string]: 'rgba(255,255,255,0.92)',
-        }} />
+    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+      {el.halo && (
+        <div
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: `${Math.min(Math.max(el.haloY ?? 38, 20), 55)}%`,
+            width: `${Math.min(el.haloSize ?? 75, 90)}%`,
+            maxWidth: `${Math.min(canvasW * 0.48, canvasH * 0.48)}px`,
+            aspectRatio: '1',
+            transform: 'translate(-50%, -50%)',
+            borderRadius: '50%',
+            background: el.haloColor || '#E0A39A',
+            zIndex: 0,
+            pointerEvents: 'none',
+          }}
+        />
       )}
+      <div style={{
+        width: '100%', height: '100%', position: 'relative',
+        borderRadius: `${radius}px`,
+        overflow: el.halo ? 'visible' : 'hidden',
+        zIndex: 1,
+        filter: el.shadow ? 'drop-shadow(0 16px 24px rgba(0,0,0,0.22))' : undefined,
+      }}>
+        <img src={el.src} alt="" style={{ width: '100%', height: '100%', objectFit: el.fit, objectPosition: el.objectPosition, borderRadius: `${radius}px` }} crossOrigin="anonymous" />
+        {el.fadeMask && (
+          <div style={{
+            position: 'absolute', inset: 0,
+            borderRadius: `${radius}px`,
+            background: 'linear-gradient(to bottom, transparent 40%, var(--fade-color, rgba(0,0,0,0.6)) 100%)',
+            ['--fade-color' as string]: 'rgba(255,255,255,0.92)',
+          }} />
+        )}
+      </div>
     </div>
   );
 };

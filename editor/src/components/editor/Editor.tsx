@@ -6,7 +6,7 @@ import { startAgentBridge } from '@/lib/editor/agent';
 import { DirectionProvider } from '@radix-ui/react-direction';
 import { useLang } from '@/lib/i18n';
 import { LeftRail } from './LeftRail';
-import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
+import { PostsPanel, StylesPanel, QuotesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
 import { TopBar } from './TopBar';
 import { Canvas } from './Canvas';
@@ -33,6 +33,7 @@ export const Editor: React.FC = () => {
           <aside className="w-[260px] shrink-0 border-e border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
             {leftDock === 'posts' && <PostsPanel />}
             {leftDock === 'styles' && <StylesPanel />}
+            {leftDock === 'quotes' && <QuotesPanel />}
             {leftDock === 'presets' && <PresetsPanel />}
             {leftDock === 'layers' && <LayersPanel />}
             {leftDock === 'render' && <RenderPanel />}

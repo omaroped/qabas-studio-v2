@@ -19,7 +19,7 @@ function base(partial: Partial<BaseElement> & { type: BaseElement['type'] }): Ba
 export function verse(opts: Partial<AnyElement> & { text: string }): AnyElement {
   return {
     ...base({ type: 'verse', width: 80, height: 20 }),
-    fontFamily: '"Amiri", serif',
+    fontFamily: '"thmanyah serif display", serif',
     fontSize: 64,
     fontSizeAuto: true,
     lineHeight: 1.8,
@@ -50,7 +50,7 @@ export function headline(opts: Partial<AnyElement> & { text: string }): AnyEleme
 export function paragraph(opts: Partial<AnyElement> & { text: string }): AnyElement {
   return {
     ...base({ type: 'paragraph', width: 78, height: 30 }),
-    fontFamily: '"Amiri", serif',
+    fontFamily: '"thmanyah serif display", serif',
     fontSize: 36,
     fontSizeAuto: false,
     lineHeight: 1.9,

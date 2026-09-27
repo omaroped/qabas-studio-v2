@@ -28,7 +28,7 @@ const AR: Record<string, string> = {
   '{n} problem(s)': 'مشكلات: {n}', '{n} note(s)': 'ملاحظات: {n}',
   'No problems. Ready to export.': 'لا مشكلات. جاهز للتصدير.',
   // rail + panels
-  'Posts': 'المنشورات', 'Styles': 'الأنماط', 'Profile look (presets)': 'مظهر الحساب (القوالب)', 'Layers': 'الطبقات', 'Render': 'التصدير',
+  'Posts': 'المنشورات', 'Styles': 'الأنماط', 'Quotes': 'الاقتباسات', 'Profile look (presets)': 'مظهر الحساب (القوالب)', 'Layers': 'الطبقات', 'Render': 'التصدير',
   'New': 'جديد', '{n} document(s)': 'عدد المنشورات: {n}', 'Duplicate post': 'تكرار المنشور', 'Delete post': 'حذف المنشور',
   'No posts yet. Click "New" to start.': 'لا منشورات بعد. اضغط «جديد» للبدء.',
   '{n} reference-inspired presets': '{n} نمطًا مستوحى من المراجع', 'ref': 'مرجع',
@@ -43,6 +43,15 @@ const AR: Record<string, string> = {
   'No post selected.': 'لا يوجد منشور محدد.', 'Nothing to export.': 'لا شيء للتصدير.',
   'No elements. Add one from the top bar.': 'لا عناصر. أضف عنصرًا من الشريط العلوي.',
   'Forward': 'للأمام', 'Backward': 'للخلف', 'Duplicate': 'تكرار', 'Delete': 'حذف',
+  // quotes panel
+  'Quote': 'اقتباس', 'Translation': 'الترجمة', 'Category': 'التصنيف', 'Source': 'المصدر', 'Archive': 'الأرشيف',
+  'Scholar Name': 'اسم العالم', 'Scholar Latin': 'اسم العالم باللاتينية', 'Portrait': 'صورة العالم', 'Band': 'الشريط السفلي', 'Divider': 'الفاصل',
+  'Use Quote': 'استخدام الاقتباس', 'Use': 'استخدام', 'Checked': 'تم التحقق', 'Needs Checking': 'يحتاج مراجعة', 'Wrong': 'غير صحيح',
+  'All Categories': 'كل التصنيفات', 'Search quotes...': 'بحث في الاقتباسات...',
+  'Photo Library': 'مكتبة الصور', 'Custom Upload': 'رفع صورة مخصصة', 'Search photos...': 'بحث في الصور...',
+  'Loading photos...': 'جارٍ تحميل الصور...', 'No photos found': 'لم يتم العثور على صور',
+  'Halo circle': 'هالة دائرية', 'Halo Color': 'لون الهالة', 'Halo Size': 'حجم الهالة', 'Halo Y': 'موضع الهالة',
+  'Drop Shadow': 'ظل ساقط', 'Normal': 'عادي', 'Italic': 'مائل', 'Border': 'الإطار', 'Radius': 'الاستدارة',
   // inspector
   'Post': 'المنشور', 'Element': 'العنصر', 'Document': 'المستند', 'Look': 'المظهر', 'Style': 'النمط', 'Texture': 'الملمس', 'Palette': 'الألوان',
   'Transform': 'الموضع والحجم', 'Typography': 'الخط والنص', 'Image': 'الصورة', 'Rule': 'الخط الفاصل', 'Dots': 'النقاط', 'Seal': 'الختم', 'Actions': 'إجراءات', 'Shortcuts': 'اختصارات',
@@ -59,7 +68,7 @@ const AR: Record<string, string> = {
   'Font': 'الخط', 'Apply to all': 'تطبيق على الكل', 'Auto-fit': 'ملاءمة تلقائية', 'ON': 'تشغيل', 'OFF': 'إيقاف', 'Size': 'الحجم', 'Line H': 'تباعد الأسطر', 'Tracking': 'تباعد الحروف',
   'Weight': 'السماكة', 'Align': 'المحاذاة', 'Color': 'اللون', 'Colour': 'اللون', 'Position': 'الموضع', 'Highlight bar': 'شريط التظليل',
   'Bayt': 'البيت', 'Stacked (sadr / ajuz)': 'متتابع (صدر / عجز)', 'Side-by-side (diwan)': 'متجاور (ديوان)', 'Boxed': 'داخل إطار', 'Box bg': 'خلفية الإطار', 'Box fg': 'لون نص الإطار',
-  'Cover': 'تغطية', 'Contain': 'احتواء', 'Center': 'الوسط', 'Top': 'الأعلى', 'Bottom': 'الأسفل', 'Fade mask': 'تلاشٍ', 'Radius': 'الاستدارة',
+  'Cover': 'تغطية', 'Contain': 'احتواء', 'Center': 'الوسط', 'Top': 'الأعلى', 'Bottom': 'الأسفل', 'Fade mask': 'تلاشٍ',
   'Thickness': 'السماكة', 'Count': 'العدد', 'Text': 'النص', 'Ring': 'الإطار', 'Bg': 'الخلفية',
   'Drag to move · Handles resize (Shift keeps proportions) · Top knob rotates · Arrow keys nudge 2px, Shift+Arrow 20px · Alt while dragging turns snapping off · Double-click edits text · Ctrl+D duplicate · Delete removes · Ctrl+Z undo':
     'اسحب للتحريك · المقابض لتغيير الحجم (Shift يحفظ النسبة) · المقبض العلوي للتدوير · الأسهم تحرك 2px و Shift+سهم 20px · Alt أثناء السحب يوقف الالتصاق · النقر المزدوج لتحرير النص · Ctrl+D تكرار · Delete حذف · Ctrl+Z تراجع',
