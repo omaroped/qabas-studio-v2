@@ -4,6 +4,10 @@
     "/home/omar/Desktop/programming/Daily activities/design/assets/fonts",
     "/home/omar/Desktop/programming/Daily activities/social-studio/brand/fonts"
   ],
-  "favoritesFile": "/home/omar/Desktop/programming/Daily activities/design/assets/master_fonts/master_fonts_registry.json",
+  "photosDirs": [
+    "./templates",
+    "/home/omar/Desktop/programming/Daily activities/media_and_design_studio/studio_tools/static_posts/templates"
+  ],
+  "favoritesFile": "./data/user_favorite_fonts.json",
   "dataDir": "./data"
 }
