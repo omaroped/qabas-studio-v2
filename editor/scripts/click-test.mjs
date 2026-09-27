@@ -492,6 +492,21 @@ check('Quote review status: clicking status button toggles to checked (✅) and 
   reviewsDisk['al-tarefe_5'] === targetStatus,
   `status in disk: ${reviewsDisk['al-tarefe_5']}`);
 
+// Night Archive (launch-pack look): photo background loads, QA passes, saved on disk
+await p.evaluate(() => window.__studio.getState().setLeftDock('styles')); await settle(300);
+await p.locator('aside').getByText('Night Archive', { exact: true }).click();
+await waitFor(() => disk(created.id).styleId === 'night-archive');
+const bgLoaded = await waitFor(() => p.evaluate(() => {
+  const img = document.querySelector('.studio-canvas [data-el-type="image"] img');
+  return !!img && img.complete && img.naturalWidth > 0 && getComputedStyle(img).filter.includes('blur');
+}), 10000);
+await settle(1200);
+const qaNight = await qa();
+await snap('40-night-archive');
+check('Apply Night Archive: blurred background photo loads, QA passes (0 errors), post saved with styleId night-archive',
+  bgLoaded && qaNight.length === 0 && disk(created.id).styleId === 'night-archive',
+  `photo loaded+blurred: ${bgLoaded}, QA errors: ${qaNight.length} ${qaNight[0] || ''}`);
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

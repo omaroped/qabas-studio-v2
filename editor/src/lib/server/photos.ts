@@ -90,6 +90,9 @@ export function photoFileById(id: string): PhotoItem | undefined {
       || all.find((p) => p.category === 'sheikh_tarefe')
       || all[0];
   }
+  if (id === 'study-night') {
+    return all.find((p) => p.fileName.includes('poetry_bg_scholar_study')) || all[0];
+  }
   if (id === 'dr-nayef-default') {
     return all.find((p) => p.fileName.includes('nayef_design_1_clean_bust'))
       || all.find((p) => p.fileName.includes('dr_nayef_speaker_clean'))

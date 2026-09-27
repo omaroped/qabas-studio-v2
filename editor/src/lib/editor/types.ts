@@ -25,7 +25,15 @@ export type ElementRole =
   | 'scholar-latin'
   | 'portrait'
   | 'band'
-  | 'divider';
+  | 'divider'
+  | 'background'
+  | 'frame'
+  | 'brand'
+  | 'counter-label'
+  | 'location-label'
+  | 'poet'
+  | 'theme'
+  | 'seal-caption';
 
 export type TextAlign = 'right' | 'center' | 'left' | 'justify';
 export type BaytLayout = 'stacked' | 'side-by-side';
@@ -71,6 +79,7 @@ export interface TextElement extends BaseElement {
   highlightHeight?: number;  // bar thickness, % of the line (default 37)
   highlightLift?: number;    // gap between the bar and the bottom of the line, % (default 8)
   hideTashkeel?: boolean;    // show the text without tashkeel (the saved text keeps it)
+  shadow?: boolean;          // soft dark glow under the letters (for text over photos)
 }
 
 export interface ImageElement extends BaseElement {
@@ -85,6 +94,9 @@ export interface ImageElement extends BaseElement {
   haloSize?: number;     // halo diameter as % of element width
   haloY?: number;        // halo vertical offset %
   shadow?: boolean;      // soft gaussian drop shadow behind portrait
+  blur?: number;         // gaussian blur of the photo, px at a 1080px-wide canvas
+  darken?: number;       // dark overlay over the photo, 0–100 %
+  darkenColor?: string;  // overlay colour (default: palette paper)
 }
 
 export interface RuleElement extends BaseElement {

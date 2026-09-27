@@ -278,6 +278,14 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
                 <SelectItem value="portrait">{tr('Portrait')}</SelectItem>
                 <SelectItem value="band">{tr('Band')}</SelectItem>
                 <SelectItem value="divider">{tr('Divider')}</SelectItem>
+                <SelectItem value="background">{tr('Background')}</SelectItem>
+                <SelectItem value="frame">{tr('Frame')}</SelectItem>
+                <SelectItem value="brand">{tr('Brand')}</SelectItem>
+                <SelectItem value="counter-label">{tr('Counter label')}</SelectItem>
+                <SelectItem value="location-label">{tr('Place & date')}</SelectItem>
+                <SelectItem value="poet">{tr('Poet')}</SelectItem>
+                <SelectItem value="theme">{tr('Theme line')}</SelectItem>
+                <SelectItem value="seal-caption">{tr('Seal caption')}</SelectItem>
               </SelectContent>
             </Select>
           </Row>
@@ -564,6 +572,18 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
           <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="center">{tr('Center')}</SelectItem><SelectItem value="top">{tr('Top')}</SelectItem><SelectItem value="bottom">{tr('Bottom')}</SelectItem></SelectContent>
         </Select>
+      </Row>
+      <Row label="Blur">
+        <div className="flex items-center gap-2 w-40">
+          <Slider data-testid="image-blur" value={[element.blur ?? 0]} min={0} max={40} step={1} onValueChange={([v]) => updateElement(element.id, { blur: v })} className="flex-1" />
+          <NumberField value={element.blur ?? 0} onChange={(v) => updateElement(element.id, { blur: v })} step={1} suffix="px" />
+        </div>
+      </Row>
+      <Row label="Darken">
+        <div className="flex items-center gap-2 w-40">
+          <Slider value={[element.darken ?? 0]} min={0} max={100} step={1} onValueChange={([v]) => updateElement(element.id, { darken: v })} className="flex-1" />
+          <NumberField value={element.darken ?? 0} onChange={(v) => updateElement(element.id, { darken: v })} step={1} suffix="%" />
+        </div>
       </Row>
       <Row label="Fade mask">
         <button onClick={() => updateElement(element.id, { fadeMask: !element.fadeMask })} className={`text-[10px] px-2 py-1 rounded border ${element.fadeMask ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}>{element.fadeMask ? tr('ON') : tr('OFF')}</button>

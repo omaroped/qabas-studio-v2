@@ -160,6 +160,7 @@ const TextContent: React.FC<{
     textAlign: el.textAlign,
     textAlignLast: el.textAlign === 'justify' ? 'right' : undefined,
     color: el.color,
+    textShadow: el.shadow ? `0 ${2 * fs}px ${10 * fs}px rgba(0,0,0,0.63)` : undefined,
     direction: 'rtl',
     unicodeBidi: 'plaintext',
     width: '100%',
@@ -265,7 +266,10 @@ const ImageContent: React.FC<{ el: ImageElement; canvasW: number; canvasH: numbe
         zIndex: 1,
         filter: el.shadow ? 'drop-shadow(0 16px 24px rgba(0,0,0,0.22))' : undefined,
       }}>
-        <img src={el.src} alt="" style={{ width: '100%', height: '100%', objectFit: el.fit, objectPosition: el.objectPosition, borderRadius: `${radius}px` }} crossOrigin="anonymous" />
+        <img src={el.src} alt="" style={{ width: '100%', height: '100%', objectFit: el.fit, objectPosition: el.objectPosition, borderRadius: `${radius}px`, filter: el.blur ? `blur(${el.blur * (canvasW / 1080)}px)` : undefined, transform: el.blur ? 'scale(1.06)' : undefined }} crossOrigin="anonymous" />
+        {!!el.darken && (
+          <div data-testid="image-darken" style={{ position: 'absolute', inset: 0, borderRadius: `${radius}px`, background: el.darkenColor || '#0C0E13', opacity: el.darken / 100 }} />
+        )}
         {el.fadeMask && (
           <div style={{
             position: 'absolute', inset: 0,

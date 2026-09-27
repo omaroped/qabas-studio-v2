@@ -1116,6 +1116,54 @@ const RAW_PRESETS: StylePreset[] = [
       ];
     },
   },
+
+  // ─────────────────────────────────────────────────────────────────────
+  // 29. NIGHT ARCHIVE (launch pack, branding_and_logos/render_qabas_launch_pack.py)
+  // Numbers copied from the script (1080×1350): frame inset 52px, corner ticks ±12px,
+  // header/footer hairlines at 124px / 1230px, labels at x 80px / right edge 1000px.
+  {
+    id: 'night-archive',
+    name: 'Night Archive',
+    refId: 'LP',
+    description: 'Blurred study-room photo under a dark veil, thin frame with gold corner ticks, spaced mono labels, ivory bayt with tashkeel, theme line, round ق seal, place/date and poet at the bottom.',
+    defaultFormat: 'feed',
+    defaultTextureId: 'fine-dark-grain',
+    palette: { paper: '#0E1015', ink: '#F5F2EB', accent: '#D4AF73', muted: '#969187', panel: '#101218' },
+    buildElements: (_f) => {
+      const ink = '#F5F2EB', gold = '#D4AF73', muted = '#969187';
+      const frame = '#414652', subtle = '#2D303A';
+      const mono = '"DejaVu Sans Mono", monospace';
+      const L = 4.815, R = 95.185, T = 3.852, B = 96.148; // frame corners (52px inset)
+      const ticks: AnyElement[] = [];
+      for (const [x, y] of [[L, T], [R, T], [L, B], [R, B]]) {
+        ticks.push(rule({ x, y, width: 2.22, height: 0.3, color: gold, thickness: 1, opacity: 0.86, zIndex: 2 }));
+        ticks.push(rule({ x, y, width: 2.22, height: 0.3, color: gold, thickness: 1, opacity: 0.86, rotation: 90, zIndex: 2 }));
+      }
+      return [
+        imageSlot({
+          x: 50, y: 50, width: 100, height: 100, role: 'background', src: '/api/photos/file/study-night',
+          fit: 'cover', fadeMask: false, blur: 22, darken: 83, darkenColor: '#0C0E13', zIndex: 0,
+        }),
+        paragraph({ x: 50, y: 50, width: 90.37, height: 92.3, role: 'frame', text: '', boxed: true, boxBg: 'transparent', boxBorder: `1px solid ${frame}`, boxRadius: 0, zIndex: 1 }),
+        ...ticks,
+        label({ x: 7.41, y: 7.05, width: 50, height: 2.2, role: 'counter-label', text: '[ 01 / 05 ]\u00A0\u00A0•\u00A0\u00A0IBN AL-RUMI', color: muted, fontFamily: mono, fontSize: 19, letterSpacing: 0, fontWeight: 400, textAlign: 'left', opacity: 0.9, zIndex: 3 }),
+        logo({ x: 92.59, y: 7.0, width: 9, height: 3, role: 'brand', text: BRAND, color: gold, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 22, fontWeight: 700, letterSpacing: 0, textAlign: 'right', zIndex: 3 }),
+        label({ x: 85.4, y: 7.0, width: 10, height: 2.2, role: 'brand', text: 'QABAS', color: ink, fontFamily: '"DejaVu Sans", sans-serif', fontSize: 18, letterSpacing: 0.5, fontWeight: 400, textAlign: 'right', opacity: 0.9, zIndex: 3 }),
+        rule({ x: 50, y: 9.19, width: 86.67, height: 0.3, color: subtle, thickness: 1, opacity: 0.63, zIndex: 2 }),
+        verse({
+          x: 50, y: 42.2, width: 80.2, height: 24, role: 'quote',
+          text: 'طَوَاهُ الرَّدَى عَنِّي فَأَضْحَى مَزَارُهُ\nبَعِيداً عَلَى قُرْبٍ قَرِيباً عَلَى بُعْدِ',
+          color: ink, fontFamily: '"NT Panorama Naskh", serif', fontSize: 72, lineHeight: 2.08, shadow: true, zIndex: 4,
+        }),
+        paragraph({ x: 50, y: 57.4, width: 80, height: 3.4, role: 'theme', text: 'رِثَاءُ ابْنِهِ مُحَمَّدٍ • تَشْرِيحُ الفَقْدِ وَأَلَمُ الفِرَاق', color: muted, fontFamily: '"thmanyah sans", sans-serif', fontSize: 23, fontWeight: 500, textAlign: 'center', lineHeight: 1.4, opacity: 0.9, zIndex: 3 }),
+        seal({ x: 50, y: 62.4, width: 7.04, height: 5.63, text: 'ق', fontFamily: '"thmanyah serif display", serif', fontSize: 46, color: gold, ringColor: '#2E323E', background: '#101218', zIndex: 3 }),
+        label({ x: 50, y: 66.7, width: 40, height: 1.8, role: 'seal-caption', text: 'AUTHENTIC ARABIC LITERATURE', color: muted, fontFamily: mono, fontSize: 13, letterSpacing: 0, fontWeight: 400, opacity: 0.67, zIndex: 3 }),
+        rule({ x: 50, y: 91.11, width: 86.67, height: 0.3, color: subtle, thickness: 1, opacity: 0.63, zIndex: 2 }),
+        label({ x: 7.41, y: 93.75, width: 55, height: 2.2, role: 'location-label', text: '[ 283 AH — BAGHDAD ]\u00A0\u00A0\u00A033.3152° N, 44.3661° E', color: muted, fontFamily: mono, fontSize: 19, letterSpacing: 0, fontWeight: 400, textAlign: 'left', opacity: 0.86, zIndex: 3 }),
+        paragraph({ x: 92.59, y: 93.75, width: 30, height: 3, role: 'poet', text: '— ابْنُ الرُّومِيّ', color: ink, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 22, fontWeight: 700, textAlign: 'right', lineHeight: 1.3, zIndex: 3 }),
+      ];
+    },
+  },
 ];
 
 // ── Layout normalization ───────────────────────────────────────────────────
@@ -1183,5 +1231,6 @@ export const STYLE_AR: Record<string, { name: string; description: string }> = {
   'stucco-chalk': { name: 'جدار الجص والطبشور', description: 'ملمس جصي رمادي خشن، خط طبشوري مرجاني وكحلي، مقبض الحساب بالوسط، ومجسم مفرغ بالبشت.' },
   'torn-parchment-cyan': { name: 'الرَّقّ الممزق والهالة السماوية', description: 'هالة مشعة بلون سماوي تركوازي، بطاقة ورق ممزق عائمة، وتنسيق آيات القرآن بالأقواس المزهرة.' },
   'vintage-scrapbook': { name: 'سجل القصاصات العتيق (كولاج)', description: 'ورق كرافت عتيق بطابع البطاقات الفرنسية، هالة دافئة، علامات اقتباس ثلاثية الأبعاد، وتوقيع عريض.' },
+  'night-archive': { name: 'الأرشيف الليلي', description: 'صورة مكتبة مموّهة تحت ستار داكن، إطار رفيع بزوايا ذهبية، تسميات لاتينية صغيرة، بيت عاجي مشكول، سطر الموضوع، ختم ق، والمكان والشاعر في الأسفل.' },
   'mustard-popart': { name: 'ورق الخردل والبوب آرت التعبيري', description: 'ورق خردلي دافئ، قصاصة ورقية مسننة بالوسط، تمييز أصفر خلف الكلمات المفتاحية، ومجسم فوتوغرافي مونوكروم.' },
 };

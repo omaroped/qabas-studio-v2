@@ -50,6 +50,7 @@ const AR: Record<string, string> = {
   'All Categories': 'كل التصنيفات', 'Search quotes...': 'بحث في الاقتباسات...',
   'Photo Library': 'مكتبة الصور', 'Custom Upload': 'رفع صورة مخصصة', 'Search photos...': 'بحث في الصور...',
   'Loading photos...': 'جارٍ تحميل الصور...', 'No photos found': 'لم يتم العثور على صور',
+  'Blur': 'تمويه', 'Darken': 'تعتيم', 'Background': 'الخلفية', 'Frame': 'الإطار', 'Brand': 'العلامة', 'Counter label': 'رقم المنشور', 'Place & date': 'المكان والتاريخ', 'Poet': 'الشاعر', 'Theme line': 'سطر الموضوع', 'Seal caption': 'نص الختم',
   'Halo circle': 'هالة دائرية', 'Halo Color': 'لون الهالة', 'Halo Size': 'حجم الهالة', 'Halo Y': 'موضع الهالة',
   'Drop Shadow': 'ظل ساقط', 'Normal': 'عادي', 'Italic': 'مائل', 'Border': 'الإطار', 'Radius': 'الاستدارة',
   // inspector
