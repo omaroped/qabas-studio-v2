@@ -8,6 +8,25 @@ exactly as if you had clicked. You see every change happen, and Ctrl+Z undoes it
 Project path used below (change it if you unzipped somewhere else):
 `~/Desktop/programming/Daily activities/media_and_design_studio/3_poetry_and_reflections/qabas-studio/editor`
 
+## Chat inside the studio (Antigravity CLI)
+
+Click **✦ AI** in the top bar and type what you want, in Arabic or English. The post changes while you watch.
+Behind the scenes the studio runs `agy -p "<your message>" --output-format stream-json` on your computer.
+It runs in `data/agy-workspace/`, whose `.agents/mcp_config.json` gives agy **only** the studio tools. Later messages continue
+the same conversation (`--conversation <id>`). The ↺ button starts a new one.
+
+One-time setup:
+1. Install the Antigravity CLI and run `agy` once in a terminal to sign in.
+2. Open the chat panel and click **Allow**. This adds `mcp(qabas-studio/*)` to `~/.gemini/antigravity-cli/settings.json`,
+   so agy can use the studio tools without asking. Your other settings are kept, and the original file is copied to
+   `settings.json.qabas-backup`.
+
+Optional, in `studio.config.json`:
+```json
+"agy": { "command": "agy", "args": ["--model", "gemini-3.5-flash-medium"] }
+```
+Each message starts agy fresh, so a reply takes a few seconds. The time taken and the token count show under each answer.
+
 ## Connect an AI (one-time setup)
 
 **Claude Code**

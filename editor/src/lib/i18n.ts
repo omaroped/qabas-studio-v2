@@ -107,6 +107,26 @@ const AR: Record<string, string> = {
   '{name}: partly outside the post.': '{name}: جزء منه خارج المنشور.',
   '{a} overlaps {b}.': '{a} يتداخل مع {b}.',
   "{name}: “{f}” is a font you hid (you don't like it).": '{name}: «{f}» خط أخفيته (لا يعجبك).',
+  // AI assistant panel
+  'AI assistant (Antigravity)': 'المساعد الذكي (Antigravity)',
+  'AI': 'الذكاء',
+  'AI assistant': 'المساعد الذكي',
+  'Antigravity CLI on this computer': 'Antigravity CLI على هذا الجهاز',
+  'New chat': 'محادثة جديدة',
+  'The Antigravity CLI (agy) was not found. Install it, run “agy” once in a terminal to sign in, then open this panel again.': 'لم يُعثر على Antigravity CLI \u200f(agy). ثبّته، وشغّل «agy» مرة واحدة في الطرفية لتسجيل الدخول، ثم افتح هذه اللوحة من جديد.',
+  'Let agy use the studio tools without asking each time (only these tools).': 'اسمح لـ agy باستخدام أدوات الاستوديو دون أن يسأل كل مرة (هذه الأدوات فقط).',
+  'Allow': 'سماح',
+  'Tell the AI what to change, in Arabic or English. For example:': 'اكتب للمساعد ما تريد تغييره، بالعربية أو الإنجليزية. مثلاً:',
+  'Make the background dark green and the text cream': 'اجعل الخلفية خضراء داكنة والنص كريمياً',
+  'Hide tashkeel and export at 2×': 'أخفِ التشكيل وصدّر بدقة 2×',
+  'Thinking…': 'يفكر…',
+  'Message the AI… (Enter to send)': 'اكتب للمساعد… (Enter للإرسال)',
+  'Stop': 'إيقاف',
+  'Send': 'إرسال',
+  'Reading the post…': 'يقرأ المنشور…',
+  'Looking at the options…': 'يطّلع على الخيارات…',
+  'Changing the post…': 'يعدّل المنشور…',
+  'Exporting…': 'يصدّر…',
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {

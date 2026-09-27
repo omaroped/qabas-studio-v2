@@ -369,18 +369,51 @@ await agent('remove_rule', { index: taste.result.rules.length - 1 });
 check('👎 with a note is saved with the post’s style and fonts; rules saved for AI agents', fb.rating === 'dislike' && fb.note.includes('too thin') && fb.style && Object.keys(fb.fonts).length > 0 && rule.ok && taste.result.rules.some((r) => r.includes('Kufi')) && !readTaste().rules.some((r) => r.includes('[click-test]')),
   `feedback: ${fb.rating}/${fb.style}, rules seen by agent: ${taste.result.rules.length}`);
 
+// ── AI chat inside the studio: messages go to the Antigravity CLI (agy), which changes the post through the MCP tools ──
+// The test uses the bundled stand-in scripts/agy-stub.mjs (same flags, same .agents/mcp_config.json, real MCP server),
+// so it runs without an account. With real agy the same panel and route are used.
+await p.keyboard.press('Escape'); await p.evaluate(() => { window.__studio.getState().selectElement(null); window.__qabasAgyStub = true; }); await settle(300);
+await p.getByTestId('assistant-open').click(); await waitFor(() => p.getByTestId('assistant-panel').isVisible());
+await p.getByTestId('assistant-new').click(); await settle(300);
+const sA0 = await snap('29-before-ai-chat');
+await p.getByTestId('assistant-input').fill('اجعل الخلفية #1F3A2E من فضلك');
+await p.getByTestId('assistant-input').press('Enter');
+const lastReply = () => p.getByTestId('assistant-reply').last().textContent().catch(() => '');
+await waitFor(async () => (await post()).palette.paper.toUpperCase() === '#1F3A2E', 20000);
+await waitFor(async () => /background is now/.test(await lastReply()), 20000); await settle(600);
+const reply1 = await lastReply();
+const sA1 = await snap('30-after-ai-chat');
+await p.screenshot({ path: `${SHOTS}/31-ai-chat.png` });
+await p.getByTestId('assistant-input').fill('and now #F7F4EC'); await p.getByTestId('assistant-send').click();
+await waitFor(async () => (await post()).palette.paper.toUpperCase() === '#F7F4EC', 20000);
+await waitFor(async () => /#F7F4EC/.test(await lastReply()), 20000);
+const reply2 = await lastReply();
+await waitFor(() => disk(created.id).palette.paper.toUpperCase() === '#F7F4EC');
+const conv1 = reply1.match(/conversation (\S+);/)?.[1], conv2 = reply2.match(/conversation (\S+);/)?.[1];
+check('AI chat: typing in the studio changes the post live (Antigravity CLI → MCP tools) and the next message continues the same conversation',
+  sA1 !== sA0 && disk(created.id).palette.paper.toUpperCase() === '#F7F4EC' && /first message: true/.test(reply1) && /first message: false/.test(reply2) && !!conv1 && conv1 === conv2,
+  `“${reply1.split(' [')[0]}” then “${reply2.split(' [')[0]}”, conversation ${conv1} → ${conv2}`);
+// one-time setup button: lets agy use the studio tools (only those) without asking. Adds mcp(qabas-studio/*) to agy's settings.
+const st0 = await p.evaluate(() => fetch('/api/assistant').then((r) => r.json()));
+if (!st0.allowed) { await p.getByTestId('assistant-allow').click(); await settle(600); }
+const st1 = await p.evaluate(() => fetch('/api/assistant').then((r) => r.json()));
+const settingsTxt = fs.existsSync(st1.settingsFile) ? fs.readFileSync(st1.settingsFile, 'utf8') : '';
+check('AI chat setup: “Allow” lets agy use only the studio tools (rule saved in its settings)', st1.allowed && JSON.parse(settingsTxt).permissions.allow.includes('mcp(qabas-studio/*)') && (await p.getByTestId('assistant-allow').count()) === 0,
+  `${st1.settingsFile}: ${JSON.stringify(JSON.parse(settingsTxt).permissions)}`);
+await p.getByTestId('assistant-close').click(); await p.evaluate(() => { window.__qabasAgyStub = false; }); await settle(300);
+
 // ── Arabic interface: the studio mirrors, the post does not change ──
 await p.keyboard.press('Escape'); await p.evaluate(() => window.__studio.getState().selectElement(null)); await settle(600);
 // every element's position inside the post, measured in the page, plus the saved post itself
 const layout = () => p.evaluate(() => { const c = document.querySelector('.studio-canvas').getBoundingClientRect();
   return [...document.querySelectorAll('.studio-canvas [data-el-id]')].map((n) => { const r = n.getBoundingClientRect(); return [n.dataset.elId, Math.round(r.left - c.left), Math.round(r.top - c.top), Math.round(r.width), Math.round(r.height)].join(':'); }).join('|'); });
 const lEN = await layout(), jEN = JSON.stringify({ ...disk(created.id), updatedAt: 0 });
-await snap('27-canvas-english-ui');
+await snap('32-canvas-english-ui');
 await p.getByTestId('lang-ar').click(); await settle(1200);
-await snap('28-canvas-arabic-ui');
+await snap('33-canvas-arabic-ui');
 const lAR = await layout(), jAR = JSON.stringify({ ...disk(created.id), updatedAt: 0 });
 const cEN = lEN + jEN, cAR = lAR + jAR;
-await p.screenshot({ path: `${SHOTS}/29-arabic-interface.png` });
+await p.screenshot({ path: `${SHOTS}/34-arabic-interface.png` });
 const shellDir = await p.getByTestId('studio-shell').getAttribute('dir');
 const exportLabel = await p.getByTestId('topbar-export').textContent();
 const inspX = (await p.locator('aside').last().boundingBox()).x, canvasX = (await canvas().boundingBox()).x;

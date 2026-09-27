@@ -1,0 +1,84 @@
+import path from 'path';
+import { spawn, ChildProcess } from 'child_process';
+import { loadConfig } from '@/lib/server/config';
+import { agyWorkspace, agyVersion, toolsAllowed, agySettingsFile, ALLOW_RULE } from '@/lib/server/agy';
+
+export const dynamic = 'force-dynamic';
+
+// In-studio AI chat → Antigravity CLI (agy) in headless mode → studio MCP tools → the open studio tab.
+// The browser gets newline-delimited JSON: {type:'init'|'tool'|'delta'|'result', ...}.
+
+const PREAMBLE = `You are the design assistant inside Qabas Studio, Omar's editor for Arabic poetry posts on Instagram (@qab.asa).
+Rules: use ONLY the qabas-studio MCP tools (studio_state, studio_catalog, studio_do, studio_batch, studio_export). Never run shell commands, never read or edit files.
+Start with studio_state: it includes Omar's taste (fonts he hid, his rules) — obey it. Apply changes directly; use studio_batch for several changes. Keep Arabic tashkeel unless asked.
+When Omar says he likes or dislikes something, record it (rate_post, hide_font, favorite_font or add_rule).
+Answer in one or two short sentences, in the language Omar writes in.
+
+Omar: `;
+
+const g = globalThis as unknown as { __qabasAgy?: ChildProcess | null };
+
+export async function GET() {
+  const version = agyVersion();
+  return Response.json({ installed: !!version, version, allowed: toolsAllowed(), settingsFile: agySettingsFile(), rule: ALLOW_RULE });
+}
+
+export async function POST(req: Request) {
+  const { message, conversationId, stub } = (await req.json()) as { message?: string; conversationId?: string | null; stub?: boolean };
+  if (!message?.trim()) return Response.json({ error: 'Empty message.' }, { status: 400 });
+  if (g.__qabasAgy) return Response.json({ error: 'The assistant is still working on the last message.' }, { status: 409 });
+
+  const cfg = loadConfig();
+  const port = new URL(req.url).port || '8765';
+  const cwd = agyWorkspace(port);
+  const prompt = conversationId ? message.trim() : PREAMBLE + message.trim();
+  // stub = the bundled stand-in used by the click test (a fixed script, never a command from the request)
+  const [cmd, pre] = stub ? [process.execPath, [path.join(process.cwd(), 'scripts', 'agy-stub.mjs')]] : [cfg.agyCommand, [] as string[]];
+  const args = [...pre, '-p', prompt, '--output-format', 'stream-json', ...(conversationId ? ['--conversation', conversationId] : []), ...(stub ? [] : cfg.agyArgs)];
+
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    start(controller) {
+      let closed = false;
+      const send = (o: unknown) => { if (!closed) try { controller.enqueue(enc.encode(JSON.stringify(o) + '\n')); } catch { /* closed */ } };
+      const finish = () => { if (closed) return; closed = true; g.__qabasAgy = null; try { controller.close(); } catch { /* closed */ } };
+      let child: ChildProcess;
+      try {
+        // stdin closed: agy waits forever on an open stdin pipe
+        child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, QABAS_PORT: port } });
+      } catch (e) {
+        send({ type: 'result', error: `Could not start "${cmd}": ${(e as Error).message}` }); finish(); return;
+      }
+      g.__qabasAgy = child;
+      let buf = '', stderr = '', plain = '', gotResult = false, conv = conversationId ?? null;
+      const onLine = (line: string) => {
+        if (!line.trim()) return;
+        let ev: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+        try { ev = JSON.parse(line); } catch { plain += line + '\n'; send({ type: 'delta', text: line + '\n' }); return; }
+        if (ev.event === 'init') { conv = ev.conversation_id ?? conv; send({ type: 'init', conversationId: conv }); }
+        else if (ev.event === 'step_update') {
+          const su = ev.step_update ?? {};
+          if (su.tool_name && su.state === 'ACTIVE') send({ type: 'tool', name: su.tool_name });
+          if (su.text_delta) send({ type: 'delta', text: su.text_delta });
+        } else if (ev.event === 'result') {
+          const r = ev.result ?? {};
+          gotResult = true; conv = r.conversation_id ?? conv;
+          send({ type: 'result', conversationId: conv, response: r.response ?? '', error: r.error || (r.status && !/success|ok|done|complete/i.test(r.status) ? `agy status: ${r.status}` : undefined), tokens: r.usage?.total_tokens, seconds: r.duration_seconds });
+        }
+      };
+      child.stdout!.on('data', (d: Buffer) => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); } });
+      child.stderr!.on('data', (d: Buffer) => { stderr = (stderr + d.toString('utf8')).slice(-4000); });
+      child.on('error', (e: NodeJS.ErrnoException) => {
+        send({ type: 'result', error: e.code === 'ENOENT' ? `The Antigravity CLI ("${cmd}") was not found. Install it and run "agy" once in a terminal to sign in.` : e.message });
+        gotResult = true; finish();
+      });
+      child.on('close', (code) => {
+        if (buf.trim()) onLine(buf);
+        if (!gotResult) send({ type: 'result', conversationId: conv, response: plain.trim(), error: plain.trim() ? undefined : (stderr.trim().split('\n').slice(-3).join(' ') || `agy stopped (exit ${code}) without an answer. Try updating the Antigravity CLI.`) });
+        finish();
+      });
+      req.signal.addEventListener('abort', () => { try { child.kill('SIGTERM'); } catch { /* gone */ } finish(); });
+    },
+  });
+  return new Response(stream, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache, no-transform' } });
+}

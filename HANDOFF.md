@@ -78,6 +78,7 @@ Done (each with a click-test step):
 - AI control: `scripts/mcp-server.mjs` (MCP, no deps) + `/api/agent` + SSE bridge (`lib/editor/agent.ts`), `npm run agent`. See `editor/AGENT.md`.
 - Taste memory: hide fonts, rules, 👍/👎 with notes (`data/taste.json`, `data/feedback.jsonl`); agents read it via `state` / `taste`.
 - Fonts: ⭐ star a font → it goes to the very top of the list (`favoriteFonts`, newest first). Hiding a font (eye icon) also replaces it in every post with the top starred/master Arabic font, and it is swept out of posts on startup and after any style/reset. Agent actions `favorite_font` / `unfavorite_font`. Omar hid Amiri.
+- AI chat inside the studio (✦ AI button): `/api/assistant` spawns the Antigravity CLI (`agy -p … --output-format stream-json`, stdin closed) in `data/agy-workspace/` (its `.agents/mcp_config.json` → scripts/mcp-server.mjs). Replies stream to `AssistantPanel`, and the conversation continues via `--conversation`. **Allow** adds `mcp(qabas-studio/*)` to `~/.gemini/antigravity-cli/settings.json`. The click test uses `scripts/agy-stub.mjs`. Real agy has not been run by me (no account here), so verify it on Omar's laptop.
 Not done yet: new-post flow (content type → style), content library/import from the Arabic AI's daily posts, new styles from the accounts Omar follows (no people photos, no copying logos/handles/text), add-element polish + "apply font to all", full inspector audit, `.agents` rules/skill for Antigravity.
 
 ## Stage 2 — editing experience (original plan)

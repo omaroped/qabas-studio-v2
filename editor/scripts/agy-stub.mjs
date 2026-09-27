@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// Stand-in for the Antigravity CLI, used ONLY by the click test (`npm run test:click`) so the chat can be
+// tested without an account. It behaves like `agy -p … --output-format stream-json`: it reads the MCP config
+// from ./.agents/mcp_config.json exactly as agy does, starts the studio MCP server from it, and calls its tools.
+// Understands one kind of request: a #hex colour in the message → background (paper) colour.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import readline from 'node:readline';
+
+const argv = process.argv.slice(2);
+const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+const prompt = opt('-p') ?? '';
+const conv = opt('--conversation') ?? `stub-${Math.random().toString(36).slice(2, 10)}`;
+const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+const t0 = Date.now();
+
+const cfg = JSON.parse(fs.readFileSync(path.join(process.cwd(), '.agents', 'mcp_config.json'), 'utf8'));
+const [name, server] = Object.entries(cfg.mcpServers)[0];
+const mcp = spawn(server.command, server.args, { env: { ...process.env, ...(server.env || {}) }, stdio: ['pipe', 'pipe', 'inherit'] });
+const waiting = new Map();
+let nextId = 1;
+readline.createInterface({ input: mcp.stdout }).on('line', (l) => { try { const m = JSON.parse(l); waiting.get(m.id)?.(m); } catch { /* ignore */ } });
+const rpc = (method, params) => new Promise((res) => { const id = nextId++; waiting.set(id, res); mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
+
+out({ event: 'init', conversation_id: conv, init: { cwd: process.cwd(), tools: [], permission_mode: 'default', model: 'stub' } });
+await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'agy-stub', version: '0' } });
+const tools = (await rpc('tools/list', {})).result.tools.map((t) => t.name);
+let step = 0;
+const call = async (tool, args) => {
+  out({ event: 'step_update', step_update: { conversation_id: conv, step_index: step, state: 'ACTIVE', step_type: 'TOOL_CALL', tool_name: `${name}/${tool}` } });
+  const r = await rpc('tools/call', { name: tool, arguments: args });
+  out({ event: 'step_update', step_update: { conversation_id: conv, step_index: step++, state: 'DONE', step_type: 'TOOL_CALL', tool_name: `${name}/${tool}` } });
+  return JSON.parse(r.result.content[0].text);
+};
+
+const state = await call('studio_state', {});
+const hex = prompt.match(/#[0-9a-fA-F]{6}\b/)?.[0];
+let answer;
+if (!state.ok) answer = `Studio not reachable: ${state.error}`;
+else if (hex) {
+  const r = await call('studio_do', { action: 'set_palette', args: { paper: hex } });
+  answer = r.ok ? `Done — the background is now ${hex}.` : `Could not change it: ${r.error}`;
+} else answer = `The open post uses the “${state.result.style}” style.`;
+answer += ` [conversation ${conv}; first message: ${prompt.includes('You are the design assistant')}; tools: ${tools.length}]`;
+for (const part of answer.match(/.{1,24}/gs)) out({ event: 'step_update', step_update: { conversation_id: conv, step_index: step, state: 'ACTIVE', step_type: 'RESPONSE', text_delta: part } });
+out({ event: 'result', result: { conversation_id: conv, status: 'SUCCESS', response: answer, duration_seconds: (Date.now() - t0) / 1000, num_turns: 1, usage: { total_tokens: 0 } } });
+mcp.kill();
+process.exit(0);

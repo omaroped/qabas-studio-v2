@@ -13,6 +13,7 @@ import { Canvas } from './Canvas';
 import { Inspector } from './Inspector';
 import { ContextMenu } from './ContextMenu';
 import { ShortcutsOverlay } from './ShortcutsOverlay';
+import { AssistantPanel } from './AssistantPanel';
 
 export const Editor: React.FC = () => {
   useEffect(() => { ensureBootstrap().then(startAgentBridge); }, []);
@@ -43,6 +44,7 @@ export const Editor: React.FC = () => {
       <ContextMenu />
       <ShortcutsOverlay />
       <ProfileGrid />
+      <AssistantPanel />
     </div>
     </DirectionProvider>
   );

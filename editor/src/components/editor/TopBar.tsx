@@ -15,6 +15,7 @@ import { exportCurrentPost } from '@/lib/editor/renderPng';
 import { QABadge } from './QAList';
 import { SaveIndicator } from './SaveIndicator';
 import { FeedbackButtons } from './FeedbackButtons';
+import { AssistantButton } from './AssistantPanel';
 import { useT, tr, useLang, plural } from '@/lib/i18n';
 import { toast } from '@/hooks/use-toast';
 
@@ -174,6 +175,7 @@ export const TopBar: React.FC = () => {
               </button>
             ))}
           </div>
+          <AssistantButton />
           <FeedbackButtons />
           <SaveIndicator />
           <QABadge onClick={() => setLeftDock('render')} />
