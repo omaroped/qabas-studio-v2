@@ -25,6 +25,7 @@ const TOOLS = [
   { name: 'studio_catalog', description: 'List what can be chosen: styles, profile presets, textures, fonts in the font folder, formats, element types, text markers, and all actions.', inputSchema: { type: 'object', properties: {} } },
   { name: 'studio_do', description: 'Run ONE action on the live studio (it updates instantly in the browser and can be undone). Taste memory: taste, hide_font {family}, add_rule {rule}, rate_post {rating, note}. Common: new_post {style,format}, apply_style {style}, set_profile_preset {preset}, set_texture {texture,intensity,scale,tint,blend}, set_palette {ink,accent,…}, update_element {id or type+index, text/fontFamily/fontSize/color/x/y/width/height/rotation/baytLayout/hideTashkeel/highlightColor/highlightHeight/highlightLift…}, set_text, mark_text {type,find,mark}, add_element {type,…}, remove_element, set_tashkeel {hide}, undo, redo, qa, export {scale}. Call studio_catalog for the full list.', inputSchema: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object', description: 'Arguments for the action' } }, required: ['action'] } },
   { name: 'studio_batch', description: 'Run several studio actions in order in one call (fast). commands = [{ action, args }, ...]. Stops at the first error.', inputSchema: { type: 'object', properties: { commands: { type: 'array', items: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object' } }, required: ['action'] } } }, required: ['commands'] } },
+  { name: 'studio_layout_report', description: 'MEASURE the open post instead of guessing: real ink boxes, px gaps to edges and neighbours, font sizes, line counts, contrast against the pixels behind each text, visual weight (area × contrast), empty space %, balance point, hero element, alignment lines, type-scale ratios, safe-zone problems. Call it before and after a layout change.', inputSchema: { type: 'object', properties: {} } },
   { name: 'studio_export', description: 'Export the open post as PNG into data/exports (scale 1 = 1080px wide, 2 = 2160px). Refused while the quality check has errors (they are returned).', inputSchema: { type: 'object', properties: { scale: { type: 'number', enum: [1, 2] } } } },
 ];
 
@@ -34,6 +35,7 @@ async function callTool(name, args = {}) {
     case 'studio_catalog': return studio({ action: 'catalog', args: {} });
     case 'studio_do': return studio({ action: args.action, args: args.args ?? {} });
     case 'studio_batch': return studio({ commands: args.commands ?? [] });
+    case 'studio_layout_report': return studio({ action: 'layout_report', args: {} });
     case 'studio_export': return studio({ action: 'export', args: { scale: args.scale ?? 1 } });
     default: return { ok: false, error: `Unknown tool ${name}` };
   }

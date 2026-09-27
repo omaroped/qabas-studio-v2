@@ -6,6 +6,7 @@ import { familyName } from './fonts';
 import { stripMarkers, stripTashkeel } from './markers';
 import { useTaste } from './taste';
 import { tr } from '../i18n';
+import { backgroundPixels, averageUnder, toHex } from './bgPixels';
 
 // ── QA gate ───────────────────────────────────────────────────────────────
 // Measures the REAL rendered DOM (not estimates). "error" issues block export.
@@ -100,6 +101,9 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
   const toNative = (r: DOMRect) => ({ l: (r.left - cRect.left) / scale, t: (r.top - cRect.top) / scale, r: (r.right - cRect.left) / scale, b: (r.bottom - cRect.top) / scale });
 
   const inkRects: { id: string; l: number; t: number; r: number; b: number }[] = [];
+  // with a photo in the post, contrast is measured against the pixels really behind each text
+  const hasPhoto = post.elements.some((e) => e.type === 'image' && !e.hidden && (e as { src?: string }).src);
+  const photoPx = hasPhoto ? await backgroundPixels(canvasEl, W, H, 0.25).catch(() => null) : null;
 
   for (const el of post.elements) {
     if (el.hidden) continue;
@@ -137,9 +141,10 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
           .filter((o) => o.id !== el.id && !o.hidden && o.zIndex <= el.zIndex && isText(o) && o.boxed && o.boxBg && /^#[0-9a-f]{6}$/i.test(o.boxBg))
           .filter((o) => Math.abs(cx / W * 100 - o.x) <= o.width / 2 && Math.abs(cy / H * 100 - o.y) <= o.height / 2)
           .sort((a, b) => b.zIndex - a.zIndex)[0] as TextElement | undefined;
-        const bg = under?.boxBg ?? post.palette.paper;
+        const bg = photoPx ? toHex(averageUnder(photoPx, { x: r.l, y: r.t, w: r.r - r.l, h: r.b - r.t })) : under?.boxBg ?? post.palette.paper;
         const c = contrast(el.color, bg);
-        if (c != null && c < 3) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: low contrast with the background ({c}:1).', { name, c: c.toFixed(1) }) });
+        if (c != null && c < 1.5) issues.push({ elementId: el.id, severity: 'error', message: tr('{name}: can hardly be seen — its colour is almost the same as what is behind it ({c}:1).', { name, c: c.toFixed(1) }) });
+        else if (c != null && c < 3) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: low contrast with the background ({c}:1).', { name, c: c.toFixed(1) }) });
       }
     } else {
       const r = toNative(node.getBoundingClientRect());

@@ -533,6 +533,20 @@ check('Profile picture: 1080×1080 export, dashed circle guide shown in the edit
   exportsCount() === exA + 1 && aw === 1080 && ah === 1080 && guideShown && qaAvatar.length === 0 && bgHex === '#111215',
   `${aw}x${ah}, guide in editor: ${guideShown}, pixel under guide: ${bgHex} (background #111215)`);
 
+// Layout report (measure, don't guess) + QA reads the real pixels behind text on a photo
+await agent('new_post', { style: 'night-archive', format: 'feed' }); await settle(1500);
+await agent('set_post_look', { mode: 'warm-paper-ink' }); await settle(1500); // light-paper look: dark ink on the dark photo
+const qaDark = (await agent('qa')).result.issues.filter((i) => i.severity === 'error').map((i) => i.message);
+const repDark = (await agent('layout_report')).result;
+const bayDark = repDark.elements.find((e) => e.type === 'verse');
+await agent('set_post_look', { mode: 'style' }); await settle(1500);
+const qaOwn = (await agent('qa')).result.issues.filter((i) => i.severity === 'error');
+const rep = (await agent('layout_report')).result;
+const bay = rep.elements.find((e) => e.type === 'verse'), bgImg = rep.elements.find((e) => e.type === 'image');
+check('Layout report measures what is really behind the text: dark ink on the dark photo is caught (QA error), the style colours pass, the bayt is the hero and the photo is decorative',
+  qaDark.some((m) => m.includes('can hardly be seen')) && bayDark.contrast < 1.5 && qaOwn.length === 0 && bay.contrast > 7 && rep.hero.id === bay.id && bgImg.decorative && bay.fontSizePx > 40 && bay.lines === 2 && rep.emptySpacePct > 50,
+  `dark look: bayt ${bayDark.contrast}:1 (${bayDark.textColor} on ${bayDark.backgroundColor}), errors ${qaDark.length}; own colours: bayt ${bay.contrast}:1, ${bay.fontSizePx}px, ${bay.lines} lines, hero ${rep.hero.name}, empty ${rep.emptySpacePct}%`);
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

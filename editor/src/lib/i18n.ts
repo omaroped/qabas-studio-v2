@@ -15,7 +15,7 @@ export const useLang = create<{ lang: Lang; setLang: (l: Lang) => void }>()(
 const AR: Record<string, string> = {
   // top bar
   'Format': 'المقاس', 'Feed': 'منشور', 'Grid': 'شبكة', 'Square': 'مربع', 'Story': 'ستوري', 'Reel': 'ريلز',
-  'Feed 4:5': 'منشور 4:5', 'Grid 3:4': 'شبكة 3:4', 'Square 1:1': 'مربع 1:1', 'Story 9:16': 'ستوري 9:16', 'Reel 9:16': 'ريلز 9:16', 'Profile picture': 'صورة الحساب', 'Avatar': 'صورة الحساب', '{name}: goes outside the circle — Instagram shows profile pictures round.': '{name}: يخرج عن الدائرة — إنستغرام يعرض صورة الحساب دائرية.',
+  'Feed 4:5': 'منشور 4:5', 'Grid 3:4': 'شبكة 3:4', 'Square 1:1': 'مربع 1:1', 'Story 9:16': 'ستوري 9:16', 'Reel 9:16': 'ريلز 9:16', 'Profile picture': 'صورة الحساب', '{name}: can hardly be seen — its colour is almost the same as what is behind it ({c}:1).': '{name}: لا يكاد يُرى — لونه قريب جدًا مما خلفه ({c}:1).', 'Avatar': 'صورة الحساب', '{name}: goes outside the circle — Instagram shows profile pictures round.': '{name}: يخرج عن الدائرة — إنستغرام يعرض صورة الحساب دائرية.',
   'Add element': 'إضافة عنصر', 'Undo (Ctrl+Z)': 'تراجع (Ctrl+Z)', 'Redo (Ctrl+Shift+Z)': 'إعادة (Ctrl+Shift+Z)',
   'Toggle safe-area overlay': 'إظهار المنطقة الآمنة', 'Keyboard shortcuts (?)': 'اختصارات لوحة المفاتيح (?)',
   'Fit': 'ملاءمة', 'Export size': 'حجم التصدير', 'Export PNG': 'تصدير PNG', 'Rendering…': 'جارٍ التصدير…',

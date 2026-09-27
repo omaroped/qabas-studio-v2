@@ -31,6 +31,7 @@ export const AGENT_ACTIONS: Record<string, string> = {
   set_tashkeel: '{ hide, id? | type? } — show or hide tashkeel (on one element, or on every text of the post).',
   undo: 'Undo the last change.',
   redo: 'Redo.',
+  layout_report: 'MEASURE the open post: every element\'s real box (ink of the text), px to each edge and to its nearest neighbours, font size, line count, contrast against the pixels really behind the text, visual weight (area × contrast), empty space %, balance point, hero element, alignment lines, type-scale ratios, safe-zone problems. Use it before and after changing a layout.',
   qa: 'Run the quality check now and return the issues (errors block export).',
   export: '{ scale? } — export PNG to data/exports (scale 1 = 1080px, 2 = 2160px). Blocked while QA finds errors.',
   list_quotes: '{ scholar?, category?, search? } — list scholar quotes from the library (50 Tarefe quotes, Dr. Nayef quotes).',

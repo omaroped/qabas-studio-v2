@@ -11,6 +11,7 @@ import { TEXTURES } from '../styles/textures';
 import { applyMark, stripMarkers, MarkerKind } from './markers';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot } from './elements';
 import { exportCurrentPost } from './renderPng';
+import { measureLayout } from './layoutReport';
 import { AGENT_ACTIONS } from './agentActions';
 import { toast } from '@/hooks/use-toast';
 import { useAssistant } from './assistant';
@@ -153,6 +154,12 @@ async function run(action: string, a: Args): Promise<unknown> {
     }
     case 'undo': s.undo(); return {};
     case 'redo': s.redo(); return {};
+    case 'layout_report': {
+      const post = s.currentPost(), canvas = document.querySelector('.studio-canvas') as HTMLElement | null;
+      if (!post || !canvas) throw new Error('No post is open.');
+      await wait(300); // let fonts/auto-fit settle after the last change
+      return measureLayout(post, canvas);
+    }
     case 'qa': {
       await wait(500);
       const post = S().currentPost(), canvas = document.querySelector('.studio-canvas') as HTMLElement | null;
