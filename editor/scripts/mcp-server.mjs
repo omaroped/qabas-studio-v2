@@ -49,7 +49,14 @@ rl.on('line', async (line) => {
   try {
     if (method === 'initialize') {
       send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'qabas-studio', version: '1.0.0' },
-        instructions: `Qabas Studio controls. Start with studio_state: it includes Omar's taste (fonts he hid, his rules) — follow it. For design decisions also read studio_do {action:"taste"} (what his likes/dislikes say). When Omar says he likes or dislikes something, record it: rate_post, hide_font or add_rule. Arabic text keeps its tashkeel unless asked. Actions:\n${await actionList()}` } });
+        instructions: `Qabas Studio controls. Start with studio_state: it includes Omar's taste (fonts he hid, his rules) — follow it.
+Design Intelligence & Rules:
+1. Negative Space & Safe Margins: Maintain ≥50px canvas edge clearance. Never let text boxes, headers, or decorative badges touch or collide. Ensure ≥24px vertical separation between elements.
+2. Halo Clamping: For scholar/author photos with halos, keep haloSize ≤ 85% and haloY centered behind the head/neck (25%-45%) so it never floods the canvas.
+3. Typography Precision: Amiri font is strictly banned. Default to Thmanyah Serif Display, NT Panorama Naskh, Asal Arabic ITF, or Milan Display. Ensure body text and verses have high contrast against card panels.
+4. For design decisions also read studio_do {action:"taste"} (what his likes/dislikes say). When Omar says he likes or dislikes something, record it: rate_post, hide_font or add_rule.
+5. Arabic text keeps its tashkeel unless explicitly asked.
+Actions:\n${await actionList()}` } });
     } else if (method === 'tools/list') {
       send({ jsonrpc: '2.0', id, result: { tools: TOOLS } });
     } else if (method === 'tools/call') {

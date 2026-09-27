@@ -165,6 +165,28 @@ async function run(action: string, a: Args): Promise<unknown> {
       const r = await exportCurrentPost();
       return r.ok ? { fileName: r.fileName, saved: `data/exports/${r.fileName}` } : { blocked: true, issues: r.issues };
     }
+    case 'list_quotes': {
+      const res = await (await fetch('/api/quotes')).json();
+      let list = res.quotes || [];
+      if (a.scholar) list = list.filter((q: any) => (q.scholarId || 'al-tarefe') === a.scholar);
+      if (a.category) list = list.filter((q: any) => q.category === a.category);
+      if (a.search) {
+        const str = String(a.search).toLowerCase();
+        list = list.filter((q: any) => q.arabic.toLowerCase().includes(str) || q.english.toLowerCase().includes(str));
+      }
+      return { count: list.length, quotes: list.slice(0, 50) };
+    }
+    case 'use_quote': {
+      const qRes = await (await fetch('/api/quotes')).json();
+      const all = qRes.quotes || [];
+      const scholarId = (a.scholar as string) || 'al-tarefe';
+      const quoteId = Number(a.id);
+      const targetQuote = all.find((q: any) => q.id === quoteId && (q.scholarId || 'al-tarefe') === scholarId) || all.find((q: any) => q.id === quoteId);
+      if (!targetQuote) throw new Error(`Quote #${quoteId} not found.`);
+      const scholar = (qRes.scholars || []).find((s: any) => s.id === (targetQuote.scholarId || scholarId));
+      s.useQuote(targetQuote, scholar);
+      return { ok: true, quote: targetQuote };
+    }
     case 'batch': {
       const out: Record<string, unknown>[] = [];
       for (const c of (a.commands as { action: string; args?: Args }[]) ?? []) {

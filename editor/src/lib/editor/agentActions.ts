@@ -33,5 +33,7 @@ export const AGENT_ACTIONS: Record<string, string> = {
   redo: 'Redo.',
   qa: 'Run the quality check now and return the issues (errors block export).',
   export: '{ scale? } — export PNG to data/exports (scale 1 = 1080px, 2 = 2160px). Blocked while QA finds errors.',
+  list_quotes: '{ scholar?, category?, search? } — list scholar quotes from the library (50 Tarefe quotes, Dr. Nayef quotes).',
+  use_quote: '{ id, scholar? } — fill the open post with quote #id (applies Scholar Portrait layout if not a scholar post, auto-highlights punchline, sets scholar info).',
   batch: '{ commands: [{ action, args }, ...] } — run several actions in one go.',
 };
