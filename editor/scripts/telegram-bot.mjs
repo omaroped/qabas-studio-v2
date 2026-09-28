@@ -117,7 +117,13 @@ const POST_BUTTONS = kb([
 ]);
 const KIND_BUTTONS = kb([Object.entries(KINDS).map(([k, label]) => ({ text: label, callback_data: `ty:${k}` }))]);
 const styleName = (id) => aliasOf(id) ?? id;
-const wordsOf = (m) => [...new Set((m.verse ? m.verse.join(' ') : m.prose).split(/[\s،,.؛:!؟?«»()﴿﴾"']+/).filter((w) => w.replace(/[ً-ٰٟ]/g, '').length > 1))].slice(0, 30);
+// the words of the text in order (to tap several; neighbours become one highlighted phrase)
+const wordsOf = (m) => (m.verse ? m.verse.join(' ') : m.prose).split(/[\s\u060C,.\u061B:!\u061F?\u00AB\u00BB()\uFD3E\uFD3F"']+/).filter((w) => w.replace(/[\u064B-\u065F\u0670]/g, '').length > 1).slice(0, 40);
+const phrasesOf = (words, sel) => [...sel].sort((a, b) => a - b).reduce((ph, i, k, all) => { if (k && i === all[k - 1] + 1) ph[ph.length - 1] += ' ' + words[i]; else ph.push(words[i]); return ph; }, []);
+const wordKeyboard = (words, sel) => kb([
+  ...words.reduce((rows, w, i) => { if (i % 4 === 0) rows.push([]); rows.at(-1).push({ text: sel.has(i) ? `✓ ${w}` : w, callback_data: `hw:${i}` }); return rows; }, []),
+  [{ text: '✅ تم', callback_data: 'hd' }, { text: 'مسح التظليل', callback_data: 'hx' }],
+]);
 
 async function deliver(chat, r, sess) {
   if (!r.ok) return say(chat, `لم أصدّر الصورة — ${r.postId ? 'المنشور محفوظ في الاستوديو لتعدّله' : 'لم يُصنع منشور'}:\n• ${r.issues.join('\n• ')}`);
@@ -152,11 +158,14 @@ async function onButton(q) {
   if (data === 'next') { await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {}); return deliver(chat, await nextStyle(sess.post), sess); }
   if (data === 'styles') return tg('sendMessage', { chat_id: chat, text: 'اختر النمط:', reply_markup: kb(STYLES.reduce((rows, id, i) => { if (i % 2 === 0) rows.push([]); rows.at(-1).push({ text: styleName(id), callback_data: `st:${id}` }); return rows; }, [])) });
   if (data.startsWith('st:')) return redo({ ...sess.post, style_hint: data.slice(3) });
-  if (data === 'hl') {
-    const words = wordsOf(sess.m);
-    return tg('sendMessage', { chat_id: chat, text: 'أيّ كلمة أظلّل؟', reply_markup: kb([...words.reduce((rows, w, i) => { if (i % 4 === 0) rows.push([]); rows.at(-1).push({ text: w, callback_data: `hw:${i}` }); return rows; }, []), [{ text: 'بدون تظليل', callback_data: 'hw:-' }]]) });
+  if (data === 'hl') { sess.sel = new Set(); return tg('sendMessage', { chat_id: chat, text: 'اختر الكلمات التي تريد تظليلها (اضغط لتحديد أو إلغاء) ثم «تم»:', reply_markup: wordKeyboard(wordsOf(sess.m), sess.sel) }); }
+  if (data.startsWith('hw:')) { // toggle a word; the keyboard shows ✓ on the chosen ones
+    const i = Number(data.slice(3)); sess.sel ??= new Set(); if (sess.sel.has(i)) sess.sel.delete(i); else sess.sel.add(i);
+    if (q.message?.message_id) await tg('editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: wordKeyboard(wordsOf(sess.m), sess.sel) }).catch((e) => console.error('Updating the word buttons:', e.message));
+    return;
   }
-  if (data.startsWith('hw:')) { const w = data === 'hw:-' ? '' : wordsOf(sess.m)[Number(data.slice(3))]; return redo({ ...sess.post, highlight: w || undefined }); }
+  if (data === 'hd') { const ph = phrasesOf(wordsOf(sess.m), sess.sel ?? new Set()); return redo({ ...sess.post, highlight: ph.length ? ph : undefined }); }
+  if (data === 'hx') { sess.sel = new Set(); return redo({ ...sess.post, highlight: undefined }); }
   if (data === 'type') return tg('sendMessage', { chat_id: chat, text: 'ما نوع هذا النص؟', reply_markup: KIND_BUTTONS });
   if (data.startsWith('ty:')) { const kind = data.slice(3); sess.kind = kind; return redo(contentFor(sess.m, kind, { id: sess.post.id, style: KIND_STYLE[kind], highlight: sess.post.highlight })); }
 }

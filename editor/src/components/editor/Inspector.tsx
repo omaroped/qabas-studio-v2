@@ -16,7 +16,7 @@ import { ChevronDown, RotateCcw, Copy, Trash2, ArrowUp, ArrowDown, ChevronsUpDow
 import { useEditorStore } from '@/lib/editor/store';
 import { FontPicker } from './FontPicker';
 import { QAList } from './QAList';
-import { STYLE_PRESETS } from '@/lib/styles/presets';
+import { styleById, STYLE_PRESETS } from '@/lib/styles/presets';
 import { TEXTURES } from '@/lib/styles/textures';
 import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
 import { tr, useLang } from '@/lib/i18n';
@@ -155,6 +155,9 @@ const PostInspector: React.FC = () => {
         </Section>
 
         <Section title="Look">
+          {styleById(post.styleId).keepsOwnLook ? (
+            <p data-testid="post-look-own" className="text-[11px] text-[var(--studio-muted)] leading-snug">{tr('This style is designed around its own colours (a photo or a profile picture): profile looks are not applied, so its text always stays readable.')}</p>
+          ) : (
           <Select value={post.followProfile === false ? (post.presetId ?? 'style') : 'profile'} onValueChange={setPostLook}>
             <SelectTrigger data-testid="post-look" className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -163,6 +166,7 @@ const PostInspector: React.FC = () => {
               <SelectItem value="style"><span className="text-xs">{tr('Style colours — this post only')}</span></SelectItem>
             </SelectContent>
           </Select>
+          )}
         </Section>
 
         <Section title="Style">

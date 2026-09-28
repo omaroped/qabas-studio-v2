@@ -47,7 +47,9 @@ export function fillPostFromContent(post: Post, c: ContentPost): FillResult {
   else if (c.type === 'story_quiz') main = c.quiz?.question || t.body || '';
   else if (slide1) main = lines.length ? lines.join('\n') : t.body || slide1.body || '';
   else main = t.body || lines.join('\n');
-  main = markFirst(main, c.type === 'kalima' ? c.highlight || c.word : c.highlight);
+  // several highlights: each phrase is marked (a phrase that is not found word-for-word is marked word by word)
+  const marks = [c.type === 'kalima' ? c.highlight || c.word : c.highlight].flat().filter(Boolean) as string[];
+  for (const h of marks) { const once = markFirst(main, h); main = once !== main ? once : h.split(/\s+/).reduce((t, w) => markFirst(t, w), main); }
 
   // undefined = leave the style's own text (e.g. the answer prompt on a question post); '' = hide the slot
   const question = c.type === 'sual' || c.type === 'story_quiz';

@@ -141,7 +141,7 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
       }
       inkRects.push({ id: el.id, ...r });
       // contrast against what is actually behind the text: a boxed panel under it, else the paper
-      if (!el.boxed) {
+      if (!el.boxed && el.role !== 'ornament') {
         const cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2;
         const under = post.elements
           .filter((o) => o.id !== el.id && !o.hidden && o.zIndex <= el.zIndex && isText(o) && o.boxed && o.boxBg && /^#[0-9a-f]{6}$/i.test(o.boxBg))

@@ -29,6 +29,28 @@ export function markerColor(c: string | undefined, palette: Palette): string {
   return c.startsWith('#') ? c : ((palette as unknown as Record<string, string | undefined>)[c] ?? palette.ink);
 }
 
+// ── The highlighter bar must stay readable: text on the bar needs ≥ 3:1 contrast. A bar too close to the text colour
+// (e.g. dark green behind black text after a profile look) keeps its hue but is lightened (dark text) or darkened
+// (light text) until it reads. Colours like "#RRGGBBAA" are first blended over the background.
+type RGB = [number, number, number];
+const hexRgb = (h: string): { rgb: RGB; a: number } | null => {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(h.trim()); if (!m) return null;
+  const n = parseInt(m[1], 16); return { rgb: [(n >> 16) & 255, (n >> 8) & 255, n & 255], a: m[2] ? parseInt(m[2], 16) / 255 : 1 };
+};
+const lumOf = ([r, g, b]: RGB) => { const f = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const ratio = (a: RGB, b: RGB) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const mixRgb = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const toHex = (c: RGB) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+export function readableHighlight(bar: string, text: string, background: string): string {
+  const b = hexRgb(bar), t = hexRgb(text), bg = hexRgb(background);
+  if (!b || !t) return bar;
+  let c = bg ? mixRgb(bg.rgb, b.rgb, b.a) : b.rgb; // what the eye sees
+  if (ratio(c, t.rgb) >= 3) return bar;
+  const toward: RGB = lumOf(t.rgb) < 0.4 ? [255, 255, 255] : [0, 0, 0];
+  for (let k = 0.1; k <= 0.95 && ratio(c, t.rgb) < 3; k += 0.05) c = mixRgb(b.rgb, toward, k);
+  return toHex(c);
+}
+
 // data-mark / data-color let the on-canvas editor read the styling back into markers
 function renderSegments(segments: Segment[], palette: Palette, fontFamily: string, fontWeight: number) {
   return segments.map((seg, i) => {
@@ -148,6 +170,10 @@ const TextContent: React.FC<{
   // highlight bar: colour + height + position can be set per element
   const hlH = el.highlightHeight ?? 37, hlLift = el.highlightLift ?? 8;
   if (el.highlightColor) palette = { ...palette, highlight: markerColor(el.highlightColor, palette) };
+  { // keep the bar readable under this element's text (on its own box when boxed)
+    const textCol = el.boxed ? el.boxColor || el.color || palette.paper : el.color;
+    palette = { ...palette, highlight: readableHighlight(palette.highlight || `${palette.accent}55`, textCol, el.boxed ? el.boxBg || palette.ink : palette.paper) };
+  }
   const innerStyle: React.CSSProperties = {
     ['--hl-start' as string]: `${Math.max(0, 100 - hlLift - hlH)}%`,
     ['--hl-end' as string]: `${100 - hlLift}%`,

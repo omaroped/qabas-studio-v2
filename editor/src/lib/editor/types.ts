@@ -39,7 +39,8 @@ export type ElementRole =
   | 'ajuz'           // second hemistich when a style shows it separately
   | 'meta'           // small details line (metre, era)
   | 'topic-label'    // small Latin topic label
-  | 'slide-counter'; // "[ 02 / 07 ]" on carousel slides
+  | 'slide-counter'  // "[ 02 / 07 ]" on carousel slides
+  | 'ornament';      // a small decorative mark (◆): not text to read, so no contrast check
 
 export type TextAlign = 'right' | 'center' | 'left' | 'justify';
 export type BaytLayout = 'stacked' | 'side-by-side';

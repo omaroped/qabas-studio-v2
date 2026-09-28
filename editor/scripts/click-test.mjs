@@ -841,8 +841,8 @@ await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 
   const refused = texts().some((t) => t.chat_id === 7 && t.text.includes('private'));
   push(tap('next')); await waitFor(() => docs().length >= 2, 30000); await settle(800);
   const afterNext = tgPost().post.styleId; steps.push(`next → ${afterNext}`);
-  push(tap('hl')); await waitFor(() => texts().some((t) => t.text?.includes('أيّ كلمة')), 20000);
-  push(tap('hw:0')); await waitFor(() => docs().length >= 3, 30000); await settle(800);
+  push(tap('hl')); await waitFor(() => texts().some((t) => t.text?.includes('اختر الكلمات')), 20000);
+  push(tap('hw:0'), tap('hw:1'), tap('hw:4')); await settle(1500); push(tap('hd')); await waitFor(() => docs().length >= 3, 30000); await settle(800);
   const hl = quote(tgPost().post); steps.push(`highlight ${hl.slice(0, 20)}`);
   push(msg(42, 'الله')); await waitFor(() => docs().length >= 4, 30000); await settle(800);
   const word = tgPost(); steps.push(`word → ${word.post.styleId}`);
@@ -851,8 +851,8 @@ await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 
   push(tap('ty:hikma')); await waitFor(() => docs().length >= 5, 30000); await settle(800);
   const prose = tgPost(); steps.push(`asked ${asked} → ${prose.post.styleId}`);
   bot.kill(); fake.close();
-  check('Telegram bot conversation: stranger refused; bayt → PNG with buttons; "Another style" re-designs; tap a word to highlight it; «الله» gets the big-title style; unclear text → the bot asks the type',
-    refused && w === 1080 && h === 1350 && first.post.styleId === 'hairline-classic' && afterNext !== 'hairline-classic' && hl.startsWith('==السَّيْفُ==')
+  check('Telegram bot conversation: stranger refused; bayt → PNG with buttons; "Another style" re-designs; tap several words to highlight them (neighbours become one phrase); «الله» gets the big-title style; unclear text → the bot asks the type',
+    refused && w === 1080 && h === 1350 && first.post.styleId === 'hairline-classic' && afterNext !== 'hairline-classic' && hl.startsWith('==السَّيْفُ أَصْدَقُ==') && hl.includes('==الكُتُبِ==')
       && word.post.styleId === 'maroon-blush' && quote(word.post).includes('الله') && asked && prose.post.styleId === 'highlighter-quote',
     steps.join(' | ') + (docs().length < 5 ? ` | bot log: ${botLog.slice(-300)}` : ''));
   // tidy: content entries and posts made by the bot

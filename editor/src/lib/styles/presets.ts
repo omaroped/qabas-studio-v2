@@ -116,10 +116,10 @@ const RAW_PRESETS: StylePreset[] = [
     description: 'Cream paper, coral accent. Two-line Latin label top-left, logo right. Accent term + definition, accent subheading, verses in black, accent closing line. Footer with copyright + carousel dots.',
     defaultFormat: 'feed',
     defaultTextureId: 'cotton-paper',
-    palette: { paper: '#FAF3E8', ink: '#1A1A1A', accent: '#E8825A', muted: '#9A8E78' },
+    palette: { paper: '#FAF3E8', ink: '#1A1A1A', accent: '#C8643C', muted: '#9A8E78' },
     buildElements: (_f) => {
       const ink = '#1A1A1A';
-      const accent = '#E8825A';
+      const accent = '#C8643C';
       return [
         label({ x: 12, y: 6, role: 'topic-label', text: 'GLOSSARY\nOF LIGHT', color: ink, textAlign: 'left', letterSpacing: 4, fontSize: 12, height: 6, zIndex: 2 }),
         logo({ x: 88, y: 6, text: BRAND, color: ink, fontFamily: '"Reem Kufi", sans-serif', fontSize: 18, zIndex: 2 }),
@@ -329,14 +329,14 @@ const RAW_PRESETS: StylePreset[] = [
       const white = '#F5F7FA';
       // four diamond markers on panel corners
       const diamond = (x: number, y: number) =>
-        paragraph({ x, y, width: 2, height: 2, text: '◆', color: '#A9B4C0', fontFamily: '"Inter", sans-serif', fontSize: 14, textAlign: 'center', lineHeight: 1, zIndex: 4 });
+        paragraph({ x, y, width: 2, height: 2, role: 'ornament', text: '◆', color: '#A9B4C0', fontFamily: '"Inter", sans-serif', fontSize: 14, textAlign: 'center', lineHeight: 1, zIndex: 4 });
       return [
         // dark panel as an image-less box rendered via paragraph with boxed bg
         paragraph({ x: 50, y: 50, width: 70, height: 60, text: '', color: white, boxed: true, boxBg: panel, boxColor: white, fontFamily: '"Inter", sans-serif', fontSize: 1, textAlign: 'center', zIndex: 2 }),
         diamond(16, 22), diamond(84, 22), diamond(16, 78), diamond(84, 78),
         paragraph({ x: 50, y: 38, width: 60, height: 4, role: 'topic-label', text: 'ON SOLITUDE', color: '#A9B4C0', fontFamily: '"Inter", sans-serif', fontSize: 13, textAlign: 'center', letterSpacing: 6, fontWeight: 500, zIndex: 4 }),
         paragraph({ x: 50, y: 50, width: 60, height: 18, role: 'quote', text: 'الوَحْدَةُ مَدْرَسَةُ الرُّوحِ؛ فِيهَا يَتَعَلَّمُ المَرْءُ مَتَى يَنْطَقُ وَمَتَى يَصْمُتُ، وَكَيْفَ يَرَى نَفْسَهُ كَمَا هِيَ.', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 34, textAlign: 'justify', lineHeight: 1.9, zIndex: 4 }),
-        paragraph({ x: 50, y: 64.5, width: 50, height: 3.5, role: 'poet', text: ATTR, color: '#A9B4C0', fontFamily: '"thmanyah serif text", serif', fontSize: 20, textAlign: 'center', lineHeight: 1.3, zIndex: 4 }),
+        paragraph({ x: 50, y: 64.5, width: 50, height: 3.5, role: 'poet', text: ATTR, color: white, opacity: 0.75, fontFamily: '"thmanyah serif text", serif', fontSize: 20, textAlign: 'center', lineHeight: 1.3, zIndex: 4 }),
         dots({ x: 50, y: 74, count: 7, activeIndex: 2, color: '#5A6573', activeColor: white, width: 20, zIndex: 4 }),
         counter({ x: 14, y: 96, role: 'slide-counter', text: '02 / 07', color: panel, textAlign: 'left', letterSpacing: 3, fontSize: 13, zIndex: 2 }),
         footer({ x: 86, y: 96, text: BRAND, color: panel, fontFamily: '"Reem Kufi", sans-serif', textAlign: 'right', letterSpacing: 2, fontSize: 16, zIndex: 2 }),
@@ -789,7 +789,7 @@ const RAW_PRESETS: StylePreset[] = [
         // Diamond divider
         paragraph({
           x: 50, y: 68, width: 30, height: 3,
-          text: '—  •  —', color: gold, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 16, textAlign: 'center', zIndex: 3,
+          role: 'ornament', text: '—  •  —', color: gold, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 16, textAlign: 'center', zIndex: 3,
         }),
         // Lower zone: poet attribution
         paragraph({

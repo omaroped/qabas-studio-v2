@@ -13,7 +13,7 @@ export interface ContentPost {
   style_hint?: string;
   hook?: string;
   text?: { sadr?: string; ajuz?: string; extra_lines?: string[]; body?: string };
-  highlight?: string;
+  highlight?: string | string[]; // one word/phrase, or several
   poet?: string;
   era?: string;
   occasion?: string;
@@ -178,7 +178,7 @@ export function validatePost(p: ContentPost, all: ContentPost[] = []): ContentIs
   if (!plainArabic(text)) err('No text.');
   const poetic = p.type === 'bayt' || p.type === 'akmil';
   if (poetic && (!p.text?.sadr || (p.type === 'bayt' && !p.text?.ajuz))) err('A bayt needs both the sadr and the ajuz.');
-  if (p.highlight && !plainArabic(text).includes(plainArabic(p.highlight))) err(`The highlighted word “${p.highlight}” is not in the text.`);
+  for (const h of [p.highlight ?? []].flat()) if (h && !plainArabic(text).includes(plainArabic(h))) err(`The highlighted word “${h}” is not in the text.`);
   if (p.type === 'kalima' && p.word && p.shahid && !plainArabic(p.shahid).includes(plainArabic(p.word).replace(/^ال/, ''))) warn(`The example (shahid) does not contain the word “${p.word}”.`);
   if (poetic && p.bahr && !p.taqti) warn('The metre is given without the scansion (taqti).');
   if (!p.source && p.type !== 'sual' && p.type !== 'story_quiz') warn('No source.');

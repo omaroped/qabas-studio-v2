@@ -20,19 +20,24 @@ const hex = (c: RGB) => '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, 
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const dist = (a: RGB, b: RGB) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-function roleColor(p: Palette, k: keyof Palette): RGB {
+const lumOf = (c: RGB) => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+/** lightPanel: the style's panel is a light surface near its paper (a sand band), not a dark card. */
+function roleColor(p: Palette, k: keyof Palette, lightPanel = false): RGB {
   const direct = rgb(p[k]);
   if (direct) return direct;
   const ink = rgb(p.ink)!, paper = rgb(p.paper)!, accent = rgb(p.accent) ?? ink;
   if (k === 'highlight') return mix(accent, paper, 0.6);
-  return ink; // panel falls back to ink
+  // a look without a panel colour: a light band stays a light band (a shade of the paper), a dark card stays dark
+  return lightPanel ? mix(paper, ink, 0.07) : ink;
 }
 
 export function mapColor(c: string, from: Palette, to: Palette): string {
   const col = rgb(c);
   if (!col) return c; // gradients, rgba(), transparent: leave as designed
+  const fp = rgb(from.panel), fpaper = rgb(from.paper);
+  const lightPanel = !!fp && !!fpaper && Math.abs(lumOf(fp) - lumOf(fpaper)) < 0.2;
   const roles = ROLES.filter((k) => rgb(from[k]));
-  for (const k of roles) if (dist(col, rgb(from[k])!) < 2) return hex(roleColor(to, k));
+  for (const k of roles) if (dist(col, rgb(from[k])!) < 2) return hex(roleColor(to, k, lightPanel));
   let best: { d: number; a: keyof Palette; b: keyof Palette; t: number } | null = null;
   for (let i = 0; i < roles.length; i++) for (let j = i + 1; j < roles.length; j++) {
     const A = rgb(from[roles[i]])!, B = rgb(from[roles[j]])!;
@@ -43,7 +48,7 @@ export function mapColor(c: string, from: Palette, to: Palette): string {
     if (!best || d < best.d) best = { d, a: roles[i], b: roles[j], t };
   }
   if (!best) return c;
-  return hex(mix(roleColor(to, best.a), roleColor(to, best.b), best.t));
+  return hex(mix(roleColor(to, best.a, lightPanel), roleColor(to, best.b, lightPanel), best.t));
 }
 
 const COLOR_FIELDS = ['color', 'boxBg', 'boxColor', 'ringColor', 'background', 'activeColor'] as const;

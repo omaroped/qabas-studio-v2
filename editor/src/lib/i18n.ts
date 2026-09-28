@@ -133,6 +133,7 @@ const AR: Record<string, string> = {
   'Import content': 'استيراد المحتوى',
   'New post': 'منشور جديد',
   'Find anything: post, style, format, panel, action': 'ابحث عن أي شيء: منشور، نمط، مقاس، لوحة، أمر',
+  'This style is designed around its own colours (a photo or a profile picture): profile looks are not applied, so its text always stays readable.': 'هذا النمط مصمَّم بألوانه الخاصة (صورة أو صورة حساب): لا تُطبَّق عليه مظاهر الحساب، لذلك يبقى نصه مقروءًا دائمًا.',
   'Halo circle': 'هالة دائرية', 'Halo Color': 'لون الهالة', 'Halo Size': 'حجم الهالة', 'Halo Y': 'موضع الهالة',
   'Drop Shadow': 'ظل ساقط', 'Normal': 'عادي', 'Italic': 'مائل', 'Border': 'الإطار', 'Radius': 'الاستدارة',
   // inspector
