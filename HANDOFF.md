@@ -155,3 +155,9 @@ rule breaks: 6 API routes use GLM's z-ai key, Google Fonts, a git-push endpoint 
 - DONE (2026-09-28) Telegram bot: `npm run telegram` (`scripts/telegram-bot.mjs` + `telegram-core.mjs`). Send a bayt → PNG file back.
   Token + allowed ids in `editor/.env.local` (git-ignored, written by Omar only). Opens a hidden studio page if none is open.
   Tested end to end against a stand-in Telegram server (`TELEGRAM_API_BASE`), click test 51/51.
+- DONE (2026-09-28) second pass on GLM's build (its content database + night-1 work):
+  content importer reads GLM's day-object JSON and CSV; style rotation per day / no repeat within a day; "Another style";
+  "Make every post of day"; 4 measured design rules as QA notes + truth-table test; Arabic never letter-spaced;
+  QA 'checking' state; agent bridge ack/proceed (frozen tabs skipped, busy tabs kept); lazy memoized previews
+  (Posts 9 s → 0.3 s with 268 posts); click test cleans up its own posts. Click test 55/55.
+  Omar's content database (46 days, 230 posts) imported into data/content/library.json — needs his review.
