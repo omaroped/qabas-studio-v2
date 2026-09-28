@@ -576,6 +576,27 @@ check('Layout report measures what is really behind the text: dark ink on the da
     fails.length === 0 && freshShown.includes('طَوَاهُ'), fails.join(' ; ') || '8/8');
 }
 
+// ── Style picker: search, categories, and every preview shows YOUR words; picking one keeps them ──
+{
+  await agent('new_post', { style: 'hairline-classic', format: 'feed' }); await settle(800);
+  await agent('set_text', { type: 'verse', text: 'السَّيْفُ أَصْدَقُ أَنْبَاءً مِنَ الكُتُبِ\nفِي حَدِّهِ الحَدُّ بَيْنَ الجِدِّ وَاللَّعِبِ' }); await settle(500);
+  await p.evaluate(() => window.__studio.getState().setLeftDock('styles')); await settle(800);
+  await p.getByTestId('styles-search').fill('الأرشيف'); await settle(600); // Arabic name of Night Archive
+  const found = await p.locator('[data-testid^="style-card-"]').count();
+  await p.getByTestId('styles-search').fill(''); await p.getByTestId('styles-chip-avatar').click(); await settle(600);
+  const avatars = await p.locator('[data-testid^="style-card-"]').count();
+  await p.getByTestId('styles-chip-all').click(); await settle(400);
+  const card = p.getByTestId('style-card-cinematic-midnight');
+  await card.scrollIntoViewIfNeeded(); await waitFor(async () => (await card.textContent()).includes('السَّيْفُ'), 8000);
+  const previewMine = (await card.textContent()).includes('السَّيْفُ');
+  await card.click(); await settle(1200);
+  const picked = await post();
+  await p.screenshot({ path: `${SHOTS}/46-style-picker.png` });
+  check('Style picker: Arabic search «الأرشيف» finds Night Archive (1 style), the Profile picture chip shows the 5 avatars, previews show your bayt, and picking one keeps it',
+    found === 1 && avatars === 5 && previewMine && picked.styleId === 'cinematic-midnight' && picked.elements.some((e) => !e.hidden && e.text?.includes('السَّيْفُ')),
+    `search ${found}, avatars ${avatars}, preview has my text ${previewMine}, picked ${picked.styleId}`);
+}
+
 // ── Content library: paste the content AI's reply → check → make designed posts ──
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8765' });
 const SAMPLE_WORDS = /عَلى قَدْرِ|المُتَنَبِّي|ابْنُ الرُّومِيّ|طَوَاهُ|IBN AL-RUMI|BAGHDAD|MELBOURNE|ON SOLITUDE|الوَحْدَةُ|الصَّبَاحُ|صَبَاحٍ|رِثَاءُ|رِثَـاءُ|حَاسُوبٌ|مَتَى آخِرَ|النُّورُ|ضِيَاءٌ|يَنْشَرُ الخَيْرُ|BIOCOMPUTING|فِي تَشْرِيحِ|إِنَّ ==الصَّمْتَ==/;

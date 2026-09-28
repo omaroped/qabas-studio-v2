@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,13 +16,9 @@ import { makePost } from '@/lib/editor/elements';
 import { StaticCanvas, LazyStaticCanvas } from './StaticCanvas';
 import { exportCurrentPost } from '@/lib/editor/renderPng';
 import { QAList } from './QAList';
+import { carryText, isUntouched } from '@/lib/editor/carryText';
 import { useQuotesStore, QuoteItem, QuoteStatus, ScholarInfo } from '@/lib/editor/quotes';
 
-function buildPreviewPost(styleId: string, format?: PostFormat): Post {
-  const style = styleById(styleId);
-  const fmt = format || style.defaultFormat;
-  return makePost(style.id, style.palette, style.buildElements(fmt), fmt, style.defaultTextureId);
-}
 
 // ─────────────────────────────── Posts ───────────────────────────────
 export const PostsPanel: React.FC = () => {
@@ -65,42 +61,87 @@ export const PostsPanel: React.FC = () => {
 };
 
 // ─────────────────────────────── Styles board ───────────────────────────────
+// Style categories for the picker. "With photo" and "Dark" are worked out from the style itself.
+const STYLE_TAGS: Record<string, string[]> = {
+  poetry: ['hairline-classic', 'explainer-bayt', 'calligraphic-watermark', 'cinematic-midnight', 'luxury-parchment', 'night-archive', 'cinematic-scene', 'title-over-faded-scene', 'calligraphy-showcase', 'coral-glossary'],
+  quote: ['highlighter-quote', 'panel-card', 'maroon-blush', 'proverb-cover', 'bold-hook', 'dialogue', 'grid-paper-student', 'stucco-chalk', 'torn-parchment-cyan', 'vintage-scrapbook', 'mustard-popart', 'hadith-infographic', 'illustrated-insight', 'scholar-portrait', 'scholar-side', 'podcast-circle', 'scholar-card'],
+  word: ['coral-glossary', 'explainer-bayt'],
+  question: ['reflection-question'],
+  carousel: ['carousel-cover'],
+};
+const STYLE_CHIPS: { id: string; label: string }[] = [
+  { id: 'all', label: 'All' }, { id: 'poetry', label: 'Poetry' }, { id: 'quote', label: 'Quote' }, { id: 'word', label: 'Word' },
+  { id: 'question', label: 'Question' }, { id: 'photo', label: 'With photo' }, { id: 'dark', label: 'Dark' },
+  { id: 'carousel', label: 'Carousel' }, { id: 'avatar', label: 'Profile picture' },
+];
+const lum = (hex: string) => { const n = parseInt(hex.replace('#', '').slice(0, 6), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255; };
+const styleHas = (s: (typeof STYLE_PRESETS)[number], chip: string): boolean => {
+  if (chip === 'all') return true;
+  if (chip === 'avatar') return s.defaultFormat === 'avatar';
+  if (chip === 'dark') return lum(s.palette.paper) < 0.35;
+  if (chip === 'photo') return s.buildElements(s.defaultFormat).some((e) => e.type === 'image');
+  return (STYLE_TAGS[chip] ?? []).includes(s.id);
+};
+
+/** A style's preview: your current post's words in that layout (or the style's sample). */
+function stylePreview(styleId: string, current: Post | null, mine: boolean): Post {
+  const style = styleById(styleId);
+  const fmt = style.defaultFormat === 'avatar' ? 'avatar' : current?.format && current.format !== 'avatar' ? current.format : style.defaultFormat;
+  const base = makePost(style.id, style.palette, style.buildElements(fmt), fmt, style.defaultTextureId);
+  if (!mine || !current || isUntouched(current) || style.defaultFormat === 'avatar') return base;
+  return { ...base, elements: carryText(current, base.elements, fmt) };
+}
+
 export const StylesPanel: React.FC = () => {
   const t = useT();
   const ar = useLang((st) => st.lang) === 'ar';
   const applyStyle = useEditorStore((s) => s.applyStyle);
-  const currentStyleId = useEditorStore((s) => s.currentPost()?.styleId);
+  const current = useEditorStore((s) => s.currentPost()) ?? null;
+  const currentStyleId = current?.styleId;
+  const [q, setQ] = useState('');
+  const [chip, setChip] = useState('all');
+  const [mine, setMine] = useState(true);
+  // previews follow your words only (not every drag or colour change)
+  const textSig = current ? current.elements.map((e) => ('text' in e ? `${e.id}:${(e as { text: string }).text}:${e.hidden ? 1 : 0}` : '')).join('|') + current.format : '';
+  const previews = useMemo(() => new Map(STYLE_PRESETS.map((s) => [s.id, stylePreview(s.id, current, mine)])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [textSig, mine]);
+  const needle = q.trim().toLowerCase();
+  const shown = STYLE_PRESETS.filter((s) => styleHas(s, chip) && (!needle || `${s.name} ${s.id} ${STYLE_AR[s.id]?.name ?? ''} ${s.description}`.toLowerCase().includes(needle)));
 
   return (
     <div className="h-full flex flex-col">
-      <PanelHeader title={t('Styles')} subtitle={t('{n} reference-inspired presets', { n: STYLE_PRESETS.length })} />
+      <PanelHeader title={t('Styles')} subtitle={`${shown.length} / ${STYLE_PRESETS.length}`}
+        action={<button data-testid="styles-mine" onClick={() => setMine((m) => !m)} title={t('Show my text in the previews')}
+          className={`h-7 px-2 rounded-md border text-[11px] ${mine ? 'bg-black text-white border-black' : 'border-[var(--studio-border)]'}`}>{mine ? t('My text') : t('Sample')}</button>} />
+      <div className="px-3 pt-2.5 pb-2 space-y-2 border-b border-[var(--studio-border)]">
+        <Input data-testid="styles-search" placeholder={t('Search styles…')} value={q} onChange={(e) => setQ(e.target.value)} className="h-7 text-xs" />
+        <div className="flex flex-wrap gap-1">
+          {STYLE_CHIPS.map((c) => (
+            <button key={c.id} data-testid={`styles-chip-${c.id}`} onClick={() => setChip(c.id)}
+              className={`h-6 px-2 rounded-full text-[10.5px] border transition-colors ${chip === c.id ? 'bg-black text-white border-black' : 'border-[var(--studio-border)] hover:border-neutral-400'}`}>{t(c.label)}</button>
+          ))}
+        </div>
+      </div>
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
-        <div className="p-3 space-y-3">
-          {STYLE_PRESETS.map((s) => {
-            const previewPost = buildPreviewPost(s.id);
+        <div className="p-3 grid grid-cols-2 gap-2.5">
+          {shown.map((s) => {
+            const name = ar ? STYLE_AR[s.id]?.name ?? s.name : s.name;
+            const active = currentStyleId === s.id;
             return (
-              <div key={s.id} className={`rounded-lg border ${currentStyleId === s.id ? 'border-black ring-1 ring-black/5' : 'border-[var(--studio-border)]'} overflow-hidden bg-white`}>
-                <button onClick={() => applyStyle(s.id)} className="block w-full text-start">
-                  <div className="aspect-square bg-[var(--studio-canvas-bg)] flex items-center justify-center overflow-hidden">
-                    <StaticCanvas post={previewPost} width={200} />
-                  </div>
-                  <div className="px-3 py-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold">{ar ? STYLE_AR[s.id]?.name ?? s.name : s.name}</span>
-                      <span className="text-[9px] font-mono text-[var(--studio-muted)] bg-black/[0.05] px-1.5 py-0.5 rounded">{t('ref')} {s.refId}</span>
-                    </div>
-                    <p className="text-[10px] text-[var(--studio-muted)] mt-1 leading-relaxed line-clamp-3">{ar ? STYLE_AR[s.id]?.description ?? s.description : s.description}</p>
-                    {s.notes && !ar && <p className="text-[10px] text-amber-700 mt-1 italic">{s.notes}</p>}
-                    <div className="flex items-center gap-1 mt-2">
-                      {[s.palette.paper, s.palette.ink, s.palette.accent, s.palette.muted].map((c, i) => (
-                        <span key={i} className="h-3 w-3 rounded-full border border-black/10" style={{ background: c }} />
-                      ))}
-                    </div>
-                  </div>
-                </button>
-              </div>
+              <button key={s.id} data-testid={`style-card-${s.id}`} onClick={() => applyStyle(s.id)} title={ar ? STYLE_AR[s.id]?.description ?? s.description : s.description}
+                className={`group rounded-lg border overflow-hidden bg-white text-start transition-shadow hover:shadow-md ${active ? 'border-black ring-2 ring-black/80' : 'border-[var(--studio-border)]'}`}>
+                <div className="bg-[var(--studio-canvas-bg)] flex items-center justify-center overflow-hidden">
+                  <LazyStaticCanvas post={previews.get(s.id)!} width={124} />
+                </div>
+                <div className="px-2 py-1.5 flex items-center gap-1">
+                  {active && <span className="h-1.5 w-1.5 rounded-full bg-black shrink-0" />}
+                  <span className="text-[11px] font-medium truncate">{name}</span>
+                </div>
+              </button>
             );
           })}
+          {shown.length === 0 && <div className="col-span-2 text-center text-xs text-[var(--studio-muted)] py-8">{t('No style matches.')}</div>}
         </div>
       </ScrollArea>
     </div>
