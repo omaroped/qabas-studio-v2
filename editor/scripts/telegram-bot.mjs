@@ -28,9 +28,19 @@ function loadEnv() {
 }
 
 const env = loadEnv();
-const TOKEN = env.TELEGRAM_BOT_TOKEN;
+const TOKEN = String(env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^bot/i, '');
 if (!TOKEN) {
   console.error('No TELEGRAM_BOT_TOKEN. Create qabas-studio/editor/.env.local with the line TELEGRAM_BOT_TOKEN=<token from @BotFather> (see the top of this file).');
+  process.exit(1);
+}
+// A token looks like 123456789:AAH… (digits, a colon, ~35 letters/digits/-/_). Say what is wrong without printing it.
+if (!/^\d{6,}:[A-Za-z0-9_-]{30,}$/.test(TOKEN)) {
+  const why = /\s/.test(TOKEN) ? 'it contains a space or line break'
+    : !TOKEN.includes(':') ? 'it has no ":" (maybe only part of it was copied)'
+    : !/^\d+:/.test(TOKEN) ? 'it should start with digits then ":"'
+    : /[<>]/.test(TOKEN) ? 'it still contains the <placeholder>'
+    : `it is ${TOKEN.length} characters, a token is about 46`;
+  console.error(`TELEGRAM_BOT_TOKEN in .env.local does not look like a bot token: ${why}.\nCopy it again from @BotFather (/mybots → your bot → API Token) and paste it right after TELEGRAM_BOT_TOKEN= with nothing else on the line.`);
   process.exit(1);
 }
 const ALLOWED = new Set(String(env.TELEGRAM_ALLOWED_USER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -116,6 +126,15 @@ async function handle(msg) {
 // one job at a time: there is one studio page
 let queue = Promise.resolve();
 let offset = 0;
+try {
+  const me = await tg('getMe');
+  console.log(`Connected to Telegram as @${me.username}.`);
+} catch (e) {
+  console.error(/Not Found|Unauthorized/.test(e.message)
+    ? 'Telegram does not recognise this token (it may be mistyped or revoked). Copy it again from @BotFather (/mybots → your bot → API Token) into .env.local.'
+    : `Cannot reach Telegram: ${e.message}`);
+  process.exit(1);
+}
 console.log(`Qabas Studio Telegram bot is running (studio: ${STUDIO}). ${ALLOWED.size ? `Allowed ids: ${[...ALLOWED].join(', ')}` : 'No allowed ids yet: message the bot to get yours.'}`);
 if (!(await ensureStudioTab())) console.log('Note: the studio server is not running yet. Start it with npm run studio.');
 for (;;) {
