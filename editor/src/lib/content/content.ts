@@ -39,7 +39,7 @@ export interface ContentPost {
 export interface ContentIssue { severity: 'error' | 'warning'; message: string }
 
 // Styles the prompt may suggest (anything else falls back to the default for the post type)
-export const CONTENT_STYLES = ['night-archive', 'hairline-classic', 'highlighter-quote', 'coral-glossary', 'explainer-bayt', 'calligraphic-watermark', 'reflection-question', 'panel-card', 'carousel-cover', 'cinematic-midnight', 'luxury-parchment'];
+export const CONTENT_STYLES = ['night-archive', 'hairline-classic', 'highlighter-quote', 'coral-glossary', 'explainer-bayt', 'calligraphic-watermark', 'reflection-question', 'panel-card', 'carousel-cover', 'cinematic-midnight', 'luxury-parchment', 'maroon-blush'];
 // When the content does not suggest a style, the day number picks one from the type's list, so the
 // profile grid does not repeat the same design (idea from GLM's content library; the suggested style still wins).
 export const STYLE_ROTATION: Record<string, string[]> = {

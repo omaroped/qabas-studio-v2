@@ -32,6 +32,7 @@ for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, asy
   try { await restoreProfile(); } catch (e2) { console.error('Could not restore the profile look:', e2); }
   process.exit(1);
 });
+const TEST_PAGE = await (async () => { await waitFor(() => p.evaluate(() => !!window.__agentPage)); return p.evaluate(() => window.__agentPage); })();
 // this test tab is the active one: agent commands come here (not to another open studio tab)
 await waitFor(() => p.evaluate(() => !!window.__agentPage));
 await p.evaluate(() => fetch('/api/agent/focus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: window.__agentPage }) }));
@@ -276,7 +277,8 @@ await waitFor(() => disk(created.id).palette.paper === '#FAF3E8');
 check('“Style colours” brings back the style’s own palette', disk(created.id).palette.paper === '#FAF3E8', disk(created.id).palette.paper);
 
 // ── AI agent bridge (what Claude Code / Gemini CLI use through the MCP server) ──
-const agent = (action, args) => fetch('http://localhost:8765/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, args }) }).then((r) => r.json());
+// every command names this test's own page: it can never act in a studio tab Omar has open
+const agent = (action, args) => fetch('http://localhost:8765/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, args, page: TEST_PAGE }) }).then((r) => r.json());
 const ag = await agent('mark_text', { id: pid, find: word, mark: 'highlight' });
 await waitFor(() => pEl().text.includes(`==${word}==`));
 const st = await agent('state', {});
@@ -803,47 +805,61 @@ await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 
     results.map((r) => `${r.post}:${r.ok ? '✓' : '✗ ' + (r.hits[0] || 'no hit')}`).join(' '));
 }
 
-// ── Telegram bot, end to end, against a stand-in Telegram server (no real token needed) ──
+// ── Telegram bot, end to end, against a stand-in Telegram server (no real token needed): a whole conversation ──
 {
   const http = await import('node:http');
   const { spawn } = await import('node:child_process');
-  const sent = []; let served = false;
-  const bayt = 'كلاسيكي\nالسَّيْفُ أَصْدَقُ أَنْبَاءً مِنَ الكُتُبِ\nفِي حَدِّهِ الحَدُّ بَيْنَ ==الجِدِّ== وَاللَّعِبِ\n— أَبُو تَمَّام';
+  const sent = [], queue = []; let upd = 0;
+  const push = (...items) => queue.push(...items.map((x) => ({ update_id: ++upd, ...x })));
+  const msg = (from, text) => ({ message: { message_id: upd + 1, chat: { id: from }, from: { id: from }, text } });
+  const tap = (data) => ({ callback_query: { id: `cb${upd}`, from: { id: 42 }, message: { chat: { id: 42 } }, data } });
   const fake = http.createServer(async (req, res) => {
     const chunks = []; for await (const c of req) chunks.push(c); const body = Buffer.concat(chunks);
     const method = req.url.split('/').pop();
     const reply = (result) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, result })); };
-    if (method === 'getUpdates') {
-      if (served) return setTimeout(() => reply([]), 1000);
-      served = true;
-      return reply([
-        { update_id: 1, message: { message_id: 1, chat: { id: 7 }, from: { id: 7 }, text: 'hello' } },
-        { update_id: 2, message: { message_id: 2, chat: { id: 42 }, from: { id: 42 }, text: bayt } },
-      ]);
-    }
-    sent.push({ method, body });
-    reply({});
+    if (method === 'getUpdates') { if (queue.length) return reply(queue.splice(0)); return setTimeout(() => reply(queue.splice(0)), 500); }
+    sent.push({ method, body }); reply({});
   });
   await new Promise((r) => fake.listen(8799, r));
   const bot = spawn(process.execPath, [path.join(ROOT, 'scripts/telegram-bot.mjs')], { env: { ...process.env, TELEGRAM_BOT_TOKEN: '123456789:TESTfakeTokenForTheStandInServer000', TELEGRAM_ALLOWED_USER_IDS: '42', TELEGRAM_API_BASE: 'http://localhost:8799' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let botLog = ''; bot.stdout.on('data', (d) => (botLog += d)); bot.stderr.on('data', (d) => (botLog += d));
-  await waitFor(() => sent.some((x) => x.method === 'sendDocument') || sent.filter((x) => x.method === 'sendMessage').length >= 2, 150000); // the bot opens its own studio page first
+  const docs = () => sent.filter((x) => x.method === 'sendDocument');
+  const texts = () => sent.filter((x) => x.method === 'sendMessage').map((x) => JSON.parse(x.body));
+  const tgPost = () => { // the post the bot made, read from disk (it works in its own studio page)
+    const rev = JSON.parse(fs.readFileSync(`${DATA}/content/review.json`, 'utf8'));
+    const id = Object.keys(rev).filter((k) => k.startsWith('TG-')).sort((a, b) => Number(b.slice(3)) - Number(a.slice(3)))[0];
+    const pid = rev[id]?.postIds.at(-1); return { id, pid, post: pid && fs.existsSync(`${DATA}/posts/${pid}.json`) ? disk(pid) : { elements: [] } };
+  };
+  const quote = (po) => po.elements.find((e) => e.role === 'quote' && !e.hidden)?.text ?? '';
+  const steps = [];
+  push(msg(7, 'hello'), msg(42, 'كلاسيكي\nالسَّيْفُ أَصْدَقُ أَنْبَاءً مِنَ الكُتُبِ\nفِي حَدِّهِ الحَدُّ بَيْنَ الجِدِّ وَاللَّعِبِ\n— أَبُو تَمَّام'));
+  await waitFor(() => docs().length >= 1, 150000); await settle(1200); // the bot opens its own studio page first
+  const d1 = docs()[0], pngAt = d1 ? d1.body.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47])) : -1;
+  const w = pngAt >= 0 ? d1.body.readUInt32BE(pngAt + 16) : 0, h = pngAt >= 0 ? d1.body.readUInt32BE(pngAt + 20) : 0;
+  if (pngAt >= 0) fs.writeFileSync(`${SHOTS}/45-telegram-sent.png`, d1.body.subarray(pngAt));
+  const first = tgPost(); steps.push(`bayt ${w}x${h} ${first.post.styleId} buttons ${d1?.body.includes('نمط آخر')}`);
+  const refused = texts().some((t) => t.chat_id === 7 && t.text.includes('private'));
+  push(tap('next')); await waitFor(() => docs().length >= 2, 30000); await settle(800);
+  const afterNext = tgPost().post.styleId; steps.push(`next → ${afterNext}`);
+  push(tap('hl')); await waitFor(() => texts().some((t) => t.text?.includes('أيّ كلمة')), 20000);
+  push(tap('hw:0')); await waitFor(() => docs().length >= 3, 30000); await settle(800);
+  const hl = quote(tgPost().post); steps.push(`highlight ${hl.slice(0, 20)}`);
+  push(msg(42, 'الله')); await waitFor(() => docs().length >= 4, 30000); await settle(800);
+  const word = tgPost(); steps.push(`word → ${word.post.styleId}`);
+  push(msg(42, 'هذا سطر قصير.\nوهذا سطر طويل جدًا لا يشبه عجز بيت من الشعر أبدًا ولا يوازيه')); await waitFor(() => texts().some((t) => t.text === 'ما نوع هذا النص؟'), 30000);
+  const asked = texts().some((t) => t.text === 'ما نوع هذا النص؟' && t.reply_markup);
+  push(tap('ty:hikma')); await waitFor(() => docs().length >= 5, 30000); await settle(800);
+  const prose = tgPost(); steps.push(`asked ${asked} → ${prose.post.styleId}`);
   bot.kill(); fake.close();
-  const refused = sent.find((x) => x.method === 'sendMessage' && JSON.parse(x.body).chat_id === 7);
-  const doc = sent.find((x) => x.method === 'sendDocument');
-  const pngAt = doc ? doc.body.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47])) : -1;
-  const w = pngAt >= 0 ? doc.body.readUInt32BE(pngAt + 16) : 0, h = pngAt >= 0 ? doc.body.readUInt32BE(pngAt + 20) : 0;
-  // the bot works in its own studio page: read the post it made from disk (content library → post id → data/posts)
+  check('Telegram bot conversation: stranger refused; bayt → PNG with buttons; "Another style" re-designs; tap a word to highlight it; «الله» gets the big-title style; unclear text → the bot asks the type',
+    refused && w === 1080 && h === 1350 && first.post.styleId === 'hairline-classic' && afterNext !== 'hairline-classic' && hl.startsWith('==السَّيْفُ==')
+      && word.post.styleId === 'maroon-blush' && quote(word.post).includes('الله') && asked && prose.post.styleId === 'highlighter-quote',
+    steps.join(' | ') + (docs().length < 5 ? ` | bot log: ${botLog.slice(-300)}` : ''));
+  // tidy: content entries and posts made by the bot
   const rev = JSON.parse(fs.readFileSync(`${DATA}/content/review.json`, 'utf8'));
-  const tgId = Object.keys(rev).filter((k) => k.startsWith('TG-')).sort((a, b) => Number(b.slice(3)) - Number(a.slice(3)))[0];
-  const tgPostId = rev[tgId]?.postIds.at(-1);
-  const tgPost = tgPostId && fs.existsSync(`${DATA}/posts/${tgPostId}.json`) ? disk(tgPostId) : { elements: [] };
-  if (pngAt >= 0) fs.writeFileSync(`${SHOTS}/45-telegram-sent.png`, doc.body.subarray(pngAt));
-  check('Telegram bot: a stranger is refused; your bayt comes back as a 1080×1350 PNG file in the chosen style with the highlight',
-    refused && JSON.parse(refused.body).text.includes('private') && w === 1080 && h === 1350 && tgPost.styleId === 'hairline-classic' && tgPost.elements.find((e) => e.role === 'quote')?.text.includes('==الجِدِّ=='),
-    doc ? `${w}×${h} sent, style ${tgPost.styleId}` : `no file sent. bot log: ${botLog.slice(-300)} | sent: ${sent.map((x) => x.method + ':' + x.body.toString().slice(0, 120)).join(' ; ')}`);
-  await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [tgId].filter(Boolean) }) });
-  if (tgPostId) await fetch(`http://localhost:8765/api/posts/${tgPostId}`, { method: 'DELETE' }); // moved to data/_to_delete/
+  const tgIds = Object.keys(rev).filter((k) => k.startsWith('TG-') && Number(k.slice(3)) > Date.now() - 20 * 60000);
+  await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: tgIds }) });
+  for (const id of tgIds) for (const pid of rev[id].postIds) await fetch(`http://localhost:8765/api/posts/${pid}`, { method: 'DELETE' }); // moved to data/_to_delete/
 }
 
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));

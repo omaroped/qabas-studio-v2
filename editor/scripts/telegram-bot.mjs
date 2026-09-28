@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO, botPage } from './telegram-core.mjs';
+import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO, botPage, KINDS, KIND_STYLE, contentFor, render, nextStyle } from './telegram-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PREFS = path.join(ROOT, 'data', 'telegram.json');
@@ -58,10 +58,11 @@ async function tg(method, body) {
 }
 const say = (chat_id, text) => tg('sendMessage', { chat_id, text, disable_web_page_preview: true });
 
-async function sendFile(chat_id, file, caption) {
+async function sendFile(chat_id, file, caption, reply_markup) {
   const form = new FormData();
   form.append('chat_id', String(chat_id));
   form.append('caption', caption);
+  if (reply_markup) form.append('reply_markup', JSON.stringify(reply_markup));
   form.append('document', new Blob([fs.readFileSync(file)], { type: 'image/png' }), path.basename(file)); // as a file: full quality, no Telegram compression
   return tg('sendDocument', form);
 }
@@ -74,7 +75,7 @@ const HELP = `أرسل بيتًا وسأرسل لك التصميم جاهزًا.
 • سطران = صدر وعجز (أو سطر واحد بينهما « * »)
 • سطر يبدأ بـ «—» = اسم الشاعر
 • سطر يبدأ بـ «المصدر:» = المصدر
-• ضع الكلمة المظللة بين ==…== مثل: ==السَّيْفُ==
+• تحت كل صورة أزرار: نمط آخر، الأنماط، تظليل كلمة، النوع (أو ضع الكلمة بين ==…==)
 • نص نثري (حكمة) يعمل أيضًا
 
 النمط: اكتبه في السطر الأول (مثل: ليلي) أو اختر نمطًا دائمًا بـ /style
@@ -107,6 +108,59 @@ async function ensureStudioTab() {
 
 const aliasOf = (id) => Object.entries(STYLE_ALIASES).find(([, v]) => v === id)?.[0];
 
+// ── one conversation per chat: the last post, so the buttons under it can change it ──
+const sessions = new Map(); // chat → { m, kind, post, pending?: text }
+const kb = (rows) => ({ inline_keyboard: rows });
+const POST_BUTTONS = kb([
+  [{ text: '🎨 نمط آخر', callback_data: 'next' }, { text: '📋 الأنماط', callback_data: 'styles' }],
+  [{ text: '🖍 تظليل كلمة', callback_data: 'hl' }, { text: '🔄 النوع', callback_data: 'type' }],
+]);
+const KIND_BUTTONS = kb([Object.entries(KINDS).map(([k, label]) => ({ text: label, callback_data: `ty:${k}` }))]);
+const styleName = (id) => aliasOf(id) ?? id;
+const wordsOf = (m) => [...new Set((m.verse ? m.verse.join(' ') : m.prose).split(/[\s،,.؛:!؟?«»()﴿﴾"']+/).filter((w) => w.replace(/[ً-ٰٟ]/g, '').length > 1))].slice(0, 30);
+
+async function deliver(chat, r, sess) {
+  if (!r.ok) return say(chat, `لم أصدّر الصورة — ${r.postId ? 'المنشور محفوظ في الاستوديو لتعدّله' : 'لم يُصنع منشور'}:\n• ${r.issues.join('\n• ')}`);
+  return sendFile(chat, r.file, `${styleName(r.style)} · ${KINDS[sess.kind] ?? ''}${sess.m.poet ? ' · ' + sess.m.poet : ''}`, POST_BUTTONS);
+}
+
+async function make(chat, text, kind) {
+  if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب. شغّل npm run studio ثم أعد الإرسال.');
+  await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {});
+  let r;
+  try { r = await makeFromText(text, { defaultStyle: prefs[chat]?.style, kind }); }
+  catch (e) {
+    if (!/did not answer|not open in a browser|is closed/.test(e.message)) throw e;
+    console.error('The studio page did not answer; reopening it and trying again.');
+    if (!(await openHiddenStudio())) return say(chat, 'الاستوديو لا يعمل على الحاسوب. شغّل npm run studio ثم أعد الإرسال.');
+    r = await makeFromText(text, { defaultStyle: prefs[chat]?.style, kind });
+  }
+  if (r.unsure) { sessions.set(chat, { pending: text }); return tg('sendMessage', { chat_id: chat, text: 'ما نوع هذا النص؟', reply_markup: KIND_BUTTONS }); }
+  if (r.post) sessions.set(chat, { m: r.m, kind: r.kind, post: r.post });
+  return deliver(chat, r, sessions.get(chat) ?? { m: parseMessage(text) });
+}
+
+async function onButton(q) {
+  const chat = q.message?.chat?.id, user = String(q.from?.id ?? '');
+  await tg('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
+  if (!ALLOWED.has(user) || chat == null) return;
+  const sess = sessions.get(chat), data = String(q.data || '');
+  if (data.startsWith('ty:') && sess?.pending) { sessions.delete(chat); return make(chat, sess.pending, data.slice(3)); }
+  if (!sess?.post) return say(chat, 'أرسل النص من جديد (بدأ البوت من جديد).');
+  if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب.');
+  const redo = async (post) => { sess.post = post; await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {}); const r = await render(post, { again: true }); if (r.style) sess.post.style_hint = r.style; return deliver(chat, r, sess); };
+  if (data === 'next') { await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {}); return deliver(chat, await nextStyle(sess.post), sess); }
+  if (data === 'styles') return tg('sendMessage', { chat_id: chat, text: 'اختر النمط:', reply_markup: kb(STYLES.reduce((rows, id, i) => { if (i % 2 === 0) rows.push([]); rows.at(-1).push({ text: styleName(id), callback_data: `st:${id}` }); return rows; }, [])) });
+  if (data.startsWith('st:')) return redo({ ...sess.post, style_hint: data.slice(3) });
+  if (data === 'hl') {
+    const words = wordsOf(sess.m);
+    return tg('sendMessage', { chat_id: chat, text: 'أيّ كلمة أظلّل؟', reply_markup: kb([...words.reduce((rows, w, i) => { if (i % 4 === 0) rows.push([]); rows.at(-1).push({ text: w, callback_data: `hw:${i}` }); return rows; }, []), [{ text: 'بدون تظليل', callback_data: 'hw:-' }]]) });
+  }
+  if (data.startsWith('hw:')) { const w = data === 'hw:-' ? '' : wordsOf(sess.m)[Number(data.slice(3))]; return redo({ ...sess.post, highlight: w || undefined }); }
+  if (data === 'type') return tg('sendMessage', { chat_id: chat, text: 'ما نوع هذا النص؟', reply_markup: KIND_BUTTONS });
+  if (data.startsWith('ty:')) { const kind = data.slice(3); sess.kind = kind; return redo(contentFor(sess.m, kind, { id: sess.post.id, style: KIND_STYLE[kind], highlight: sess.post.highlight })); }
+}
+
 async function handle(msg) {
   const chat = msg.chat.id, user = String(msg.from?.id ?? '');
   const text = (msg.text || msg.caption || '').trim();
@@ -122,19 +176,7 @@ async function handle(msg) {
     prefs[chat] = { ...(prefs[chat] || {}), style: id }; savePrefs();
     return say(chat, `النمط الافتراضي الآن: ${aliasOf(id) ?? id} (${id})`);
   }
-  if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب. شغّل npm run studio ثم أعد الإرسال.');
-  await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {});
-  let r;
-  try { r = await makeFromText(text, { defaultStyle: prefs[chat]?.style }); }
-  catch (e) {
-    if (!/did not answer|not open in a browser|is closed/.test(e.message)) throw e;
-    console.error('The studio page did not answer; reopening it and trying again.');
-    if (!(await openHiddenStudio())) return say(chat, 'الاستوديو لا يعمل على الحاسوب. شغّل npm run studio ثم أعد الإرسال.');
-    r = await makeFromText(text, { defaultStyle: prefs[chat]?.style });
-  }
-  if (!r.ok) return say(chat, `لم أصدّر الصورة — ${r.postId ? 'المنشور محفوظ في الاستوديو لتعدّله' : 'لم يُصنع منشور'}:\n• ${r.issues.join('\n• ')}`);
-  const m = parseMessage(text);
-  return sendFile(chat, r.file, `${aliasOf(r.style) ?? r.style}${m.poet ? ' · ' + m.poet : ''}`);
+  return make(chat, text);
 }
 
 // stop cleanly on Ctrl+C / kill: close the hidden studio page, then exit
@@ -160,9 +202,10 @@ console.log(`Qabas Studio Telegram bot is running (studio: ${STUDIO}). ${ALLOWED
 if (!(await ensureStudioTab())) console.log('Note: the studio server is not running yet. Start it with npm run studio.');
 for (;;) {
   try {
-    const updates = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message'] });
+    const updates = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] });
     for (const u of updates) {
       offset = u.update_id + 1;
+      if (u.callback_query) { const q = u.callback_query; queue = queue.then(() => onButton(q)).catch((e) => { console.error(e); return say(q.message?.chat?.id, `خطأ: ${e.message}`).catch((e2) => console.error(e2)); }); continue; }
       if (!u.message) continue;
       queue = queue.then(() => handle(u.message)).catch((e) => { console.error(e); return say(u.message.chat.id, `خطأ: ${e.message}`).catch((e2) => console.error(e2)); });
     }

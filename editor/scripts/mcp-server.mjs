@@ -9,7 +9,8 @@ const API = `http://localhost:${PORT}/api/agent`;
 
 async function studio(body) {
   try {
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    // QABAS_PAGE: the studio tab this agent works for (set by the in-studio AI chat), so it never acts in another open tab
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(process.env.QABAS_PAGE ? { ...body, page: process.env.QABAS_PAGE } : body) });
     return await r.json();
   } catch (e) {
     return { ok: false, error: `Qabas Studio is not running on port ${PORT}. Start it with "npm run studio" (in qabas-studio/editor) and keep the browser tab open. (${e.message})` };

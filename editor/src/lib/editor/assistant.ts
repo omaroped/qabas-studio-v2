@@ -38,7 +38,7 @@ export async function sendToAssistant(text: string) {
   try {
     const res = await fetch('/api/assistant', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
-      body: JSON.stringify({ message: text, conversationId: S.getState().conversationId, stub: !!(window as unknown as { __qabasAgyStub?: boolean }).__qabasAgyStub }),
+      body: JSON.stringify({ message: text, conversationId: S.getState().conversationId, stub: !!(window as unknown as { __qabasAgyStub?: boolean }).__qabasAgyStub, page: (window as unknown as { __agentPage?: string }).__agentPage }), // the chat acts in THIS tab
     });
     if (!res.ok || !res.body) { const j = await res.json().catch(() => ({})); patch((m) => ({ ...m, error: j.error ?? `Error ${res.status}` })); return; }
     const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';

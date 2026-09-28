@@ -13,10 +13,10 @@ export const ALLOW_RULE = `mcp(${SERVER_NAME}/*)`;
 const ROOT = process.cwd();
 
 /** Folder agy runs in, with the MCP config pointing at this studio. */
-export function agyWorkspace(port: string): string {
+export function agyWorkspace(port: string, page?: string): string {
   const dir = ensureDir(path.join(loadConfig().dataDir, 'agy-workspace'));
   ensureDir(path.join(dir, '.agents'));
-  const cfg = { mcpServers: { [SERVER_NAME]: { command: process.execPath, args: [path.join(ROOT, 'scripts', 'mcp-server.mjs')], env: { QABAS_PORT: port } } } };
+  const cfg = { mcpServers: { [SERVER_NAME]: { command: process.execPath, args: [path.join(ROOT, 'scripts', 'mcp-server.mjs')], env: { QABAS_PORT: port, ...(page ? { QABAS_PAGE: page } : {}) } } } }; // QABAS_PAGE: the tab the chat was typed in
   const file = path.join(dir, '.agents', 'mcp_config.json');
   const text = JSON.stringify(cfg, null, 2);
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);

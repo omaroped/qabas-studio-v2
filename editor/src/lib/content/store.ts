@@ -20,7 +20,7 @@ interface ContentState {
   importText: (raw: string) => Promise<{ ok: boolean; added: number; updated: number; errors: string[] }>;
   setStatus: (id: string, status: ReviewStatus) => Promise<void>;
   makePost: (id: string, opts?: { style?: string }) => Promise<{ postId: string; hidden: string[] } | null>;
-  restyle: (id: string) => Promise<{ postId: string; style: string } | null>;
+  restyle: (id: string, style?: string) => Promise<{ postId: string; style: string } | null>;
   makeDay: (day: number) => Promise<{ made: string[]; skipped: string[] }>;
   issues: (p: ContentPost) => ContentIssue[];
   setFilter: (patch: Partial<Pick<ContentState, 'day' | 'type' | 'search'>>) => void;
@@ -73,13 +73,13 @@ export const useContent = create<ContentState>((set, get) => ({
   },
 
   /** "Another style": the last post made from this content gets the next style, in place (Ctrl+Z brings the old one back). */
-  restyle: async (id) => {
+  restyle: async (id, styleWanted) => {
     const c = get().posts.find((p) => p.id === id);
     const postId = get().review[id]?.postIds.at(-1);
     const S = useEditorStore.getState();
     const post = postId ? S.posts.find((p) => p.id === postId) : undefined;
     if (!c || !post) return null;
-    const style = nextStyle(c, post.styleId);
+    const style = styleWanted ?? nextStyle(c, post.styleId); // a given style (the same one = re-fill after the content changed)
     S.selectPost(post.id);
     S.applyStyle(style);
     const styled = useEditorStore.getState().posts.find((p) => p.id === post.id)!;

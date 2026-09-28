@@ -24,13 +24,14 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const { message, conversationId, stub } = (await req.json()) as { message?: string; conversationId?: string | null; stub?: boolean };
+  const { message, conversationId, stub, page } = (await req.json()) as { message?: string; conversationId?: string | null; stub?: boolean; page?: string };
   if (!message?.trim()) return Response.json({ error: 'Empty message.' }, { status: 400 });
   if (g.__qabasAgy) return Response.json({ error: 'The assistant is still working on the last message.' }, { status: 409 });
 
   const cfg = loadConfig();
   const port = new URL(req.url).port || '8765';
-  const cwd = agyWorkspace(port);
+  const pageId = typeof page === 'string' && /^[\w-]{1,40}$/.test(page) ? page : undefined;
+  const cwd = agyWorkspace(port, pageId);
   const prompt = conversationId ? message.trim() : PREAMBLE + message.trim();
   // stub = the bundled stand-in used by the click test (a fixed script, never a command from the request)
   const [cmd, pre] = stub ? [process.execPath, [path.join(process.cwd(), 'scripts', 'agy-stub.mjs')]] : [cfg.agyCommand, [] as string[]];
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
       let child: ChildProcess;
       try {
         // stdin closed: agy waits forever on an open stdin pipe
-        child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, QABAS_PORT: port } });
+        child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, QABAS_PORT: port, ...(pageId ? { QABAS_PAGE: pageId } : {}) } });
       } catch (e) {
         send({ type: 'result', error: `Could not start "${cmd}": ${(e as Error).message}` }); finish(); return;
       }

@@ -53,6 +53,10 @@ export function applyQuoteToPost(post: Post, quote: QuoteItem, scholar?: Scholar
   const sArchive = scholar?.archiveLabel || (quote.scholarId === 'dr-nayef' ? 'NAYEF ARCHIVE • مركز ابن خلدون' : 'TAREFE ARCHIVE • دُرَرُ الطَّرِيفِي');
 
   const highlightedArabic = formatArabicQuoteWithHighlight(quote.arabic);
+  // the photo follows the scholar: when the quote is by someone else than the post showed, their photo comes with it
+  const sid = scholar?.id || quote.scholarId || 'al-tarefe';
+  const oldScholar = (targetPost.elements.find((e) => e.role === 'scholar') as { text?: string } | undefined)?.text;
+  const scholarChanged = oldScholar !== sNameAr;
 
   const updatedElements = targetPost.elements.map((el) => {
     const updated = { ...el } as AnyElement;
@@ -70,6 +74,8 @@ export function applyQuoteToPost(post: Post, quote: QuoteItem, scholar?: Scholar
       updated.text = sNameEn;
     } else if (updated.role === 'archive' && 'text' in updated) {
       updated.text = sArchive;
+    } else if (updated.type === 'image' && (updated.role === 'portrait' || /-default$/.test((updated as { src?: string }).src ?? '')) && scholarChanged) {
+      (updated as { src: string }).src = `/api/photos/file/${sid}-default`;
     }
     return updated;
   });

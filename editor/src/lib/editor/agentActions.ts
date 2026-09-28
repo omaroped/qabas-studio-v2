@@ -34,7 +34,7 @@ export const AGENT_ACTIONS: Record<string, string> = {
   content_import: '{ text } — import posts written by the content AI (its whole reply with ```json blocks, or JSON). Returns added/updated counts and parse errors.',
   content_list: '{ day?, type? } — list content-library posts with their review status, problems (errors block making a post) and made post ids.',
   content_make_post: '{ id } — make a designed post from content post id (e.g. "D001-P1"): its suggested style, every slot filled, highlight marked. Returns the new post id.',
-  content_restyle: '{ id } — give the last post made from content id the next style (in place; undo brings the old one back).',
+  content_restyle: '{ id, style? } — re-design the last post made from content id: the given style (the same style = re-fill after the content changed), or the next one; in place, undo brings the old one back.',
   content_make_day: '{ day } — make every post of a day that has no blocking problem.',
   content_caption: '{ id } — the ready-to-paste Instagram caption (hook, caption, question, source, hashtags).',
   layout_report: 'MEASURE the open post: every element\'s real box (ink of the text), px to each edge and to its nearest neighbours, font size, line count, contrast against the pixels really behind the text, visual weight (area × contrast), empty space %, balance point, hero element, alignment lines, type-scale ratios, safe-zone problems. Use it before and after changing a layout.',

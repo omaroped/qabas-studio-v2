@@ -43,7 +43,7 @@ export const CommandPalette: React.FC = () => {
   // Ctrl/⌘+K anywhere (also while typing in a field)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(!usePalette.getState().open); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setQ(''); setSel(0); setOpen(!usePalette.getState().open); }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -97,16 +97,18 @@ export const CommandPalette: React.FC = () => {
   useEffect(() => { listRef.current?.querySelector(`[data-idx="${sel}"]`)?.scrollIntoView({ block: 'nearest' }); }, [sel]);
 
   if (!open) return null;
-  const runAt = async (i: number) => { const it = shown[i]; if (!it) return; setOpen(false); await it.run(); };
+  // closing empties the box, so the switcher always opens clean
+  const close = () => { setOpen(false); setQ(''); setSel(0); };
+  const runAt = async (i: number) => { const it = shown[i]; if (!it) return; close(); await it.run(); };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(shown.length - 1, s + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
     else if (e.key === 'Enter') { e.preventDefault(); runAt(sel); }
-    else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
   };
 
   return (
-    <div data-testid="palette" className="fixed inset-0 z-[10050] bg-black/25 flex items-start justify-center pt-[12vh]" onPointerDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+    <div data-testid="palette" className="fixed inset-0 z-[10050] bg-black/25 flex items-start justify-center pt-[12vh]" onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="w-[560px] max-w-[92vw] rounded-xl bg-white shadow-2xl border border-[var(--studio-border)] overflow-hidden">
         <div className="flex items-center gap-2 px-3 border-b border-[var(--studio-border)]">
           <Search className="h-4 w-4 text-[var(--studio-muted)]" />

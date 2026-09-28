@@ -147,12 +147,12 @@ const RAW_PRESETS: StylePreset[] = [
     buildElements: (_f) => {
       const maroon = '#7B1E1E';
       return [
-        label({ x: 12, y: 6, text: 'WISDOM\nOF DAWN', color: maroon, textAlign: 'left', letterSpacing: 4, fontSize: 12, height: 6, zIndex: 2 }),
+        label({ x: 12, y: 6, role: 'topic-label', text: 'WISDOM\nOF DAWN', color: maroon, textAlign: 'left', letterSpacing: 4, fontSize: 12, height: 6, zIndex: 2 }),
         logo({ x: 88, y: 6, text: BRAND, color: maroon, fontFamily: '"Reem Kufi", sans-serif', fontSize: 18, zIndex: 2 }),
-        headline({ x: 50, y: 36, width: 86, text: 'الصَّبَاحُ', color: maroon, fontFamily: '"Aref Ruqaa", serif', fontSize: 140, fontWeight: 700, lineHeight: 1.2, zIndex: 3 }),
-        paragraph({ x: 50, y: 52, width: 76, height: 16, text: 'إِذَا أَقْبَلَ الصَّبَاحُ بَعْدَ لَيْلٍ طَوِيلٍ، عَادَتِ الرُّوحُ إِلَى أُنْسِهَا، وَاطْمَأَنَّ القَلْبُ إِلَى سَكِينَتِهِ.', color: maroon, fontFamily: '"Markazi Text", serif', fontSize: 34, textAlign: 'center', lineHeight: 1.9, zIndex: 3 }),
+        headline({ x: 50, y: 36, width: 86, role: 'quote', text: 'الصَّبَاحُ', color: maroon, fontFamily: '"Aref Ruqaa", serif', fontSize: 140, fontWeight: 700, lineHeight: 1.2, zIndex: 3 }),
+        paragraph({ x: 50, y: 52, width: 76, height: 16, role: 'body', text: 'إِذَا أَقْبَلَ الصَّبَاحُ بَعْدَ لَيْلٍ طَوِيلٍ، عَادَتِ الرُّوحُ إِلَى أُنْسِهَا، وَاطْمَأَنَّ القَلْبُ إِلَى سَكِينَتِهِ.', color: maroon, fontFamily: '"Markazi Text", serif', fontSize: 34, textAlign: 'center', lineHeight: 1.9, zIndex: 3 }),
         rule({ x: 50, y: 72, width: 50, height: 0.3, color: maroon, thickness: 1, zIndex: 2 }),
-        footer({ x: 50, y: 75, text: ATTR, color: maroon, fontFamily: '"thmanyah serif display", serif', letterSpacing: 0, fontSize: 22, zIndex: 3 }),
+        footer({ x: 50, y: 75, role: 'poet', text: ATTR, color: maroon, fontFamily: '"thmanyah serif display", serif', letterSpacing: 0, fontSize: 22, zIndex: 3 }),
         footer({ x: 14, y: 96, text: '© QABAS 2026', color: maroon, textAlign: 'left', letterSpacing: 3, zIndex: 2 }),
       ];
     },

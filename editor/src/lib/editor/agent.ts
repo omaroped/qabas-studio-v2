@@ -170,7 +170,7 @@ async function run(action: string, a: Args): Promise<unknown> {
       if (errs.length) throw new Error(`Content ${a.id} has problems: ${errs.map((e) => e.message).join(' ')}`);
       const r = await useContent.getState().makePost(String(a.id)); await wait(300); return r;
     }
-    case 'content_restyle': { const C = useContent.getState(); if (!C.loaded) await C.fetch(); const r = await useContent.getState().restyle(String(a.id)); if (!r) throw new Error(`No post made yet from ${a.id}.`); await wait(300); return r; }
+    case 'content_restyle': { const C = useContent.getState(); if (!C.loaded) await C.fetch(); const r = await useContent.getState().restyle(String(a.id), a.style ? String(a.style) : undefined); if (!r) throw new Error(`No post made yet from ${a.id}.`); await wait(300); return r; }
     case 'content_make_day': { const C = useContent.getState(); if (!C.loaded) await C.fetch(); const r = await useContent.getState().makeDay(Number(a.day)); await wait(300); return r; }
     case 'content_caption': {
       const C = useContent.getState(); if (!C.loaded) await C.fetch();
@@ -232,7 +232,11 @@ async function run(action: string, a: Args): Promise<unknown> {
 
 let started = false;
 // this page's id for the agent bridge (a bot page gets it from its URL so the bot can address it)
-const PAGE_ID = typeof window === 'undefined' ? '' : new URLSearchParams(location.search).get('page') || Math.random().toString(36).slice(2, 10);
+const PAGE_ID = typeof window === 'undefined' ? '' : new URLSearchParams(location.search).get('page') || (() => {
+  // kept for this tab across reloads (sessionStorage is per tab), so an agent working with the tab still finds it
+  try { const id = sessionStorage.getItem('qabas-page') || Math.random().toString(36).slice(2, 10); sessionStorage.setItem('qabas-page', id); return id; }
+  catch (e) { console.error('No sessionStorage for the page id:', e); return Math.random().toString(36).slice(2, 10); }
+})();
 
 export function startAgentBridge() {
   if (started || typeof window === 'undefined') return;
