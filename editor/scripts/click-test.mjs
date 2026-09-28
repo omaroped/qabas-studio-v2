@@ -613,6 +613,44 @@ check('The same bayt made in all 11 content styles: bayt + poet in place, no sam
 // test content out of Omar's library again (kept in data/content/_removed.json, never deleted)
 await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...libIds, ...perStyle.map((x) => x.id)] }) });
 
+// ── Telegram bot, end to end, against a stand-in Telegram server (no real token needed) ──
+{
+  const http = await import('node:http');
+  const { spawn } = await import('node:child_process');
+  const sent = []; let served = false;
+  const bayt = 'كلاسيكي\nالسَّيْفُ أَصْدَقُ أَنْبَاءً مِنَ الكُتُبِ\nفِي حَدِّهِ الحَدُّ بَيْنَ ==الجِدِّ== وَاللَّعِبِ\n— أَبُو تَمَّام';
+  const fake = http.createServer(async (req, res) => {
+    const chunks = []; for await (const c of req) chunks.push(c); const body = Buffer.concat(chunks);
+    const method = req.url.split('/').pop();
+    const reply = (result) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, result })); };
+    if (method === 'getUpdates') {
+      if (served) return setTimeout(() => reply([]), 1000);
+      served = true;
+      return reply([
+        { update_id: 1, message: { message_id: 1, chat: { id: 7 }, from: { id: 7 }, text: 'hello' } },
+        { update_id: 2, message: { message_id: 2, chat: { id: 42 }, from: { id: 42 }, text: bayt } },
+      ]);
+    }
+    sent.push({ method, body });
+    reply({});
+  });
+  await new Promise((r) => fake.listen(8799, r));
+  const bot = spawn(process.execPath, [path.join(ROOT, 'scripts/telegram-bot.mjs')], { env: { ...process.env, TELEGRAM_BOT_TOKEN: 'test-token', TELEGRAM_ALLOWED_USER_IDS: '42', TELEGRAM_API_BASE: 'http://localhost:8799' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let botLog = ''; bot.stdout.on('data', (d) => (botLog += d)); bot.stderr.on('data', (d) => (botLog += d));
+  await waitFor(() => sent.some((x) => x.method === 'sendDocument') || sent.filter((x) => x.method === 'sendMessage').length >= 2, 60000);
+  bot.kill(); fake.close();
+  const refused = sent.find((x) => x.method === 'sendMessage' && JSON.parse(x.body).chat_id === 7);
+  const doc = sent.find((x) => x.method === 'sendDocument');
+  const pngAt = doc ? doc.body.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47])) : -1;
+  const w = pngAt >= 0 ? doc.body.readUInt32BE(pngAt + 16) : 0, h = pngAt >= 0 ? doc.body.readUInt32BE(pngAt + 20) : 0;
+  const tgPost = await post();
+  if (pngAt >= 0) fs.writeFileSync(`${SHOTS}/45-telegram-sent.png`, doc.body.subarray(pngAt));
+  check('Telegram bot: a stranger is refused; your bayt comes back as a 1080×1350 PNG file in the chosen style with the highlight',
+    refused && JSON.parse(refused.body).text.includes('private') && w === 1080 && h === 1350 && tgPost.styleId === 'hairline-classic' && tgPost.elements.find((e) => e.role === 'quote').text.includes('==الجِدِّ=='),
+    doc ? `${w}×${h} sent, style ${tgPost.styleId}` : `no file sent. bot log: ${botLog.slice(-300)} | sent: ${sent.map((x) => x.method + ':' + x.body.toString().slice(0, 120)).join(' ; ')}`);
+  await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [tgPost.content?.id].filter(Boolean) }) });
+}
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

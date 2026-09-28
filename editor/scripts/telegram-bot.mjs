@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+// Qabas Studio on Telegram: send a bayt, get the finished post image back.
+//   npm run telegram        (with the studio running: npm run studio)
+//
+// Setup (once, done by Omar — the token is never shown to or handled by anyone else):
+//   1. In Telegram, talk to @BotFather → /newbot → copy the token it gives you.
+//   2. Create the file  qabas-studio/editor/.env.local  with the line
+//        TELEGRAM_BOT_TOKEN=<the token>
+//   3. npm run telegram, then send any message to your bot: it answers with your Telegram id.
+//   4. Add that id to .env.local:   TELEGRAM_ALLOWED_USER_IDS=<your id>   and restart.
+// Only the ids in TELEGRAM_ALLOWED_USER_IDS can use the bot. .env.local is ignored by git.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO } from './telegram-core.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PREFS = path.join(ROOT, 'data', 'telegram.json');
+
+function loadEnv() {
+  const file = path.join(ROOT, '.env.local');
+  const env = {};
+  if (fs.existsSync(file)) for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const m = /^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+  return { ...env, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('TELEGRAM_'))) };
+}
+
+const env = loadEnv();
+const TOKEN = env.TELEGRAM_BOT_TOKEN;
+if (!TOKEN) {
+  console.error('No TELEGRAM_BOT_TOKEN. Create qabas-studio/editor/.env.local with the line TELEGRAM_BOT_TOKEN=<token from @BotFather> (see the top of this file).');
+  process.exit(1);
+}
+const ALLOWED = new Set(String(env.TELEGRAM_ALLOWED_USER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
+const BASE = env.TELEGRAM_API_BASE || 'https://api.telegram.org'; // overridden only by the click test's stand-in server
+const API = (method) => `${BASE}/bot${TOKEN}/${method}`; // never logged
+
+async function tg(method, body) {
+  const isForm = body instanceof FormData;
+  const r = await fetch(API(method), { method: 'POST', body: isForm ? body : JSON.stringify(body ?? {}), headers: isForm ? undefined : { 'Content-Type': 'application/json' } });
+  const j = await r.json();
+  if (!j.ok) throw new Error(`Telegram ${method}: ${j.description}`);
+  return j.result;
+}
+const say = (chat_id, text) => tg('sendMessage', { chat_id, text, disable_web_page_preview: true });
+
+async function sendFile(chat_id, file, caption) {
+  const form = new FormData();
+  form.append('chat_id', String(chat_id));
+  form.append('caption', caption);
+  form.append('document', new Blob([fs.readFileSync(file)], { type: 'image/png' }), path.basename(file)); // as a file: full quality, no Telegram compression
+  return tg('sendDocument', form);
+}
+
+const prefs = (() => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } })();
+const savePrefs = () => fs.writeFileSync(PREFS, JSON.stringify(prefs, null, 2));
+
+const HELP = `أرسل بيتًا وسأرسل لك التصميم جاهزًا.
+
+• سطران = صدر وعجز (أو سطر واحد بينهما « * »)
+• سطر يبدأ بـ «—» = اسم الشاعر
+• سطر يبدأ بـ «المصدر:» = المصدر
+• ضع الكلمة المظللة بين ==…== مثل: ==السَّيْفُ==
+• نص نثري (حكمة) يعمل أيضًا
+
+النمط: اكتبه في السطر الأول (مثل: ليلي) أو اختر نمطًا دائمًا بـ /style
+/styles — قائمة الأنماط
+/style ليلي — النمط الافتراضي`;
+
+// The studio's hands live in an open editor page. If none is open (you are away from the laptop),
+// the bot opens its own hidden one (Chrome via Playwright) and keeps it.
+let hiddenBrowser = null;
+async function ensureStudioTab() {
+  if (await studioConnected()) return true;
+  try { await fetch(STUDIO); } catch { return false; } // studio server not running
+  if (!hiddenBrowser) {
+    const { chromium } = await import('playwright');
+    const exe = process.env.CHROME_PATH || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
+    hiddenBrowser = await chromium.launch(exe ? { executablePath: exe } : {});
+    const page = await (await hiddenBrowser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    page.on('pageerror', (e) => console.error('Studio page error:', e.message));
+    await page.goto(STUDIO);
+    console.log('Opened a hidden studio page for the bot.');
+  }
+  for (let i = 0; i < 60; i++) { if (await studioConnected()) return true; await new Promise((r) => setTimeout(r, 500)); }
+  return false;
+}
+
+const aliasOf = (id) => Object.entries(STYLE_ALIASES).find(([, v]) => v === id)?.[0];
+
+async function handle(msg) {
+  const chat = msg.chat.id, user = String(msg.from?.id ?? '');
+  const text = (msg.text || msg.caption || '').trim();
+  if (!ALLOWED.size) return say(chat, `Your Telegram id is ${user}.\nAdd it to .env.local as TELEGRAM_ALLOWED_USER_IDS=${user} and restart the bot.`);
+  if (!ALLOWED.has(user)) { console.log(`Ignored a message from Telegram id ${user} (not allowed).`); return say(chat, 'This is a private bot.'); }
+  if (!text) return say(chat, 'أرسل النص كرسالة نصية.');
+  if (/^\/(start|help)/.test(text)) return say(chat, HELP);
+  if (/^\/styles/.test(text)) return say(chat, STYLES.map((s) => `• ${aliasOf(s) ?? ''} — ${s}`).join('\n'));
+  const st = /^\/style\s+(.+)$/.exec(text);
+  if (st) {
+    const want = st[1].trim(), id = STYLES.includes(want) ? want : STYLE_ALIASES[want];
+    if (!id) return say(chat, `لا أعرف هذا النمط. /styles للقائمة.`);
+    prefs[chat] = { ...(prefs[chat] || {}), style: id }; savePrefs();
+    return say(chat, `النمط الافتراضي الآن: ${aliasOf(id) ?? id} (${id})`);
+  }
+  if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب. شغّل npm run studio ثم أعد الإرسال.');
+  await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {});
+  const r = await makeFromText(text, { defaultStyle: prefs[chat]?.style });
+  if (!r.ok) return say(chat, `لم أصدّر الصورة — ${r.postId ? 'المنشور محفوظ في الاستوديو لتعدّله' : 'لم يُصنع منشور'}:\n• ${r.issues.join('\n• ')}`);
+  const m = parseMessage(text);
+  return sendFile(chat, r.file, `${aliasOf(r.style) ?? r.style}${m.poet ? ' · ' + m.poet : ''}`);
+}
+
+// one job at a time: there is one studio page
+let queue = Promise.resolve();
+let offset = 0;
+console.log(`Qabas Studio Telegram bot is running (studio: ${STUDIO}). ${ALLOWED.size ? `Allowed ids: ${[...ALLOWED].join(', ')}` : 'No allowed ids yet: message the bot to get yours.'}`);
+if (!(await ensureStudioTab())) console.log('Note: the studio server is not running yet. Start it with npm run studio.');
+for (;;) {
+  try {
+    const updates = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message'] });
+    for (const u of updates) {
+      offset = u.update_id + 1;
+      if (!u.message) continue;
+      queue = queue.then(() => handle(u.message)).catch((e) => { console.error(e); return say(u.message.chat.id, `خطأ: ${e.message}`).catch((e2) => console.error(e2)); });
+    }
+  } catch (e) {
+    console.error('Polling error (retrying in 5 s):', e.message);
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+}

@@ -4,3 +4,5 @@ editor/data/
 editor/next-env.d.ts
 shots/
 *.log
+.env*.local
+editor/.env*
