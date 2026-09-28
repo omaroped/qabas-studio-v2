@@ -161,3 +161,15 @@ rule breaks: 6 API routes use GLM's z-ai key, Google Fonts, a git-push endpoint 
   QA 'checking' state; agent bridge ack/proceed (frozen tabs skipped, busy tabs kept); lazy memoized previews
   (Posts 9 s → 0.3 s with 268 posts); click test cleans up its own posts. Click test 55/55.
   Omar's content database (46 days, 230 posts) imported into data/content/library.json — needs his review.
+
+## STATUS — Stage 6 Moving around the studio (2026-09-28) — click test 60/60
+- Switching style keeps your words (`lib/editor/carryText.ts`): main text, poet, theme/heading/body/meta move into the
+  new layout; sample-only slots and sample scholar photos hidden; untouched posts show the new sample.
+- Style picker: search (EN/AR), chips (Poetry, Quote, Word, Question, With photo, Dark, Carousel, Profile picture),
+  2-column lazy grid whose previews show YOUR text. Posts panel: grid, newest first, search, PageUp/PageDown.
+- Canvas: backdrops (frames, empty panels, full-page photos) let clicks through; Ctrl+click walks down the layers.
+- Top bar fits at 1280/1440/1920 (icon formats, compact Add). Ctrl+K quick switcher (`CommandPalette.tsx`).
+- Agent bridge: pages register with ids; commands go to the named page / last-focused tab; the Telegram bot talks only
+  to its own hidden page (`?agentTab=bot&page=…`). Post id = file name (book.json duplicate fixed).
+- Click test restores Omar's profile look at the end (also on crash) and moves its posts to data/_to_delete/.
+- Known: Next dev "1 Issue" badge = an occasional 404 console error I could not reproduce yet.
