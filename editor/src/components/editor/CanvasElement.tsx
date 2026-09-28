@@ -114,6 +114,7 @@ export const CanvasElement: React.FC<Props> = ({
 
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (editing) return;
+    if (document.querySelector('[data-testid="palette"]')) return; // the Ctrl+K switcher is open
     if (!selected) return;
     // nudge 2px (Shift: 20px) of the real 1080px canvas, stored as %
     const px = e.shiftKey ? 20 : 2, sx = (px / canvasW) * 100, sy = (px / canvasH) * 100;

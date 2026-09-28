@@ -9,6 +9,7 @@ import { LeftRail } from './LeftRail';
 import { PostsPanel, StylesPanel, QuotesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
 import { ContentPanel } from './ContentPanel';
+import { CommandPalette } from './CommandPalette';
 import { TopBar } from './TopBar';
 import { Canvas } from './Canvas';
 import { Inspector } from './Inspector';
@@ -48,6 +49,7 @@ export const Editor: React.FC = () => {
       <ShortcutsOverlay />
       <ProfileGrid />
       <AssistantPanel />
+      <CommandPalette />
     </div>
     </DirectionProvider>
   );

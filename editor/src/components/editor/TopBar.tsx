@@ -7,8 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   Undo2, Redo2, ZoomIn, ZoomOut, Square, Maximize, RectangleHorizontal, RectangleVertical,
   Download, Plus, LayoutGrid, Eye, AlertTriangle, Keyboard,
-  CircleUser, Smartphone, Film,
+  CircleUser, Smartphone, Film, Search,
 } from 'lucide-react';
+import { usePalette } from './CommandPalette';
 import { useEditorStore, ZoomMode } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, PostFormat, AnyElement } from '@/lib/editor/types';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot } from '@/lib/editor/elements';
@@ -129,8 +130,16 @@ export const TopBar: React.FC = () => {
           </Select>
         </div>
 
-        {/* Right: undo/redo, zoom, safe-area, render */}
+        {/* Right: quick switcher, undo/redo, zoom, safe-area, render */}
         <div className="flex items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button data-testid="open-palette" variant="ghost" size="sm" className="h-8 px-2 gap-1.5 text-[var(--studio-muted)]" onClick={() => usePalette.getState().setOpen(true)}>
+                <Search className="h-4 w-4" /><kbd className="hidden xl:inline text-[10px] border border-[var(--studio-border)] rounded px-1">Ctrl K</kbd>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t('Find anything (Ctrl+K)')}</TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={undo} disabled={!canUndo}><Undo2 className="h-4 w-4" /></Button>

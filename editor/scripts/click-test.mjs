@@ -19,6 +19,19 @@ async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now()
 // posts that exist before the test: everything else was made by the test and is moved to data/_to_delete/ at the end
 const postsBefore = new Set(fs.existsSync(path.join(DATA, 'posts')) ? fs.readdirSync(path.join(DATA, 'posts')).map((f) => f.replace(/\.json$/, '')) : []);
 await p.goto('http://localhost:8765', { waitUntil: 'load' }); await waitFor(() => p.evaluate(() => window.__studio?.getState().posts.length > 0), 20000); await p.waitForTimeout(1500);
+// Omar's profile look (applies to all his posts): the preset steps change it, so it is put back at the end
+const profileBefore = await p.evaluate(() => window.__studio.getState().activePresetId);
+// put Omar's profile look back (the preset steps change it for every post that follows the profile) — also if the test crashes
+async function restoreProfile() {
+  if ((await p.evaluate(() => window.__studio.getState().activePresetId)) === profileBefore) return;
+  await p.evaluate((id) => window.__studio.getState().setActivePreset(id), profileBefore); await p.waitForTimeout(4000);
+  console.log(`   profile look restored to ${profileBefore ?? 'style colours'}`);
+}
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, async (e) => {
+  console.error(e);
+  try { await restoreProfile(); } catch (e2) { console.error('Could not restore the profile look:', e2); }
+  process.exit(1);
+});
 // this test tab is the active one: agent commands come here (not to another open studio tab)
 await waitFor(() => p.evaluate(() => !!window.__agentPage));
 await p.evaluate(() => fetch('/api/agent/focus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: window.__agentPage }) }));
@@ -640,6 +653,27 @@ check('Layout report measures what is really behind the text: dark ink on the da
   await p.keyboard.press('Escape');
 }
 
+// ── Ctrl+K quick switcher: jump to a style (keeps your words), a post, a panel, an action ──
+{
+  await agent('new_post', { style: 'hairline-classic', format: 'feed' }); await settle(600);
+  await agent('set_text', { type: 'verse', text: 'بَيْتُ المُفْتَاحِ الأَوَّلُ\nوَالسَّطْرُ الثَّانِي' }); await settle(300);
+  const target = (await post()).id;
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Control+k'); await waitFor(() => p.evaluate(() => document.activeElement?.dataset?.testid === 'palette-input'));
+  await p.keyboard.type('ليلي'); await settle(300); // Arabic name: الأرشيف الليلي
+  const first = await p.locator('[data-testid^="palette-item-"]').first().getAttribute('data-testid');
+  await p.keyboard.press('Enter'); await settle(1200);
+  const styled = await post();
+  await p.keyboard.press('Control+k'); await waitFor(() => p.evaluate(() => document.activeElement?.dataset?.testid === 'palette-input')); await p.keyboard.type('panel content'); await settle(300); await p.keyboard.press('Enter'); await settle(500);
+  const dock = await p.evaluate(() => window.__studio.getState().leftDock);
+  await agent('new_post', { style: 'hairline-classic', format: 'feed' }); await settle(600);
+  await p.keyboard.press('Control+k'); await waitFor(() => p.evaluate(() => document.activeElement?.dataset?.testid === 'palette-input')); await p.keyboard.type('المفتاح الاول'); await settle(400); await p.keyboard.press('Enter'); await settle(600); // no tashkeel, plain alef
+  const back = (await post()).id;
+  check('Ctrl+K: typing «ليلي» + Enter applies Night Archive keeping your bayt; "panel content" opens the Content panel; typing words of a post (no tashkeel) opens it',
+    first === 'palette-item-s-night-archive' && styled.styleId === 'night-archive' && styled.elements.some((e) => !e.hidden && e.text?.includes('المُفْتَاحِ')) && dock === 'content' && back === target,
+    `first ${first}, style ${styled.styleId}, dock ${dock}, post found ${back === target}`);
+}
+
 // ── Content library: paste the content AI's reply → check → make designed posts ──
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8765' });
 const SAMPLE_WORDS = /عَلى قَدْرِ|المُتَنَبِّي|ابْنُ الرُّومِيّ|طَوَاهُ|IBN AL-RUMI|BAGHDAD|MELBOURNE|ON SOLITUDE|الوَحْدَةُ|الصَّبَاحُ|صَبَاحٍ|رِثَاءُ|رِثَـاءُ|حَاسُوبٌ|مَتَى آخِرَ|النُّورُ|ضِيَاءٌ|يَنْشَرُ الخَيْرُ|BIOCOMPUTING|فِي تَشْرِيحِ|إِنَّ ==الصَّمْتَ==/;
@@ -813,6 +847,7 @@ await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 
 }
 
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
+await restoreProfile();
 // tidy up: the posts this run made go to data/_to_delete/ (moved, never deleted), so Omar's post list stays his
 const made = await p.evaluate((before) => window.__studio.getState().posts.map((x) => x.id).filter((id) => !before.includes(id)), [...postsBefore]);
 for (const id of made) await p.evaluate((id) => window.__studio.getState().deletePost(id), id);

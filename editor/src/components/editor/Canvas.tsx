@@ -68,6 +68,7 @@ export const Canvas: React.FC = () => {
       // ignore when typing in an input/textarea/contenteditable
       const target = e.target as HTMLElement;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (document.querySelector('[data-testid="palette"]')) return; // the Ctrl+K switcher is open: its keys are its own
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
       else if (e.key === 'Escape') { selectElement(null); setEditingId(null); setContextMenu(null); }
