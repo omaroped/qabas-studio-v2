@@ -4,11 +4,12 @@ import React from 'react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEditorStore, LeftDock } from '@/lib/editor/store';
 import { useT, useLang } from '@/lib/i18n';
-import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote } from 'lucide-react';
+import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen } from 'lucide-react';
 
 const ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
   { id: 'posts', icon: <FileText className="h-4 w-4" />, label: 'Posts' },
   { id: 'styles', icon: <LayoutTemplate className="h-4 w-4" />, label: 'Styles' },
+  { id: 'content', icon: <BookOpen className="h-4 w-4" />, label: 'Content' },
   { id: 'quotes', icon: <Quote className="h-4 w-4" />, label: 'Quotes' },
   { id: 'presets', icon: <Palette className="h-4 w-4" />, label: 'Profile look (presets)' },
   { id: 'layers', icon: <Layers className="h-4 w-4" />, label: 'Layers' },

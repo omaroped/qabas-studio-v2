@@ -547,6 +547,72 @@ check('Layout report measures what is really behind the text: dark ink on the da
   qaDark.some((m) => m.includes('can hardly be seen')) && bayDark.contrast < 1.5 && qaOwn.length === 0 && bay.contrast > 7 && rep.hero.id === bay.id && bgImg.decorative && bay.fontSizePx > 40 && bay.lines === 2 && rep.emptySpacePct > 50,
   `dark look: bayt ${bayDark.contrast}:1 (${bayDark.textColor} on ${bayDark.backgroundColor}), errors ${qaDark.length}; own colours: bayt ${bay.contrast}:1, ${bay.fontSizePx}px, ${bay.lines} lines, hero ${rep.hero.name}, empty ${rep.emptySpacePct}%`);
 
+// ── Content library: paste the content AI's reply → check → make designed posts ──
+await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8765' });
+const SAMPLE_WORDS = /عَلى قَدْرِ|المُتَنَبِّي|ابْنُ الرُّومِيّ|طَوَاهُ|IBN AL-RUMI|BAGHDAD|MELBOURNE|ON SOLITUDE|الوَحْدَةُ|الصَّبَاحُ|صَبَاحٍ|رِثَاءُ|رِثَـاءُ|حَاسُوبٌ|مَتَى آخِرَ|النُّورُ|ضِيَاءٌ|يَنْشَرُ الخَيْرُ|BIOCOMPUTING|فِي تَشْرِيحِ|إِنَّ ==الصَّمْتَ==/;
+const visibleText = (po) => po.elements.filter((e) => !e.hidden && typeof e.text === 'string').map((e) => e.text).join(' | ');
+await p.evaluate(() => window.__studio.getState().setLeftDock('content')); await settle(800);
+if (!(await p.getByTestId('content-paste').isVisible().catch(() => false))) { await p.getByTestId('content-toggle-import').click(); await settle(300); }
+await p.getByTestId('content-paste').fill(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/content-sample.md'), 'utf8'));
+await p.getByTestId('content-import').click();
+await waitFor(() => p.getByTestId('content-card-TEST-D001-P1').isVisible());
+const libIds = JSON.parse(fs.readFileSync(`${DATA}/content/library.json`, 'utf8')).posts.map((x) => x.id).filter((id) => id.startsWith('TEST-D'));
+const badIssues = (await p.getByTestId('content-issues-TEST-D002-P1').textContent()) || '';
+const badDisabled = await p.getByTestId('content-make-TEST-D002-P1').isDisabled();
+await p.screenshot({ path: `${SHOTS}/42-content-panel.png` });
+check('Content import: the AI reply (text + ```json blocks) is read and saved to data/content/library.json; a broken post is flagged and cannot be made',
+  libIds.length === 5 && badDisabled && badIssues.includes('not in the text') && badIssues.includes('ajuz'), `${libIds.length} posts saved; broken one: ${badIssues.slice(0, 110)}`);
+
+await p.getByTestId('content-make-TEST-D001-P1').click();
+await waitFor(async () => (await post())?.content?.id === 'TEST-D001-P1'); await settle(2000);
+const madeB = await post();
+const shownB = visibleText(madeB);
+const qaMadeB = await qa();
+const revB = JSON.parse(fs.readFileSync(`${DATA}/content/review.json`, 'utf8'))['TEST-D001-P1'];
+const onDiskB = await waitFor(() => fs.existsSync(`${DATA}/posts/${madeB.id}.json`) && disk(madeB.id).content?.id === 'TEST-D001-P1');
+await snap('43-content-bayt-night-archive');
+check('Make post: the bayt goes into Night Archive (own colours) with the highlight marked, poet + theme + day filled, no sample text left, QA 0 errors, linked both ways',
+  madeB.styleId === 'night-archive' && madeB.elements.find((e) => e.role === 'quote').text.includes('==السَّيْفُ==') && madeB.elements.find((e) => e.role === 'poet').text.includes('أَبُو تَمَّام')
+  && shownB.includes('DAY 001') && shownB.includes('عَمُّورِيَّةَ') && !SAMPLE_WORDS.test(shownB) && qaMadeB.length === 0 && revB?.postIds.includes(madeB.id) && onDiskB,
+  `QA errors ${qaMadeB.length} ${qaMadeB[0] || ''}; shown: ${shownB.slice(0, 90)}`);
+
+await p.getByTestId('content-caption-TEST-D001-P1').click(); await settle(500);
+const clip = await p.evaluate(() => navigator.clipboard.readText());
+check('Caption button copies the ready Instagram caption (hook, caption, question, source, hashtags)',
+  clip.startsWith('بيتٌ قيل يوم فتح عمّورية') && clip.includes('متى صدّقك') && clip.includes('المصدر: ديوان أبي تمام') && clip.includes('#أبو_تمام'), clip.slice(0, 60).replace(/\n/g, ' / '));
+
+// the word post (coral glossary) and the story post (story format) through the agent API
+const kal = (await agent('content_make_post', { id: 'TEST-D001-P2' })).result; await settle(1500);
+const kalPost = await post();
+const kalQA = (await agent('qa')).result.issues.filter((i) => i.severity === 'error');
+const sto = (await agent('content_make_post', { id: 'TEST-D001-S1' })).result; await settle(1500);
+const stoPost = await post();
+const stoQA = (await agent('qa')).result.issues.filter((i) => i.severity === 'error');
+check('Word post: heading *word*:, meaning, shahid with the word highlighted; story post: story format with the ayah and its reference — both QA 0 errors',
+  kalPost.styleId === 'coral-glossary' && kalPost.elements.find((e) => e.role === 'heading').text === '*الجِدّ*:' && kalPost.elements.find((e) => e.role === 'body').text.startsWith('الاجتهاد')
+  && kalPost.elements.find((e) => e.role === 'quote').text.includes('==الجِدِّ==') && !SAMPLE_WORDS.test(visibleText(kalPost)) && kalQA.length === 0
+  && stoPost.format === 'story' && visibleText(stoPost).includes('زِدْنِي') && visibleText(stoPost).includes('طه') && !SAMPLE_WORDS.test(visibleText(stoPost)) && stoQA.length === 0,
+  `word QA ${kalQA.length} ${kalQA[0]?.message || ''}; story QA ${stoQA.length} ${stoQA[0]?.message || ''}; hidden ${JSON.stringify(kal?.hidden)} / ${JSON.stringify(sto?.hidden)}`);
+
+// every style the content prompt may suggest: the same bayt, no sample text left, QA 0 errors
+const STYLES = ['night-archive', 'hairline-classic', 'highlighter-quote', 'coral-glossary', 'explainer-bayt', 'calligraphic-watermark', 'reflection-question', 'panel-card', 'carousel-cover', 'cinematic-midnight', 'luxury-parchment'];
+const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/content-sample.md'), 'utf8').match(/```json\s*([\s\S]*?)```/)[1]).posts[0];
+const perStyle = STYLES.map((st) => ({ ...base, id: `TEST-S-${st}`, day: 1, theme: 'العزيمة', style_hint: st }));
+await agent('content_import', { text: JSON.stringify({ day: 1, theme: 'العزيمة', posts: perStyle }) });
+const styleFails = [];
+for (const st of STYLES) {
+  await agent('content_make_post', { id: `TEST-S-${st}` }); await settle(1200);
+  const po = await post(); const shown = visibleText(po);
+  const errs = (await agent('qa')).result.issues.filter((i) => i.severity === 'error').map((i) => i.message);
+  if (po.elements.some((e) => e.type === 'image' && !e.hidden && /-default$/.test(e.src || ''))) styleFails.push(`${st}: a sample scholar photo is shown`);
+  if (po.styleId !== st || !shown.includes('السَّيْفُ') || !shown.includes('أَبُو تَمَّام') || SAMPLE_WORDS.test(shown) || errs.length) styleFails.push(`${st}: ${errs[0] || (SAMPLE_WORDS.test(shown) ? 'sample text left: ' + shown.match(SAMPLE_WORDS)[0] : 'text missing')}`);
+  await snap(`44-content-style-${st}`);
+}
+check('The same bayt made in all 11 content styles: bayt + poet in place, no sample text left anywhere, QA 0 errors', styleFails.length === 0, styleFails.join(' ; ') || '11/11');
+
+// test content out of Omar's library again (kept in data/content/_removed.json, never deleted)
+await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...libIds, ...perStyle.map((x) => x.id)] }) });
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

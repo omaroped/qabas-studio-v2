@@ -8,6 +8,7 @@ import { useLang } from '@/lib/i18n';
 import { LeftRail } from './LeftRail';
 import { PostsPanel, StylesPanel, QuotesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
+import { ContentPanel } from './ContentPanel';
 import { TopBar } from './TopBar';
 import { Canvas } from './Canvas';
 import { Inspector } from './Inspector';
@@ -33,6 +34,7 @@ export const Editor: React.FC = () => {
           <aside className="w-[260px] shrink-0 border-e border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
             {leftDock === 'posts' && <PostsPanel />}
             {leftDock === 'styles' && <StylesPanel />}
+            {leftDock === 'content' && <ContentPanel />}
             {leftDock === 'quotes' && <QuotesPanel />}
             {leftDock === 'presets' && <PresetsPanel />}
             {leftDock === 'layers' && <LayersPanel />}

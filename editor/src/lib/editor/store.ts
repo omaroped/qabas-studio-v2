@@ -15,7 +15,7 @@ import { useTaste, orderFavorites } from './taste';
 
 import { applyQuoteToPost, QuoteItem, ScholarInfo } from './quotes';
 
-export type LeftDock = 'posts' | 'styles' | 'quotes' | 'presets' | 'render' | 'layers';
+export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'presets' | 'render' | 'layers';
 export type ZoomMode = 'fit' | '50' | '100';
 
 interface EditorState {
@@ -213,8 +213,8 @@ export const useEditorStore = create<EditorState>()(
 
       newPost: (styleId = 'hairline-classic', format = 'feed') => {
         const style = styleById(styleId);
-        const base = dropHidden({ ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now(), followProfile: true });
-        const active = presetById(get().activePresetId);
+        const base = dropHidden({ ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now(), followProfile: !style.keepsOwnLook });
+        const active = style.keepsOwnLook ? null : presetById(get().activePresetId);
         const post = active ? withLook(base, active, fontsAvail()) : base;
         if (active) setTimeout(() => guardFonts([{ before: base, after: post }]), 0);
         set((s) => ({ posts: [...s.posts, post], currentPostId: post.id, selectedElementId: null, undoStack: { ...s.undoStack, [post.id]: [] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
@@ -270,9 +270,11 @@ export const useEditorStore = create<EditorState>()(
         const prev = snapshot(post);
         const tex = textureById(style.defaultTextureId);
         const textureConfig: TextureConfig = { tint: tex.defaultTint, intensity: tex.defaultIntensity, scale: tex.defaultScale, blend: tex.defaultBlend };
-        const fresh: Post = dropHidden({ ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: style.buildElements(post.format), presetId: null });
+        // styles built around their own colours never take the profile look; leaving one goes back to following the profile
+        const followProfile = style.keepsOwnLook ? false : styleById(post.styleId).keepsOwnLook ? true : post.followProfile;
+        const fresh: Post = dropHidden({ ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: style.buildElements(post.format), presetId: null, followProfile });
         // keep the post's look: the profile preset (or its own override) is applied on top of the new layout
-        const look = post.followProfile === false ? presetById(post.presetId) : presetById(get().activePresetId);
+        const look = style.keepsOwnLook ? null : followProfile === false ? presetById(post.presetId) : presetById(get().activePresetId);
         const next = look ? withLook(fresh, look, fontsAvail()) : fresh;
         if (look) setTimeout(() => guardFonts([{ before: fresh, after: next }]), 0);
         set((s) => ({
@@ -329,7 +331,7 @@ export const useEditorStore = create<EditorState>()(
         set((s) => {
           const undoStack = { ...s.undoStack };
           const posts = s.posts.map((p) => {
-            if (p.followProfile === false) return p; // this post keeps its own look
+            if (p.followProfile === false || styleById(p.styleId).keepsOwnLook) return p; // this post keeps its own look
             undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)];
             const after = withLook(p, preset, avail);
             pairs.push({ before: p, after });

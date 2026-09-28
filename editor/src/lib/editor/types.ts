@@ -33,7 +33,13 @@ export type ElementRole =
   | 'location-label'
   | 'poet'
   | 'theme'
-  | 'seal-caption';
+  | 'seal-caption'
+  | 'heading'        // imported content: title / the word being explained
+  | 'body'           // imported content: meaning / explanation
+  | 'ajuz'           // second hemistich when a style shows it separately
+  | 'meta'           // small details line (metre, era)
+  | 'topic-label'    // small Latin topic label
+  | 'slide-counter'; // "[ 02 / 07 ]" on carousel slides
 
 export type TextAlign = 'right' | 'center' | 'left' | 'justify';
 export type BaytLayout = 'stacked' | 'side-by-side';
@@ -159,6 +165,7 @@ export interface Post {
   elements: AnyElement[];
   presetId?: string | null;   // profile preset whose look this post has (null = the style's own colours)
   followProfile?: boolean;    // false = this post keeps its own look when the profile preset changes
+  content?: { id: string; day: number; type: string }; // made from this content-library post (caption lives there)
 }
 
 export interface StylePreset {
@@ -172,6 +179,7 @@ export interface StylePreset {
   // Factory that builds default elements for this style on a given format
   buildElements: (format: PostFormat) => AnyElement[];
   notes?: string; // what doesn't match yet
+  keepsOwnLook?: boolean; // designed around its own colours (photo backgrounds, profile pictures): the profile look is not applied
 }
 
 export interface TexturePreset {

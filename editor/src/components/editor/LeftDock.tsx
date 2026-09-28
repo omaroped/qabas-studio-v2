@@ -385,7 +385,7 @@ export const RenderPanel: React.FC = () => {
 };
 
 // ─────────────────────────────── Shared header ───────────────────────────────
-const PanelHeader: React.FC<{ title: string; subtitle?: string; action?: React.ReactNode }> = ({ title, subtitle, action }) => (
+export const PanelHeader: React.FC<{ title: string; subtitle?: string; action?: React.ReactNode }> = ({ title, subtitle, action }) => (
   <div className="px-3 py-2.5 border-b border-[var(--studio-border)] flex items-center justify-between">
     <div>
       <div className="text-sm font-semibold">{title}</div>

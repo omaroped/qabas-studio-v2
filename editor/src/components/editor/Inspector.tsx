@@ -286,6 +286,12 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
                 <SelectItem value="poet">{tr('Poet')}</SelectItem>
                 <SelectItem value="theme">{tr('Theme line')}</SelectItem>
                 <SelectItem value="seal-caption">{tr('Seal caption')}</SelectItem>
+                <SelectItem value="heading">{tr('Heading')}</SelectItem>
+                <SelectItem value="body">{tr('Body')}</SelectItem>
+                <SelectItem value="ajuz">{tr('Second hemistich')}</SelectItem>
+                <SelectItem value="meta">{tr('Details line')}</SelectItem>
+                <SelectItem value="topic-label">{tr('Topic label')}</SelectItem>
+                <SelectItem value="slide-counter">{tr('Slide counter')}</SelectItem>
               </SelectContent>
             </Select>
           </Row>

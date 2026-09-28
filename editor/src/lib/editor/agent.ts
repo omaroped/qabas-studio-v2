@@ -12,6 +12,8 @@ import { applyMark, stripMarkers, MarkerKind } from './markers';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot } from './elements';
 import { exportCurrentPost } from './renderPng';
 import { measureLayout } from './layoutReport';
+import { useContent } from '../content/store';
+import { fullCaption } from '../content/content';
 import { AGENT_ACTIONS } from './agentActions';
 import { toast } from '@/hooks/use-toast';
 import { useAssistant } from './assistant';
@@ -154,6 +156,25 @@ async function run(action: string, a: Args): Promise<unknown> {
     }
     case 'undo': s.undo(); return {};
     case 'redo': s.redo(); return {};
+    case 'content_import': { const r = await useContent.getState().importText(String(a.text ?? '')); return r; }
+    case 'content_list': {
+      const C = useContent.getState(); if (!C.loaded) await C.fetch();
+      const { posts, review, issues } = useContent.getState();
+      return posts.filter((p) => (a.day == null || p.day === Number(a.day)) && (a.type == null || p.type === a.type))
+        .map((p) => ({ id: p.id, day: p.day, type: p.type, theme: p.theme, poet: p.poet, status: review[p.id]?.status ?? 'needs_checking', madePosts: review[p.id]?.postIds ?? [], issues: issues(p) }));
+    }
+    case 'content_make_post': {
+      const C = useContent.getState(); if (!C.loaded) await C.fetch();
+      const p = useContent.getState().posts.find((x) => x.id === a.id); if (!p) throw new Error(`No content post ${a.id}.`);
+      const errs = useContent.getState().issues(p).filter((i) => i.severity === 'error');
+      if (errs.length) throw new Error(`Content ${a.id} has problems: ${errs.map((e) => e.message).join(' ')}`);
+      const r = await useContent.getState().makePost(String(a.id)); await wait(300); return r;
+    }
+    case 'content_caption': {
+      const C = useContent.getState(); if (!C.loaded) await C.fetch();
+      const p = useContent.getState().posts.find((x) => x.id === a.id); if (!p) throw new Error(`No content post ${a.id}.`);
+      return { caption: fullCaption(p) };
+    }
     case 'layout_report': {
       const post = s.currentPost(), canvas = document.querySelector('.studio-canvas') as HTMLElement | null;
       if (!post || !canvas) throw new Error('No post is open.');
