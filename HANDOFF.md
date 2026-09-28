@@ -147,3 +147,8 @@ rule breaks: 6 API routes use GLM's z-ai key, Google Fonts, a git-push endpoint 
   recoloured to dark ink by the active profile look "Warm Paper & Ink" (fix for the user: Look → style colours).
 - NEXT (proposed, in order): #2 design rules from `design-grammar.json` checked one by one against Omar's real posts;
   #3 carousel (their SlidesPanel as a reference); #4 one undo per AI batch; #5 MediaPipe background removal; #6 research cards.
+- DONE (2026-09-28) content library (`src/lib/content/*`, `ContentPanel.tsx`, `/api/content`, data in `data/content/`):
+  paste the content AI's reply → checked → "Make post" fills the suggested style (all 11 content styles have role
+  slots; unused slots hidden; sample scholar photos hidden). Photo styles + avatars `keepsOwnLook`. Agent actions
+  content_import / content_list / content_make_post / content_caption. Test fixture `scripts/fixtures/content-sample.md`.
+  Tests now run with `CHROME_PATH=/usr/bin/google-chrome` (the Playwright browser cache was wiped on 2026-09-28).
