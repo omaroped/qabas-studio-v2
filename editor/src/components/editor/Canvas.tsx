@@ -5,6 +5,7 @@ import { useEditorStore } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
 import { textureById } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
+import { postsNewestFirst } from '@/lib/editor/postOrder';
 import { runQA, useQA, SAFE } from '@/lib/editor/qa';
 
 import { Guides } from '@/lib/editor/snap';
@@ -71,6 +72,12 @@ export const Canvas: React.FC = () => {
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
       else if (e.key === 'Escape') { selectElement(null); setEditingId(null); setContextMenu(null); }
       else if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); setShowShortcuts(!showShortcuts); }
+      else if (e.key === 'PageDown' || e.key === 'PageUp') { // next / previous post (newest first, like the Posts panel)
+        e.preventDefault();
+        const S = useEditorStore.getState(), order = postsNewestFirst(S.posts), i = order.findIndex((x) => x.id === S.currentPostId);
+        const next = order[Math.min(order.length - 1, Math.max(0, i + (e.key === 'PageDown' ? 1 : -1)))];
+        if (next && next.id !== S.currentPostId) S.selectPost(next.id);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

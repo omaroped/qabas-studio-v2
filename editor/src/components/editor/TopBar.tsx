@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   Undo2, Redo2, ZoomIn, ZoomOut, Square, Maximize, RectangleHorizontal, RectangleVertical,
   Download, Plus, LayoutGrid, Eye, AlertTriangle, Keyboard,
-  Circle,
+  CircleUser, Smartphone, Film,
 } from 'lucide-react';
 import { useEditorStore, ZoomMode } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, PostFormat, AnyElement } from '@/lib/editor/types';
@@ -24,9 +24,9 @@ const FORMAT_ICONS: Record<PostFormat, React.ReactNode> = {
   feed: <RectangleVertical className="h-3.5 w-3.5" />,
   grid: <LayoutGrid className="h-3.5 w-3.5" />,
   square: <Square className="h-3.5 w-3.5" />,
-  story: <RectangleHorizontal className="h-3.5 w-3.5" />,
-  reel: <RectangleHorizontal className="h-3.5 w-3.5" />,
-  avatar: <Circle className="h-3.5 w-3.5" />,
+  story: <Smartphone className="h-3.5 w-3.5" />,
+  reel: <Film className="h-3.5 w-3.5" />,
+  avatar: <CircleUser className="h-3.5 w-3.5" />,
 };
 
 export const TopBar: React.FC = () => {
@@ -91,10 +91,10 @@ export const TopBar: React.FC = () => {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <header className="h-12 shrink-0 border-b border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex items-center justify-between px-3 gap-3">
+      <header className="h-12 shrink-0 border-b border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex items-center justify-between px-3 gap-3 whitespace-nowrap overflow-hidden">
         {/* Left: format switcher */}
         <div className="flex items-center gap-1">
-          <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] me-2 hidden md:inline">{t('Format')}</span>
+          <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] me-2 hidden 2xl:inline">{t('Format')}</span>
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5">
             {(Object.keys(FORMAT_DIMENSIONS) as PostFormat[]).map((f) => (
               <Tooltip key={f}>
@@ -105,7 +105,7 @@ export const TopBar: React.FC = () => {
                     className={`h-7 px-2 rounded text-[11px] flex items-center gap-1.5 transition-colors ${post?.format === f ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}
                   >
                     {FORMAT_ICONS[f]}
-                    <span className="hidden lg:inline capitalize">{t(f.charAt(0).toUpperCase() + f.slice(1))}</span>
+                    <span className="hidden 2xl:inline capitalize">{t(f.charAt(0).toUpperCase() + f.slice(1))}</span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">{t(FORMAT_DIMENSIONS[f].label)}</TooltipContent>
@@ -117,9 +117,9 @@ export const TopBar: React.FC = () => {
         {/* Center: add element */}
         <div className="flex items-center gap-2">
           <Select onValueChange={(v) => onAdd(v as AnyElement['type'])}>
-            <SelectTrigger className="h-7 w-[130px] text-xs">
-              <Plus className="h-3.5 w-3.5 me-1" />
-              <SelectValue placeholder={t('Add element')} />
+            <SelectTrigger data-testid="add-element" className="h-7 w-auto gap-1 text-xs whitespace-nowrap" title={t('Add element')}>
+              <Plus className="h-3.5 w-3.5" />
+              <SelectValue placeholder={t('Add')} />
             </SelectTrigger>
             <SelectContent>
               {(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'rule', 'dots', 'seal', 'image'] as AnyElement['type'][]).map((t) => (

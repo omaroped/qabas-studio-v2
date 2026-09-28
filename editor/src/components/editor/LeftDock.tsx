@@ -17,43 +17,70 @@ import { StaticCanvas, LazyStaticCanvas } from './StaticCanvas';
 import { exportCurrentPost } from '@/lib/editor/renderPng';
 import { QAList } from './QAList';
 import { carryText, isUntouched } from '@/lib/editor/carryText';
+import { postsNewestFirst } from '@/lib/editor/postOrder';
 import { useQuotesStore, QuoteItem, QuoteStatus, ScholarInfo } from '@/lib/editor/quotes';
 
 
 // ─────────────────────────────── Posts ───────────────────────────────
+const postText = (p: Post) => p.elements.map((e) => ('text' in e ? (e as { text: string }).text : '')).join(' ').replace(/[ً-ٰٟ]/g, '');
+function ago(ts: number | undefined, t: ReturnType<typeof useT>): string {
+  if (!ts) return '';
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return t('now'); if (m < 60) return t('{n} min', { n: m });
+  const h = Math.round(m / 60); if (h < 24) return t('{n} h', { n: h });
+  return new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
 export const PostsPanel: React.FC = () => {
   const t = useT();
-  const ar = useLang((st) => st.lang) === 'ar';
   const posts = useEditorStore((s) => s.posts);
   const currentPostId = useEditorStore((s) => s.currentPostId);
   const selectPost = useEditorStore((s) => s.selectPost);
   const newPost = useEditorStore((s) => s.newPost);
   const deletePost = useEditorStore((s) => s.deletePost);
   const duplicatePost = useEditorStore((s) => s.duplicatePost);
+  const [q, setQ] = useState('');
+  const [oldest, setOldest] = useState(false);
+  const list = useMemo(() => {
+    const needle = q.trim().replace(/[ً-ٰٟ]/g, '').toLowerCase();
+    const l = postsNewestFirst(posts).filter((p) => !needle || `${p.title} ${postText(p)} ${p.styleId}`.toLowerCase().includes(needle));
+    return oldest ? l.reverse() : l;
+  }, [posts, q, oldest]);
+  // keep the open post in view (after PageUp / PageDown or a new post)
+  const listRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { listRef.current?.querySelector(`[data-post-card="${currentPostId}"]`)?.scrollIntoView({ block: 'nearest' }); }, [currentPostId]);
 
   return (
     <div className="h-full flex flex-col">
-      <PanelHeader title={t('Posts')} subtitle={plural('{n} document(s)', posts.length)} action={<Button data-testid="new-post" size="sm" variant="outline" className="h-7 text-xs" onClick={() => newPost()}><Plus className="h-3 w-3 me-1" /> {t('New')}</Button>} />
+      <PanelHeader title={t('Posts')} subtitle={q ? `${list.length} / ${posts.length}` : plural('{n} document(s)', posts.length)} action={<Button data-testid="new-post" size="sm" variant="outline" className="h-7 text-xs" onClick={() => newPost()}><Plus className="h-3 w-3 me-1" /> {t('New')}</Button>} />
+      <div className="px-3 pt-2.5 pb-2 flex gap-2 border-b border-[var(--studio-border)]">
+        <Input data-testid="posts-search" placeholder={t('Search posts…')} value={q} onChange={(e) => setQ(e.target.value)} className="h-7 text-xs flex-1" />
+        <button data-testid="posts-order" onClick={() => setOldest((o) => !o)} className="h-7 px-2 rounded-md border border-[var(--studio-border)] text-[11px] shrink-0" title={t('PageUp / PageDown: previous / next post')}>{oldest ? t('Oldest') : t('Newest')}</button>
+      </div>
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
-        <div className="p-3 space-y-2">
-          {posts.map((p) => (
-            <div key={p.id} className={`group rounded-lg border ${currentPostId === p.id ? 'border-black ring-1 ring-black/5' : 'border-[var(--studio-border)]'} overflow-hidden bg-white`}>
-              <button onClick={() => selectPost(p.id)} className="block w-full text-start">
-                <div className="aspect-[4/5] bg-[var(--studio-canvas-bg)] flex items-center justify-center overflow-hidden">
-                  <LazyStaticCanvas post={p} width={160} />
+        <div ref={listRef} className="p-3 grid grid-cols-2 gap-2.5">
+          {list.map((p) => (
+            <div key={p.id} data-post-card={p.id} className={`group relative rounded-lg border ${currentPostId === p.id ? 'border-black ring-2 ring-black/80' : 'border-[var(--studio-border)]'} overflow-hidden bg-white`}>
+              <button onClick={() => selectPost(p.id)} className="block w-full text-start" title={p.title}>
+                <div className="bg-[var(--studio-canvas-bg)] flex items-center justify-center overflow-hidden">
+                  <LazyStaticCanvas post={p} width={124} />
                 </div>
-                <div className="px-2 py-1.5 flex items-center justify-between">
-                  <span className="text-xs font-medium truncate" title={p.title}>{p.title}</span>
-                  <span className="text-[10px] text-[var(--studio-muted)] shrink-0 ms-1">{FORMAT_DIMENSIONS[p.format].label.split(' ')[0]}</span>
+                <div className="px-2 pt-1 pb-1.5">
+                  <div className="text-[11px] font-medium truncate" dir="auto">{p.title}</div>
+                  <div className="text-[9.5px] text-[var(--studio-muted)] flex items-center gap-1">
+                    <span>{FORMAT_DIMENSIONS[p.format].label.split(' ')[0]}</span>
+                    {p.content && <span className="px-1 rounded bg-amber-500/10 text-amber-900/80">{t('Day {n}', { n: p.content.day })}</span>}
+                    <span className="ms-auto">{ago(p.createdAt, t)}</span>
+                  </div>
                 </div>
               </button>
-              <div className="px-2 pb-1.5 flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <Button size="icon" variant="ghost" className="h-6 w-6" title={t('Duplicate post')} onClick={() => duplicatePost(p.id)}><Copy className="h-3 w-3" /></Button>
-                <Button size="icon" variant="ghost" className="h-6 w-6 text-rose-500" title={t('Delete post')} onClick={() => deletePost(p.id)}><Trash2 className="h-3 w-3" /></Button>
+              <div className="absolute top-1 end-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                <Button size="icon" variant="secondary" className="h-6 w-6 shadow-sm" title={t('Duplicate post')} onClick={() => duplicatePost(p.id)}><Copy className="h-3 w-3" /></Button>
+                <Button size="icon" variant="secondary" className="h-6 w-6 shadow-sm text-rose-600" title={t('Delete post')} onClick={() => deletePost(p.id)}><Trash2 className="h-3 w-3" /></Button>
               </div>
             </div>
           ))}
-          {posts.length === 0 && <div className="text-xs text-[var(--studio-muted)] text-center py-8">{t('No posts yet. Click "New" to start.')}</div>}
+          {list.length === 0 && <div className="col-span-2 text-xs text-[var(--studio-muted)] text-center py-8">{posts.length ? t('No post matches.') : t('No posts yet. Click "New" to start.')}</div>}
         </div>
       </ScrollArea>
     </div>

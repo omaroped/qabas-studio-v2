@@ -13,7 +13,14 @@ const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, '');
 export function listPosts(): unknown[] {
   const dir = postsDir();
   return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => {
-    try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return null; }
+    try {
+      const post = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+      // the file name is the post's id: a copied file with the same id inside (e.g. book.json made from
+      // book_intro_03.json) would otherwise be two posts with one id — they would overwrite each other
+      const id = f.replace(/\.json$/, '');
+      if (post && post.id !== id) post.id = id;
+      return post;
+    } catch (e) { console.error(`Could not read post ${f}:`, e); return null; }
   }).filter(Boolean).sort((a: any, b: any) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
 }
 

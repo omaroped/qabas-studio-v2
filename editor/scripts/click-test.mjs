@@ -597,6 +597,30 @@ check('Layout report measures what is really behind the text: dark ink on the da
     `search ${found}, avatars ${avatars}, preview has my text ${previewMine}, picked ${picked.styleId}`);
 }
 
+// ── Posts panel: newest first, search, PageUp/PageDown between posts; the top bar never overflows ──
+{
+  await agent('new_post', { style: 'hairline-classic', format: 'feed' }); await settle(600);
+  const tag = `زُمُرُّدِيَّةٌ${Date.now() % 100000}`; // a word no real post has
+  await agent('set_text', { type: 'verse', text: `قَصِيدَةُ ${tag}\nسَطْرٌ ثَانٍ` }); await settle(300);
+  const firstId = (await post()).id;
+  await agent('new_post', { style: 'hairline-classic', format: 'feed' }); await settle(600);
+  const secondId = (await post()).id;
+  await p.evaluate(() => window.__studio.getState().setLeftDock('posts')); await settle(800);
+  const topCard = await p.locator('[data-post-card]').first().getAttribute('data-post-card');
+  await p.getByTestId('posts-search').fill(tag.replace(/[\u064B-\u065F]/g, '')); await settle(600); // typed without tashkeel
+  const hits = await p.locator('[data-post-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-post-card')));
+  await p.getByTestId('posts-search').fill(''); await settle(300);
+  await p.locator('.studio-canvas').click({ position: { x: 5, y: 5 } }); // focus the canvas area, nothing selected
+  await p.keyboard.press('PageDown'); await settle(500);
+  const afterDown = (await post()).id;
+  await p.keyboard.press('PageUp'); await settle(500);
+  const afterUp = (await post()).id;
+  const overflow = await p.evaluate(() => { const h = document.querySelector('header'); return h.scrollWidth - h.clientWidth; });
+  check('Posts panel lists newest first and searches post text (tashkeel ignored); PageDown/PageUp move to the next/previous post; the top bar fits',
+    topCard === secondId && hits.length === 1 && hits[0] === firstId && afterDown === firstId && afterUp === secondId && overflow <= 0,
+    `top ${topCard === secondId}, search hits ${hits.length} (${hits.join(',')}; first ${firstId}, second ${secondId}), down→${afterDown === firstId}, up→${afterUp === secondId}, header overflow ${overflow}px`);
+}
+
 // ── Content library: paste the content AI's reply → check → make designed posts ──
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8765' });
 const SAMPLE_WORDS = /عَلى قَدْرِ|المُتَنَبِّي|ابْنُ الرُّومِيّ|طَوَاهُ|IBN AL-RUMI|BAGHDAD|MELBOURNE|ON SOLITUDE|الوَحْدَةُ|الصَّبَاحُ|صَبَاحٍ|رِثَاءُ|رِثَـاءُ|حَاسُوبٌ|مَتَى آخِرَ|النُّورُ|ضِيَاءٌ|يَنْشَرُ الخَيْرُ|BIOCOMPUTING|فِي تَشْرِيحِ|إِنَّ ==الصَّمْتَ==/;
