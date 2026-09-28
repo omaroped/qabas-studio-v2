@@ -81,23 +81,27 @@ const HELP = `أرسل بيتًا وسأرسل لك التصميم جاهزًا.
 /styles — قائمة الأنماط
 /style ليلي — النمط الافتراضي`;
 
-// The studio's hands live in an open editor page. If none is open (you are away from the laptop),
-// the bot opens its own hidden one (Chrome via Playwright) and keeps it.
+// The studio's hands live in an open editor page. The bot always opens its OWN hidden page (Chrome via
+// Playwright): a tab you left in the background, or a sleeping laptop tab, can be frozen by the browser and
+// would never answer. Commands go to the newest page, which is this one.
 let hiddenBrowser = null;
-async function ensureStudioTab() {
-  if (await studioConnected()) return true;
+async function openHiddenStudio() {
   try { await fetch(STUDIO); } catch { return false; } // studio server not running
-  if (!hiddenBrowser) {
-    const { chromium } = await import('playwright');
-    const exe = process.env.CHROME_PATH || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
-    hiddenBrowser = await chromium.launch(exe ? { executablePath: exe } : {});
-    const page = await (await hiddenBrowser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    page.on('pageerror', (e) => console.error('Studio page error:', e.message));
-    await page.goto(STUDIO);
-    console.log('Opened a hidden studio page for the bot.');
-  }
-  for (let i = 0; i < 60; i++) { if (await studioConnected()) return true; await new Promise((r) => setTimeout(r, 500)); }
-  return false;
+  if (hiddenBrowser) await hiddenBrowser.close().catch((e) => console.error('Closing the old hidden page:', e.message));
+  const { chromium } = await import('playwright');
+  const exe = process.env.CHROME_PATH || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
+  hiddenBrowser = await chromium.launch(exe ? { executablePath: exe } : {});
+  const page = await (await hiddenBrowser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  page.on('pageerror', (e) => console.error('Studio page error:', e.message));
+  await page.goto(STUDIO);
+  await page.waitForFunction(() => window.__studio?.getState().posts.length >= 0, null, { timeout: 60000 });
+  await page.waitForTimeout(1500); // let the page connect to the agent bridge
+  console.log('Opened the bot\'s own hidden studio page.');
+  return true;
+}
+async function ensureStudioTab() {
+  if (hiddenBrowser?.isConnected() && (await studioConnected())) return true;
+  return openHiddenStudio();
 }
 
 const aliasOf = (id) => Object.entries(STYLE_ALIASES).find(([, v]) => v === id)?.[0];
@@ -119,7 +123,14 @@ async function handle(msg) {
   }
   if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب. شغّل npm run studio ثم أعد الإرسال.');
   await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {});
-  const r = await makeFromText(text, { defaultStyle: prefs[chat]?.style });
+  let r;
+  try { r = await makeFromText(text, { defaultStyle: prefs[chat]?.style }); }
+  catch (e) {
+    if (!/did not answer|not open in a browser/.test(e.message)) throw e;
+    console.error('The studio page did not answer; reopening it and trying again.');
+    if (!(await openHiddenStudio())) return say(chat, 'الاستوديو لا يعمل على الحاسوب. شغّل npm run studio ثم أعد الإرسال.');
+    r = await makeFromText(text, { defaultStyle: prefs[chat]?.style });
+  }
   if (!r.ok) return say(chat, `لم أصدّر الصورة — ${r.postId ? 'المنشور محفوظ في الاستوديو لتعدّله' : 'لم يُصنع منشور'}:\n• ${r.issues.join('\n• ')}`);
   const m = parseMessage(text);
   return sendFile(chat, r.file, `${aliasOf(r.style) ?? r.style}${m.poet ? ' · ' + m.poet : ''}`);
