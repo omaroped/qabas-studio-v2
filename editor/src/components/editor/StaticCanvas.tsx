@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Post, FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
 import { textureById } from '@/lib/styles/textures';
 import { ElementContent } from './ElementContent';
@@ -12,18 +12,46 @@ interface Props {
   className?: string;
 }
 
+// Texture SVGs are expensive (a grain texture is thousands of dots): build each one once.
+const textureCache = new Map<string, string>();
+function textureUrl(post: Post, w: number, h: number): string {
+  const tc = post.textureConfig;
+  const key = `${post.textureId}|${w}|${h}|${tc.tint}|${tc.intensity}|${tc.scale}|${tc.blend}`;
+  let url = textureCache.get(key);
+  if (!url) {
+    url = `data:image/svg+xml;utf8,${encodeURIComponent(textureById(post.textureId).build(w, h, tc.tint, tc.intensity, tc.scale, tc.blend))}`;
+    if (textureCache.size > 200) textureCache.clear();
+    textureCache.set(key, url);
+  }
+  return url;
+}
+
+/** Draws the preview only once it scrolls near the view (long post lists stay fast); a same-size box until then. */
+export const LazyStaticCanvas: React.FC<Props> = (props) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  const dims = FORMAT_DIMENSIONS[props.post.format];
+  if (seen) return <StaticCanvas {...props} />;
+  return <div ref={ref} style={{ width: props.width, height: dims.h * (props.width / dims.w), background: props.post.palette.paper }} />;
+};
+
 // Renders a post at a given display width, scaled from native resolution.
-// Used by Styles gallery, Render preview, and Posts thumbnails.
-export const StaticCanvas: React.FC<Props> = ({ post, width, showTexture = true, className }) => {
+// Used by Styles gallery, Render preview, and Posts thumbnails. Memoized: an unchanged post is not redrawn.
+export const StaticCanvas: React.FC<Props> = React.memo(function StaticCanvas({ post, width, showTexture = true, className }) {
   const dims = FORMAT_DIMENSIONS[post.format];
   const scale = width / dims.w;
   const height = dims.h * scale;
   const nativeW = dims.w, nativeH = dims.h;
 
-  const tex = textureById(post.textureId);
   const tc = post.textureConfig;
-  const svgStr = tex.build(nativeW, nativeH, tc.tint, tc.intensity, tc.scale, tc.blend);
-  const svgDataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svgStr)}`;
+  const svgDataUrl = showTexture ? textureUrl(post, nativeW, nativeH) : '';
 
   const sorted = [...post.elements].sort((a, b) => a.zIndex - b.zIndex);
 
@@ -55,7 +83,7 @@ export const StaticCanvas: React.FC<Props> = ({ post, width, showTexture = true,
       </div>
     </div>
   );
-};
+});
 
 const StaticElement: React.FC<{ element: AnyElement; palette: Post['palette']; canvasW: number; canvasH: number }> = ({ element, palette, canvasW, canvasH }) => {
   if (element.hidden) return null;

@@ -1235,6 +1235,7 @@ export function normalizeLayout(elements: AnyElement[], format: PostFormat): Any
     if (e.textAlign === 'left' && e.x < 40 && !e.boxed) e.x = e.x + e.width / 2;
     if (e.textAlign === 'right' && e.x > 60 && !e.boxed) e.x = e.x - e.width / 2;
     if (!e.text) return e; // empty boxes are decorative panels
+    if (/[\u0600-\u06FF]/.test(e.text) && (e as { letterSpacing?: number }).letterSpacing) (e as { letterSpacing?: number }).letterSpacing = 0; // never track Arabic: it pulls joined letters apart
     e.width = Math.min(e.width, 100 - 2 * side);
     e.x = Math.min(Math.max(e.x, side + e.width / 2), 100 - side - e.width / 2);
     e.height = Math.min(e.height, 100 - top - bottom);

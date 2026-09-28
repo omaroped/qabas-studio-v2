@@ -16,6 +16,8 @@ const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 // poll a condition (the first run after starting the studio compiles pages/API routes on demand)
 async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch { /* not yet */ } await p.waitForTimeout(200); } return false; }
 
+// posts that exist before the test: everything else was made by the test and is moved to data/_to_delete/ at the end
+const postsBefore = new Set(fs.existsSync(path.join(DATA, 'posts')) ? fs.readdirSync(path.join(DATA, 'posts')).map((f) => f.replace(/\.json$/, '')) : []);
 await p.goto('http://localhost:8765', { waitUntil: 'load' }); await waitFor(() => p.evaluate(() => window.__studio?.getState().posts.length > 0), 20000); await p.waitForTimeout(1500);
 
 const canvas = () => p.locator('.studio-canvas');
@@ -23,7 +25,8 @@ const snap = async (name) => { const buf = await canvas().screenshot({ path: `${
 const post = () => p.evaluate(() => window.__studio.getState().currentPost());
 const disk = (id) => JSON.parse(fs.readFileSync(`${DATA}/posts/${id}.json`, 'utf8'));
 const settle = (ms = 900) => p.waitForTimeout(ms);
-const qa = () => p.evaluate(() => (window.__qa || []).filter((i) => i.severity === 'error').map((i) => i.message));
+// wait until the check of the current post has finished (checks on photo posts read the pixels and take a moment)
+const qa = async () => { await waitFor(() => p.evaluate(() => !window.__qaChecking), 10000); return p.evaluate(() => (window.__qa || []).filter((i) => i.severity === 'error').map((i) => i.message)); };
 const exportsCount = () => fs.existsSync(`${DATA}/exports`) ? fs.readdirSync(`${DATA}/exports`).length : 0;
 function check(step, ok, detail = '') { results.push({ step, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${step}${detail ? '  — ' + detail : ''}`); }
 
@@ -613,6 +616,69 @@ check('The same bayt made in all 11 content styles: bayt + poet in place, no sam
 // test content out of Omar's library again (kept in data/content/_removed.json, never deleted)
 await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...libIds, ...perStyle.map((x) => x.id)] }) });
 
+// ── Content in GLM's layout (day objects) and its CSV; style variety; whole day; another style ──
+{
+  const glm = fs.readFileSync(path.join(ROOT, 'scripts/fixtures/glm-day.json'), 'utf8');
+  const csv = fs.readFileSync(path.join(ROOT, 'scripts/fixtures/glm-days.csv'), 'utf8');
+  await agent('content_import', { text: glm });
+  await agent('content_import', { text: csv });
+  const list901 = (await agent('content_list', { day: 901 })).result;
+  const list902 = (await agent('content_list', { day: 902 })).result;
+  const types = list901.map((x) => x.type).sort().join(',');
+  const wordIssue = list901.find((x) => x.type === 'kalima')?.issues.map((i) => i.message).join(' ') || '';
+  check('GLM content layout (JSON day objects + CSV) is read: 5 posts a day with the right types; the word post whose example lacks the word is flagged',
+    list901.length === 5 && list902.length === 5 && types === 'bayt,hikma,kalima,story,sual' && wordIssue.includes('does not contain the word'),
+    `${list901.length}+${list902.length} posts, types ${types}; word: ${wordIssue.slice(0, 80)}`);
+
+  await p.evaluate(() => window.__studio.getState().setLeftDock('content')); await settle(600);
+  await p.getByTestId('content-day').selectOption('901'); await settle(400);
+  const before = (await p.evaluate(() => window.__studio.getState().posts.length)); const t0 = Date.now();
+  await p.getByTestId('content-make-day').click();
+  await waitFor(async () => (await p.evaluate(() => window.__studio.getState().posts.length)) >= before + 5, 30000); await settle(1500);
+  const dayPosts = await p.evaluate((t0) => window.__studio.getState().posts.filter((x) => x.content?.id?.startsWith('D901-') && x.createdAt >= t0).map((x) => ({ id: x.content.id, style: x.styleId, format: x.format })), t0);
+  const styles = new Set(dayPosts.map((x) => x.style));
+  check('“Make every post of day” makes all 5 posts of the day, each in a different style (story in story format)',
+    dayPosts.length === 5 && styles.size === 5 && dayPosts.find((x) => x.id === 'D901-STORY')?.format === 'story', dayPosts.map((x) => `${x.id.split('-')[1]}:${x.style}`).join(' '));
+
+  const pBefore = dayPosts.find((x) => x.id === 'D901-POETRY');
+  await p.getByTestId('content-restyle-D901-POETRY').click();
+  await waitFor(async () => (await post())?.styleId !== pBefore.style); await settle(1500);
+  const restyled = await post();
+  const restyledQA = await qa();
+  const keepsText = restyled.elements.some((e) => !e.hidden && typeof e.text === 'string' && e.text.includes('==المَخْرَجُ=='));
+  await p.keyboard.press('Control+z'); await settle(800);
+  const undone = await post();
+  check('“Another style” re-designs the post in place with the same text (QA 0 errors); Ctrl+Z brings the old style back',
+    restyled.content?.id === 'D901-POETRY' && restyled.styleId !== pBefore.style && keepsText && restyledQA.length === 0 && undone.styleId === pBefore.style,
+    `${pBefore.style} → ${restyled.styleId} → undo → ${undone.styleId}; QA ${restyledQA.length} ${restyledQA[0] || ''}`);
+  await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...list901, ...list902].map((x) => x.id) }) });
+}
+
+// ── Design rules (GLM's grammar, measured on the rendered post): each bad post trips its rule, good styles trip none ──
+{
+  const RULES = { spacing: 'letter spacing pulls Arabic', fonts: 'Arabic fonts', lead: 'bigger than the main text', crowded: 'is crowded' };
+  const ruleHits = async () => (await agent('qa')).result.issues.map((i) => i.message).filter((m) => Object.values(RULES).some((r) => m.includes(r)));
+  const results = [];
+  const fresh = async () => { await agent('new_post', { style: 'hairline-classic', format: 'feed' }); await settle(1200); };
+  for (const good of ['hairline-classic', 'night-archive', 'highlighter-quote', 'calligraphic-watermark', 'luxury-parchment']) {
+    await agent('new_post', { style: good, format: 'feed' }); await settle(1200);
+    const hits = await ruleHits(); results.push({ post: `good:${good}`, ok: hits.length === 0, hits });
+  }
+  await fresh(); await agent('update_element', { type: 'verse', letterSpacing: 6 }); await settle(900);
+  let hits = await ruleHits(); results.push({ post: 'bad:tracked-arabic', ok: hits.some((m) => m.includes(RULES.spacing)), hits });
+  await fresh(); await agent('update_element', { type: 'verse', fontFamily: '"Reem Kufi", sans-serif' }); await agent('update_element', { type: 'paragraph', fontFamily: '"Aref Ruqaa", serif' });
+  await agent('add_element', { type: 'paragraph', text: 'سَطْرٌ ثَالِثٌ', fontFamily: '"Markazi Text", serif', x: 50, y: 70, width: 40, height: 5, fontSize: 24 });
+  await agent('add_element', { type: 'paragraph', text: 'سَطْرٌ رَابِعٌ', fontFamily: '"Cairo", sans-serif', x: 50, y: 78, width: 40, height: 5, fontSize: 24 }); await settle(1200);
+  hits = await ruleHits(); results.push({ post: 'bad:four-arabic-fonts', ok: hits.some((m) => m.includes(RULES.fonts)), hits });
+  await fresh(); await agent('update_element', { type: 'footer', fontSize: 90, height: 8 }); await settle(900);
+  hits = await ruleHits(); results.push({ post: 'bad:footer-bigger-than-bayt', ok: hits.some((m) => m.includes(RULES.lead)), hits });
+  await fresh(); await agent('add_element', { type: 'paragraph', text: 'نَصٌّ طَوِيلٌ جِدًّا يَمْلَأُ المَنْشُورَ '.repeat(40), x: 50, y: 50, width: 84, height: 84, fontSize: 44, fontSizeAuto: true }); await settle(1500);
+  hits = await ruleHits(); results.push({ post: 'bad:crowded', ok: hits.some((m) => m.includes(RULES.crowded)), hits });
+  fs.writeFileSync(`${SHOTS}/design-rules-truth-table.json`, JSON.stringify(results, null, 2));
+  check('Design rules truth table: every bad post trips its own rule, and 5 good styles trip none', results.every((r) => r.ok),
+    results.map((r) => `${r.post}:${r.ok ? '✓' : '✗ ' + (r.hits[0] || 'no hit')}`).join(' '));
+}
+
 // ── Telegram bot, end to end, against a stand-in Telegram server (no real token needed) ──
 {
   const http = await import('node:http');
@@ -635,7 +701,7 @@ await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 
     reply({});
   });
   await new Promise((r) => fake.listen(8799, r));
-  const bot = spawn(process.execPath, [path.join(ROOT, 'scripts/telegram-bot.mjs')], { env: { ...process.env, TELEGRAM_BOT_TOKEN: 'test-token', TELEGRAM_ALLOWED_USER_IDS: '42', TELEGRAM_API_BASE: 'http://localhost:8799' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const bot = spawn(process.execPath, [path.join(ROOT, 'scripts/telegram-bot.mjs')], { env: { ...process.env, TELEGRAM_BOT_TOKEN: '123456789:TESTfakeTokenForTheStandInServer000', TELEGRAM_ALLOWED_USER_IDS: '42', TELEGRAM_API_BASE: 'http://localhost:8799' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let botLog = ''; bot.stdout.on('data', (d) => (botLog += d)); bot.stderr.on('data', (d) => (botLog += d));
   await waitFor(() => sent.some((x) => x.method === 'sendDocument') || sent.filter((x) => x.method === 'sendMessage').length >= 2, 60000);
   bot.kill(); fake.close();
@@ -652,6 +718,11 @@ await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 
 }
 
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
+// tidy up: the posts this run made go to data/_to_delete/ (moved, never deleted), so Omar's post list stays his
+const made = await p.evaluate((before) => window.__studio.getState().posts.map((x) => x.id).filter((id) => !before.includes(id)), [...postsBefore]);
+for (const id of made) await p.evaluate((id) => window.__studio.getState().deletePost(id), id);
+await settle(1500);
+console.log(`   moved ${made.length} test posts to data/_to_delete/`);
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);
 await b.close();

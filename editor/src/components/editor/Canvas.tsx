@@ -81,6 +81,7 @@ export const Canvas: React.FC = () => {
   useEffect(() => {
     if (!post) return;
     let cancelled = false;
+    useQA.getState().setChecking(true); // the post changed: the shown issues are from before until this check finishes
     const run = () => {
       const el = canvasRef.current;
       if (!el || cancelled) return;

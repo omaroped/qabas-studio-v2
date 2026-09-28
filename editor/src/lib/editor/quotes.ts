@@ -61,7 +61,7 @@ export function applyQuoteToPost(post: Post, quote: QuoteItem, scholar?: Scholar
     } else if (updated.role === 'translation' && 'text' in updated) {
       updated.text = quote.english;
     } else if (updated.role === 'category' && 'text' in updated) {
-      updated.text = `${quote.category} ◆`;
+      updated.text = `${quote.category} •`; // • is in the pill's font (◆ is not)
     } else if (updated.role === 'source' && 'text' in updated) {
       updated.text = quote.source;
     } else if (updated.role === 'scholar' && 'text' in updated) {

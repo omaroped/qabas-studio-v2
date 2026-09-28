@@ -170,6 +170,8 @@ async function run(action: string, a: Args): Promise<unknown> {
       if (errs.length) throw new Error(`Content ${a.id} has problems: ${errs.map((e) => e.message).join(' ')}`);
       const r = await useContent.getState().makePost(String(a.id)); await wait(300); return r;
     }
+    case 'content_restyle': { const C = useContent.getState(); if (!C.loaded) await C.fetch(); const r = await useContent.getState().restyle(String(a.id)); if (!r) throw new Error(`No post made yet from ${a.id}.`); await wait(300); return r; }
+    case 'content_make_day': { const C = useContent.getState(); if (!C.loaded) await C.fetch(); const r = await useContent.getState().makeDay(Number(a.day)); await wait(300); return r; }
     case 'content_caption': {
       const C = useContent.getState(); if (!C.loaded) await C.fetch();
       const p = useContent.getState().posts.find((x) => x.id === a.id); if (!p) throw new Error(`No content post ${a.id}.`);
@@ -237,6 +239,10 @@ export function startAgentBridge() {
     es.onmessage = async (ev) => {
       let cmd: { id: string; action: string; args: Args };
       try { cmd = JSON.parse(ev.data); } catch { return; }
+      // "got it" — and run the command only if the studio says go ahead (it may have given it to another tab)
+      const go = await fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmd.id, ack: true }) })
+        .then((r) => r.json()).then((j) => j.proceed !== false).catch(() => true);
+      if (!go) return;
       let reply: Record<string, unknown>;
       try { reply = { ok: true, result: await run(cmd.action, cmd.args ?? {}) }; }
       catch (e) { reply = { ok: false, error: (e as Error).message }; }

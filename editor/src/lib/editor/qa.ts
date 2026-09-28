@@ -17,9 +17,15 @@ export interface Issue { elementId: string | null; severity: Severity; message: 
 interface QAState {
   issues: Issue[];
   checkedAt: number;
+  checking: boolean; // a check of the current post is running: the issues shown may belong to the previous state
   set: (issues: Issue[]) => void;
+  setChecking: (b: boolean) => void;
 }
-export const useQA = create<QAState>((set) => ({ issues: [], checkedAt: 0, set: (issues) => { (window as unknown as { __qa: Issue[] }).__qa = issues; set({ issues, checkedAt: Date.now() }); } }));
+export const useQA = create<QAState>((set) => ({
+  issues: [], checkedAt: 0, checking: false,
+  set: (issues) => { (window as unknown as { __qa: Issue[]; __qaChecking: boolean }).__qa = issues; (window as unknown as { __qaChecking: boolean }).__qaChecking = false; set({ issues, checkedAt: Date.now(), checking: false }); },
+  setChecking: (b) => { (window as unknown as { __qaChecking: boolean }).__qaChecking = b; set({ checking: b }); },
+}));
 
 /** Instagram UI safe zones in native px: text must stay inside. */
 export const SAFE: Record<PostFormat, { top: number; bottom: number; side: number }> = {
@@ -167,6 +173,38 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
         issues.push({ elementId: a.id, severity: 'error', message: tr('{a} overlaps {b}.', { a: elementName(ea), b: elementName(eb) }) });
       }
     }
+  }
+
+  // ── design rules (from GLM's design grammar, checked on the rendered post) ──
+  const ARABIC = /[\u0600-\u06FF]/;
+  const shown = post.elements.filter((e) => !e.hidden && isText(e) && hasVisibleText(e as TextElement)) as TextElement[];
+  const pxOf = (el: TextElement) => {
+    const inner = canvasEl.querySelector(`[data-el-id="${el.id}"] [data-text-inner]`) as HTMLElement | null;
+    return inner ? parseFloat(getComputedStyle(inner).fontSize) : el.fontSize;
+  };
+  // 1. tracking pulls joined Arabic letters apart
+  for (const el of shown) if (ARABIC.test(stripMarkers(el.text)) && el.letterSpacing > 0) {
+    issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: letter spacing pulls Arabic letters apart — set it to 0.', { name: elementName(el) }) });
+  }
+  // 2. too many Arabic fonts
+  const arabicFams = [...new Set(shown.filter((e) => ARABIC.test(stripMarkers(e.text))).map((e) => familyName(e.fontFamily)))];
+  if (arabicFams.length > 3) issues.push({ elementId: null, severity: 'warning', message: tr('This post uses {n} Arabic fonts ({f}) — 2 or 3 look calmer.', { n: arabicFams.length, f: arabicFams.join(', ') }) });
+  // 3. the main text must lead: no footer / label / logo / counter / poet line bigger than it
+  const main = shown.find((e) => e.role === 'quote') ?? shown.find((e) => e.type === 'verse');
+  if (main) {
+    const mainPx = pxOf(main);
+    for (const el of shown) {
+      if (el === main || !(['footer', 'label', 'logo', 'counter'].includes(el.type) || el.role === 'poet')) continue;
+      if (pxOf(el) > mainPx) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name} is bigger than the main text — the main text should lead.', { name: elementName(el) }) });
+    }
+  }
+  // 4. crowded: the text (its ink, union on an 8px grid) covers more than 55% of the post
+  {
+    const G = 8, cols = Math.ceil(W / G), rows = Math.ceil(H / G), grid = new Uint8Array(cols * rows);
+    for (const r of inkRects) for (let y = Math.max(0, Math.floor(r.t / G)); y < Math.min(rows, Math.ceil(r.b / G)); y++)
+      for (let x = Math.max(0, Math.floor(r.l / G)); x < Math.min(cols, Math.ceil(r.r / G)); x++) grid[y * cols + x] = 1;
+    const cover = grid.reduce((n, v) => n + v, 0) / grid.length;
+    if (cover > 0.55) issues.push({ elementId: null, severity: 'warning', message: tr('The post is crowded: text covers {p}% of it — leave more empty space.', { p: Math.round(cover * 100) }) });
   }
 
   // fonts Omar hid (taste memory): allowed, but flagged so nobody uses them by accident

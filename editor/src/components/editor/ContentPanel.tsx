@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Upload, Wand2, ClipboardCopy, ExternalLink, ChevronDown, ChevronUp } from 'lucide-react';
+import { Upload, Wand2, ClipboardCopy, ExternalLink, ChevronDown, ChevronUp, Shuffle, CalendarDays } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
 import { useContent, ReviewStatus } from '@/lib/content/store';
 import { ContentPost, CONTENT_TYPES, fullCaption, postText, styleFor } from '@/lib/content/content';
@@ -17,14 +17,14 @@ import { PanelHeader } from './LeftDock';
 
 const TYPE_LABEL: Record<string, string> = {
   bayt: 'Bayt', qissat_qasida: 'Story of a poem', kalima: 'Arabic word', furuq: 'Word differences', nusiba_khata: 'Misattributed',
-  akmil: 'Complete the bayt', muqarana: 'Two poets', hikma: 'Wisdom', sual: 'Question', story_quiz: 'Story quiz', story_ayah: 'Story ayah',
+  akmil: 'Complete the bayt', muqarana: 'Two poets', hikma: 'Wisdom', sual: 'Question', story_quiz: 'Story quiz', story_ayah: 'Story ayah', story: 'Story',
 };
 const NEXT: Record<ReviewStatus, ReviewStatus> = { needs_checking: 'checked', checked: 'wrong', wrong: 'needs_checking' };
 
 export const ContentPanel: React.FC = () => {
   const t = useT();
   const ar = useLang((st) => st.lang) === 'ar';
-  const { posts, review, loaded, lastImport, day, type, search, fetch, importText, setStatus, makePost, issues, setFilter } = useContent();
+  const { posts, review, loaded, lastImport, day, type, search, fetch, importText, setStatus, makePost, restyle, makeDay, issues, setFilter } = useContent();
   const selectPost = useEditorStore((s) => s.selectPost);
   const [open, setOpen] = useState(false);
   const [raw, setRaw] = useState('');
@@ -59,6 +59,16 @@ export const ContentPanel: React.FC = () => {
       if (r) toast({ title: t('Post made in “{s}”', { s: ar ? STYLE_AR[styleFor(p)]?.name ?? styleFor(p) : styleById(styleFor(p)).name }), description: r.hidden.length ? t('Hidden (nothing for them in this content): {r}', { r: r.hidden.join(', ') }) : undefined });
     } finally { setBusy(null); }
   };
+  const other = async (p: ContentPost) => {
+    setBusy(p.id);
+    try { const r = await restyle(p.id); if (r) toast({ title: t('Now in “{s}” (Ctrl+Z to go back)', { s: ar ? STYLE_AR[r.style]?.name ?? r.style : styleById(r.style).name }) }); }
+    finally { setBusy(null); }
+  };
+  const wholeDay = async (d: number) => {
+    setBusy(`day-${d}`);
+    try { const r = await makeDay(d); toast({ title: t('Day {n}: {m} posts made', { n: d, m: r.made.length }), description: r.skipped.length ? t('Skipped (fix their problems first): {s}', { s: r.skipped.join(', ') }) : undefined }); }
+    finally { setBusy(null); }
+  };
   const copy = async (p: ContentPost) => {
     try { await navigator.clipboard.writeText(fullCaption(p)); toast({ title: t('Caption copied') }); }
     catch (e) { console.error('Clipboard write failed', e); toast({ title: t('Could not copy — select the text and copy it') }); }
@@ -79,7 +89,7 @@ export const ContentPanel: React.FC = () => {
           <div className="flex gap-2">
             <Button data-testid="content-import" size="sm" className="h-7 text-xs flex-1" disabled={!raw.trim()} onClick={() => doImport(raw)}>{t('Import')}</Button>
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => fileRef.current?.click()}><Upload className="h-3 w-3 me-1" /> {t('File')}</Button>
-            <input ref={fileRef} data-testid="content-file" type="file" accept=".json,.md,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+            <input ref={fileRef} data-testid="content-file" type="file" accept=".json,.md,.txt,.csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </div>
           {lastImport && (
             <div data-testid="content-import-result" className="text-[11px] leading-snug">
@@ -107,6 +117,11 @@ export const ContentPanel: React.FC = () => {
               {CONTENT_TYPES.map((ty) => <option key={ty} value={ty}>{t(TYPE_LABEL[ty])}</option>)}
             </select>
           </div>
+          {day !== 'all' && (
+            <Button data-testid="content-make-day" size="sm" variant="outline" className="h-7 text-xs w-full" disabled={busy === `day-${day}`} onClick={() => wholeDay(Number(day))}>
+              <CalendarDays className="h-3 w-3 me-1" /> {t('Make every post of day {n}', { n: day })}
+            </Button>
+          )}
           <Input placeholder={t('Search text, poet, theme…')} value={search} onChange={(e) => setFilter({ search: e.target.value })} className="h-7 text-xs" />
         </div>
       )}
@@ -145,6 +160,11 @@ export const ContentPanel: React.FC = () => {
                     <Wand2 className="h-3 w-3 me-1" /> {t('Make post')}
                   </Button>
                   <Button data-testid={`content-caption-${p.id}`} size="sm" variant="outline" className="h-6 text-[11px] px-2" onClick={() => copy(p)}><ClipboardCopy className="h-3 w-3 me-1" /> {t('Caption')}</Button>
+                  {made.length > 0 && (
+                    <Button data-testid={`content-restyle-${p.id}`} size="sm" variant="outline" className="h-6 text-[11px] px-1.5" disabled={busy === p.id} onClick={() => other(p)} title={t('Another style')}>
+                      <Shuffle className="h-3 w-3" />
+                    </Button>
+                  )}
                   {made.length > 0 && (
                     <Button size="sm" variant="ghost" className="h-6 text-[11px] px-1.5 ms-auto" onClick={() => selectPost(made[made.length - 1])} title={t('Open the post made from this')}>
                       <ExternalLink className="h-3 w-3 me-1" /> {plural('{n} made', made.length)}

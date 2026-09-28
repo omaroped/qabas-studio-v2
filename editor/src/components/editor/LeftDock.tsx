@@ -13,7 +13,7 @@ import { useT, useLang, plural } from '@/lib/i18n';
 import { STYLE_AR } from '@/lib/styles/presets';
 import { FORMAT_DIMENSIONS, Post, PostFormat } from '@/lib/editor/types';
 import { makePost } from '@/lib/editor/elements';
-import { StaticCanvas } from './StaticCanvas';
+import { StaticCanvas, LazyStaticCanvas } from './StaticCanvas';
 import { exportCurrentPost } from '@/lib/editor/renderPng';
 import { QAList } from './QAList';
 import { useQuotesStore, QuoteItem, QuoteStatus, ScholarInfo } from '@/lib/editor/quotes';
@@ -44,7 +44,7 @@ export const PostsPanel: React.FC = () => {
             <div key={p.id} className={`group rounded-lg border ${currentPostId === p.id ? 'border-black ring-1 ring-black/5' : 'border-[var(--studio-border)]'} overflow-hidden bg-white`}>
               <button onClick={() => selectPost(p.id)} className="block w-full text-start">
                 <div className="aspect-[4/5] bg-[var(--studio-canvas-bg)] flex items-center justify-center overflow-hidden">
-                  <StaticCanvas post={p} width={160} />
+                  <LazyStaticCanvas post={p} width={160} />
                 </div>
                 <div className="px-2 py-1.5 flex items-center justify-between">
                   <span className="text-xs font-medium truncate" title={p.title}>{p.title}</span>
@@ -312,7 +312,7 @@ export const ProfileGrid: React.FC = () => {
                 <button key={p.id} data-testid="grid-cell" title={p.title} onClick={() => { selectPost(p.id); setShow(false); }}
                   className="relative overflow-hidden bg-neutral-100" style={{ width: W, height: H }}>
                   <div className="absolute" style={{ left: (W - d.w * k) / 2, top: (H - d.h * k) / 2 }}>
-                    <StaticCanvas post={p} width={d.w * k} />
+                    <LazyStaticCanvas post={p} width={d.w * k} />
                   </div>
                 </button>
               );
