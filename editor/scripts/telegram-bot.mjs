@@ -28,7 +28,9 @@ function loadEnv() {
 }
 
 const env = loadEnv();
-const TOKEN = String(env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^bot/i, '');
+// take the token-shaped part of the line, so <brackets>, quotes, spaces or extra words around it don't matter
+const RAW_TOKEN = String(env.TELEGRAM_BOT_TOKEN || '').trim();
+const TOKEN = (RAW_TOKEN.match(/\d{6,}:[A-Za-z0-9_-]{30,}/) || [RAW_TOKEN.replace(/^bot/i, '')])[0];
 if (!TOKEN) {
   console.error('No TELEGRAM_BOT_TOKEN. Create qabas-studio/editor/.env.local with the line TELEGRAM_BOT_TOKEN=<token from @BotFather> (see the top of this file).');
   process.exit(1);
