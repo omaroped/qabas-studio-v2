@@ -21,6 +21,7 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
       { keys: 'Drag', label: 'Move element (snaps to centre, edges, other elements)' },
       { keys: 'Alt + drag', label: 'Move / resize without snapping' },
       { keys: 'PageUp / PageDown', label: 'Previous / next post' },
+      { keys: 'Ctrl + click', label: 'Select the element underneath (background panels, frames)' },
       { keys: 'Drag a handle', label: 'Resize (Shift on a corner keeps proportions)' },
       { keys: 'Drag the top knob', label: 'Rotate (Shift = 15° steps)' },
       { keys: '← ↑ → ↓', label: 'Nudge 2px' },

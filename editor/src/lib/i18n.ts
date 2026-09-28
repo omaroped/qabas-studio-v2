@@ -121,6 +121,8 @@ const AR: Record<string, string> = {
   'No post matches.': 'لا منشور مطابق.',
   'Previous / next post': 'المنشور السابق / التالي',
   'Add': 'إضافة',
+  'Main text': 'النص الرئيسي',
+  'Select the element underneath (background panels, frames)': 'اختر العنصر الذي تحته (الألواح والإطارات الخلفية)',
   'Halo circle': 'هالة دائرية', 'Halo Color': 'لون الهالة', 'Halo Size': 'حجم الهالة', 'Halo Y': 'موضع الهالة',
   'Drop Shadow': 'ظل ساقط', 'Normal': 'عادي', 'Italic': 'مائل', 'Border': 'الإطار', 'Radius': 'الاستدارة',
   // inspector

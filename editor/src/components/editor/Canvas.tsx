@@ -101,6 +101,20 @@ export const Canvas: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [postKey, scale, setIssues, lang]);
 
+  // Ctrl/⌘ + click: select the next element underneath (walks through every layer at that spot, backdrops too)
+  const onDeepSelect = useCallback((e: React.PointerEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.button !== 0 || !post || !canvasRef.current) return;
+    const r = canvasRef.current.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * 100, py = ((e.clientY - r.top) / r.height) * 100;
+    const stack = post.elements
+      .filter((el) => !el.hidden && Math.abs(px - el.x) <= el.width / 2 && Math.abs(py - el.y) <= Math.max(el.height, 1) / 2)
+      .sort((a, b) => b.zIndex - a.zIndex);
+    if (!stack.length) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = stack.findIndex((el) => el.id === selectedElementId);
+    selectElement(stack[(i + 1) % stack.length].id);
+  }, [post, selectedElementId, selectElement]);
+
   // click on empty canvas -> deselect
   const onCanvasPointerDown = useCallback((e: React.PointerEvent) => {
     if (e.target === e.currentTarget) {
@@ -135,6 +149,7 @@ export const Canvas: React.FC = () => {
             transformOrigin: 'top left',
             background: post.palette.paper,
           }}
+          onPointerDownCapture={onDeepSelect}
           onPointerDown={onCanvasPointerDown}
         >
           {/* Texture overlay layer */}

@@ -621,6 +621,25 @@ check('Layout report measures what is really behind the text: dark ink on the da
     `top ${topCard === secondId}, search hits ${hits.length} (${hits.join(',')}; first ${firstId}, second ${secondId}), down→${afterDown === firstId}, up→${afterUp === secondId}, header overflow ${overflow}px`);
 }
 
+// ── Clicking picks what you see: backdrops let clicks through; Ctrl+click walks down through the layers ──
+{
+  await agent('new_post', { style: 'night-archive', format: 'feed' }); await settle(1500);
+  const po = await post();
+  const verseEl = po.elements.find((e) => e.type === 'verse');
+  const box = await canvas().boundingBox();
+  const at = { x: box.x + box.width * verseEl.x / 100, y: box.y + box.height * verseEl.y / 100 };
+  await p.mouse.click(at.x, at.y); await settle(300);
+  const plain = await p.evaluate(() => window.__studio.getState().selectedElement()?.type);
+  const walk = [];
+  for (let i = 0; i < 3; i++) {
+    await p.keyboard.down('Control'); await p.mouse.click(at.x, at.y); await p.keyboard.up('Control'); await settle(250);
+    walk.push(await p.evaluate(() => { const e = window.__studio.getState().selectedElement(); return e?.role || e?.type; }));
+  }
+  check('A plain click on the bayt selects the bayt (not the frame or the photo behind it); Ctrl+click walks down: frame → background photo → back to the bayt',
+    plain === 'verse' && walk[0] === 'frame' && walk[1] === 'background' && walk[2] === 'quote', `click → ${plain}; ctrl+click → ${walk.join(' → ')}`);
+  await p.keyboard.press('Escape');
+}
+
 // ── Content library: paste the content AI's reply → check → make designed posts ──
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8765' });
 const SAMPLE_WORDS = /عَلى قَدْرِ|المُتَنَبِّي|ابْنُ الرُّومِيّ|طَوَاهُ|IBN AL-RUMI|BAGHDAD|MELBOURNE|ON SOLITUDE|الوَحْدَةُ|الصَّبَاحُ|صَبَاحٍ|رِثَاءُ|رِثَـاءُ|حَاسُوبٌ|مَتَى آخِرَ|النُّورُ|ضِيَاءٌ|يَنْشَرُ الخَيْرُ|BIOCOMPUTING|فِي تَشْرِيحِ|إِنَّ ==الصَّمْتَ==/;

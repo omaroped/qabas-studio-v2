@@ -8,6 +8,18 @@ import { useEditorStore } from '@/lib/editor/store';
 import { useQA } from '@/lib/editor/qa';
 import { snapTargets, snapBox, Guides } from '@/lib/editor/snap';
 import { SelectionHandles } from './SelectionHandles';
+import { stripMarkers } from '@/lib/editor/markers';
+
+/** Background panels, frames and full-page photos: clicks pass through them to what you can see (text, pictures).
+ *  Select them from Layers or with Ctrl+click (which walks down through everything at that spot). */
+export function isBackdrop(el: AnyElement): boolean {
+  if (el.role === 'frame' || el.role === 'band' || el.role === 'background') return true;
+  if ('text' in el && typeof (el as { text?: unknown }).text === 'string' && ['paragraph', 'headline', 'label', 'footer'].includes(el.type)) return !stripMarkers((el as { text: string }).text).trim();
+  return el.type === 'image' && el.width >= 95 && el.height >= 95;
+}
+// what the small label above a selected element says (its role when it has one)
+const ROLE_LABEL: Record<string, string> = { quote: 'Main text', ajuz: 'Second hemistich', poet: 'Poet', theme: 'Theme line', heading: 'Heading', body: 'Body', meta: 'Details line',
+  frame: 'Frame', band: 'Band', background: 'Background', brand: 'Brand', 'counter-label': 'Counter label', 'location-label': 'Place & date', 'seal-caption': 'Seal caption', scholar: 'Scholar Name', portrait: 'Portrait' };
 
 interface Props {
   element: AnyElement;
@@ -145,6 +157,7 @@ export const CanvasElement: React.FC<Props> = ({
     zIndex: element.zIndex,
     cursor: editing ? 'text' : (element.locked ? 'default' : 'move'),
     visibility: element.hidden ? 'hidden' : 'visible',
+    pointerEvents: isBackdrop(element) && !selected ? 'none' : undefined,
   };
 
   return (
@@ -178,7 +191,7 @@ export const CanvasElement: React.FC<Props> = ({
       )}
       {selected && !editing && (
         <div data-editor-only className="absolute left-0 font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5" style={{ fontSize: 10 * canvasW / displayW, top: -16 * canvasW / displayW }}>
-          <span>{tr(element.type)}</span>
+          <span>{tr(element.role && ROLE_LABEL[element.role] ? ROLE_LABEL[element.role] : element.type)}</span>
           {element.locked && <span title={tr('Locked')} className="text-amber-600">🔒</span>}
         </div>
       )}
