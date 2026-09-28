@@ -5,6 +5,7 @@ import { persist } from 'zustand/middleware';
 import { AnyElement, Post, PostFormat, Palette, TextureConfig } from './types';
 import { styleById, STYLE_PRESETS } from '../styles/presets';
 import { textureById } from '../styles/textures';
+import { carryText } from './carryText';
 import { makePost, uid } from './elements';
 import { presetById } from '../styles/profilePresets';
 import { withLook } from '../styles/look';
@@ -272,7 +273,7 @@ export const useEditorStore = create<EditorState>()(
         const textureConfig: TextureConfig = { tint: tex.defaultTint, intensity: tex.defaultIntensity, scale: tex.defaultScale, blend: tex.defaultBlend };
         // styles built around their own colours never take the profile look; leaving one goes back to following the profile
         const followProfile = style.keepsOwnLook ? false : styleById(post.styleId).keepsOwnLook ? true : post.followProfile;
-        const fresh: Post = dropHidden({ ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: style.buildElements(post.format), presetId: null, followProfile });
+        const fresh: Post = dropHidden({ ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: carryText(post, style.buildElements(post.format), post.format), presetId: null, followProfile }); // your words move into the new layout
         // keep the post's look: the profile preset (or its own override) is applied on top of the new layout
         const look = style.keepsOwnLook ? null : followProfile === false ? presetById(post.presetId) : presetById(get().activePresetId);
         const next = look ? withLook(fresh, look, fontsAvail()) : fresh;

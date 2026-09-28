@@ -19,6 +19,9 @@ async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now()
 // posts that exist before the test: everything else was made by the test and is moved to data/_to_delete/ at the end
 const postsBefore = new Set(fs.existsSync(path.join(DATA, 'posts')) ? fs.readdirSync(path.join(DATA, 'posts')).map((f) => f.replace(/\.json$/, '')) : []);
 await p.goto('http://localhost:8765', { waitUntil: 'load' }); await waitFor(() => p.evaluate(() => window.__studio?.getState().posts.length > 0), 20000); await p.waitForTimeout(1500);
+// this test tab is the active one: agent commands come here (not to another open studio tab)
+await waitFor(() => p.evaluate(() => !!window.__agentPage));
+await p.evaluate(() => fetch('/api/agent/focus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: window.__agentPage }) }));
 
 const canvas = () => p.locator('.studio-canvas');
 const snap = async (name) => { const buf = await canvas().screenshot({ path: `${SHOTS}/${name}.png` }); return buf.toString('base64'); };
@@ -550,6 +553,29 @@ check('Layout report measures what is really behind the text: dark ink on the da
   qaDark.some((m) => m.includes('can hardly be seen')) && bayDark.contrast < 1.5 && qaOwn.length === 0 && bay.contrast > 7 && rep.hero.id === bay.id && bgImg.decorative && bay.fontSizePx > 40 && bay.lines === 2 && rep.emptySpacePct > 50,
   `dark look: bayt ${bayDark.contrast}:1 (${bayDark.textColor} on ${bayDark.backgroundColor}), errors ${qaDark.length}; own colours: bayt ${bay.contrast}:1, ${bay.fontSizePx}px, ${bay.lines} lines, hero ${rep.hero.name}, empty ${rep.emptySpacePct}%`);
 
+// ── Switching style keeps your words (bayt + poet), leaves no sample text, and a fresh post still shows the sample ──
+{
+  const SAMPLE = /عَلى قَدْرِ|المُتَنَبِّي|ابْنُ الرُّومِيّ|طَوَاهُ|IBN AL-RUMI|BAGHDAD|TAREFE|Whoever recognizes|إِذَا أَقْبَلَ الصَّبَاحُ|الوَحْدَةُ مَدْرَسَةُ|رِثَاءُ ابْنِهِ/;
+  await agent('new_post', { style: 'hairline-classic', format: 'feed' }); await settle(800);
+  await agent('set_text', { type: 'verse', text: 'نَصِّي ==الخَاصُّ== هُنَا\nوَالسَّطْرُ الثَّانِي لِي' });
+  await agent('update_element', { type: 'paragraph', text: '·  أَبُو تَمَّام  ·' }); await settle(500);
+  const fails = [];
+  for (const st of ['night-archive', 'coral-glossary', 'maroon-blush', 'calligraphic-watermark', 'luxury-parchment', 'scholar-portrait', 'panel-card', 'hairline-classic']) {
+    await agent('apply_style', { style: st }); await settle(1300);
+    const po = (await agent('state')).result.post;
+    const shownT = po.elements.filter((e) => e.text && !e.hidden).map((e) => e.text).join(' | ');
+    const errs = (await agent('qa')).result.issues.filter((i) => i.severity === 'error');
+    const photo = po.elements.some((e) => e.type === 'image' && !e.hidden && /-default$/.test(e.src || ''));
+    if (!shownT.includes('الخَاصُّ') || !shownT.includes('الثَّانِي') || !shownT.includes('أَبُو تَمَّام') || SAMPLE.test(shownT) || errs.length || photo)
+      fails.push(`${st}: ${errs[0]?.message || (photo ? 'sample photo' : SAMPLE.test(shownT) ? 'sample: ' + shownT.match(SAMPLE)[0] : 'text lost')}`);
+  }
+  await agent('new_post', { style: 'hairline-classic', format: 'feed' }); await settle(800);
+  await agent('apply_style', { style: 'night-archive' }); await settle(1200);
+  const freshShown = (await agent('state')).result.post.elements.filter((e) => e.text && !e.hidden).map((e) => e.text).join(' | ');
+  check('Switching style keeps your bayt and poet through 8 styles (no sample text or sample photo left, QA 0 errors); an untouched post still shows the new style’s sample',
+    fails.length === 0 && freshShown.includes('طَوَاهُ'), fails.join(' ; ') || '8/8');
+}
+
 // ── Content library: paste the content AI's reply → check → make designed posts ──
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8765' });
 const SAMPLE_WORDS = /عَلى قَدْرِ|المُتَنَبِّي|ابْنُ الرُّومِيّ|طَوَاهُ|IBN AL-RUMI|BAGHDAD|MELBOURNE|ON SOLITUDE|الوَحْدَةُ|الصَّبَاحُ|صَبَاحٍ|رِثَاءُ|رِثَـاءُ|حَاسُوبٌ|مَتَى آخِرَ|النُّورُ|ضِيَاءٌ|يَنْشَرُ الخَيْرُ|BIOCOMPUTING|فِي تَشْرِيحِ|إِنَّ ==الصَّمْتَ==/;
@@ -703,18 +729,23 @@ await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 
   await new Promise((r) => fake.listen(8799, r));
   const bot = spawn(process.execPath, [path.join(ROOT, 'scripts/telegram-bot.mjs')], { env: { ...process.env, TELEGRAM_BOT_TOKEN: '123456789:TESTfakeTokenForTheStandInServer000', TELEGRAM_ALLOWED_USER_IDS: '42', TELEGRAM_API_BASE: 'http://localhost:8799' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let botLog = ''; bot.stdout.on('data', (d) => (botLog += d)); bot.stderr.on('data', (d) => (botLog += d));
-  await waitFor(() => sent.some((x) => x.method === 'sendDocument') || sent.filter((x) => x.method === 'sendMessage').length >= 2, 60000);
+  await waitFor(() => sent.some((x) => x.method === 'sendDocument') || sent.filter((x) => x.method === 'sendMessage').length >= 2, 150000); // the bot opens its own studio page first
   bot.kill(); fake.close();
   const refused = sent.find((x) => x.method === 'sendMessage' && JSON.parse(x.body).chat_id === 7);
   const doc = sent.find((x) => x.method === 'sendDocument');
   const pngAt = doc ? doc.body.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47])) : -1;
   const w = pngAt >= 0 ? doc.body.readUInt32BE(pngAt + 16) : 0, h = pngAt >= 0 ? doc.body.readUInt32BE(pngAt + 20) : 0;
-  const tgPost = await post();
+  // the bot works in its own studio page: read the post it made from disk (content library → post id → data/posts)
+  const rev = JSON.parse(fs.readFileSync(`${DATA}/content/review.json`, 'utf8'));
+  const tgId = Object.keys(rev).filter((k) => k.startsWith('TG-')).sort((a, b) => Number(b.slice(3)) - Number(a.slice(3)))[0];
+  const tgPostId = rev[tgId]?.postIds.at(-1);
+  const tgPost = tgPostId && fs.existsSync(`${DATA}/posts/${tgPostId}.json`) ? disk(tgPostId) : { elements: [] };
   if (pngAt >= 0) fs.writeFileSync(`${SHOTS}/45-telegram-sent.png`, doc.body.subarray(pngAt));
   check('Telegram bot: a stranger is refused; your bayt comes back as a 1080×1350 PNG file in the chosen style with the highlight',
-    refused && JSON.parse(refused.body).text.includes('private') && w === 1080 && h === 1350 && tgPost.styleId === 'hairline-classic' && tgPost.elements.find((e) => e.role === 'quote').text.includes('==الجِدِّ=='),
+    refused && JSON.parse(refused.body).text.includes('private') && w === 1080 && h === 1350 && tgPost.styleId === 'hairline-classic' && tgPost.elements.find((e) => e.role === 'quote')?.text.includes('==الجِدِّ=='),
     doc ? `${w}×${h} sent, style ${tgPost.styleId}` : `no file sent. bot log: ${botLog.slice(-300)} | sent: ${sent.map((x) => x.method + ':' + x.body.toString().slice(0, 120)).join(' ; ')}`);
-  await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [tgPost.content?.id].filter(Boolean) }) });
+  await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [tgId].filter(Boolean) }) });
+  if (tgPostId) await fetch(`http://localhost:8765/api/posts/${tgPostId}`, { method: 'DELETE' }); // moved to data/_to_delete/
 }
 
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));

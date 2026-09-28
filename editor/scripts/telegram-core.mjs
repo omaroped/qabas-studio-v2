@@ -16,8 +16,11 @@ export const STYLE_ALIASES = {
   'سينمائي': 'cinematic-midnight', 'رق': 'luxury-parchment',
 };
 
+// the bot's own hidden studio page (set by the bot when it opens it); without it: the newest bot page
+export const botPage = { id: process.env.QABAS_BOT_PAGE || '' };
+
 export async function agent(action, args = {}) {
-  const r = await fetch(`${STUDIO}/api/agent`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, args }) });
+  const r = await fetch(`${STUDIO}/api/agent`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, args, target: 'bot', page: botPage.id || undefined }) }); // runs in the bot's own hidden studio page
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || `Studio action ${action} failed.`);
   return j.result;
@@ -73,9 +76,9 @@ export async function makeFromText(text, { defaultStyle } = {}) {
   return { ok: true, id, postId: made.postId, style: post.style_hint, file: path.join(ROOT, 'data', 'exports', ex.fileName), fileName: ex.fileName };
 }
 
-/** Is a studio tab connected (the agent bridge lives in the open editor page)? */
+/** Is the bot's own hidden studio page connected (the agent bridge lives in an open editor page)? */
 export async function studioConnected() {
-  try { return (await (await fetch(`${STUDIO}/api/agent`)).json()).connected === true; } catch { return false; }
+  try { const j = await (await fetch(`${STUDIO}/api/agent`)).json(); return botPage.id ? (j.botPages ?? []).includes(botPage.id) : (j.botPages ?? []).length > 0; } catch { return false; }
 }
 
 export const exists = (f) => fs.existsSync(f);

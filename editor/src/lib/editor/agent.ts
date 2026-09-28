@@ -231,18 +231,23 @@ async function run(action: string, a: Args): Promise<unknown> {
 }
 
 let started = false;
+// this page's id for the agent bridge (a bot page gets it from its URL so the bot can address it)
+const PAGE_ID = typeof window === 'undefined' ? '' : new URLSearchParams(location.search).get('page') || Math.random().toString(36).slice(2, 10);
+
 export function startAgentBridge() {
   if (started || typeof window === 'undefined') return;
   started = true;
+  (window as unknown as { __agentPage: string }).__agentPage = PAGE_ID;
+  // this tab is the one Omar is using when it gets focus: AI commands go to it
+  const focus = () => { if (document.visibilityState === 'visible') fetch('/api/agent/focus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: PAGE_ID }) }).catch(() => {}); };
+  window.addEventListener('focus', focus); document.addEventListener('visibilitychange', focus); window.addEventListener('pointerdown', focus, { once: true });
   const connect = () => {
-    const es = new EventSource('/api/agent/stream');
+    const q = new URLSearchParams(location.search);
+    const bot = q.get('agentTab') === 'bot'; // a hidden page opened by the Telegram bot
+    const es = new EventSource(`/api/agent/stream?page=${PAGE_ID}${bot ? '&role=bot' : ''}`);
     es.onmessage = async (ev) => {
       let cmd: { id: string; action: string; args: Args };
       try { cmd = JSON.parse(ev.data); } catch { return; }
-      // "got it" — and run the command only if the studio says go ahead (it may have given it to another tab)
-      const go = await fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmd.id, ack: true }) })
-        .then((r) => r.json()).then((j) => j.proceed !== false).catch(() => true);
-      if (!go) return;
       let reply: Record<string, unknown>;
       try { reply = { ok: true, result: await run(cmd.action, cmd.args ?? {}) }; }
       catch (e) { reply = { ok: false, error: (e as Error).message }; }

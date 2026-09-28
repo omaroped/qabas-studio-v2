@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO } from './telegram-core.mjs';
+import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO, botPage } from './telegram-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PREFS = path.join(ROOT, 'data', 'telegram.json');
@@ -93,11 +93,12 @@ async function openHiddenStudio() {
   hiddenBrowser = await chromium.launch(exe ? { executablePath: exe } : {});
   const page = await (await hiddenBrowser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   page.on('pageerror', (e) => console.error('Studio page error:', e.message));
-  await page.goto(STUDIO);
-  await page.waitForFunction(() => window.__studio?.getState().posts.length >= 0, null, { timeout: 60000 });
-  await page.waitForTimeout(1500); // let the page connect to the agent bridge
-  console.log('Opened the bot\'s own hidden studio page.');
-  return true;
+  botPage.id = `bot-${Math.random().toString(36).slice(2, 10)}`;
+  await page.goto(`${STUDIO}/?agentTab=bot&page=${botPage.id}`); // a bot page with its own id: the bot talks only to it, and it never takes commands meant for your tab
+  // wait until the page has loaded the posts and registered with the studio under its id
+  for (let i = 0; i < 180; i++) { if (await studioConnected()) { console.log('Opened the bot\'s own hidden studio page.'); return true; } await new Promise((r) => setTimeout(r, 500)); }
+  console.error('The hidden studio page did not connect within 90 s.');
+  return false;
 }
 async function ensureStudioTab() {
   if (hiddenBrowser?.isConnected() && (await studioConnected())) return true;
@@ -126,7 +127,7 @@ async function handle(msg) {
   let r;
   try { r = await makeFromText(text, { defaultStyle: prefs[chat]?.style }); }
   catch (e) {
-    if (!/did not answer|not open in a browser/.test(e.message)) throw e;
+    if (!/did not answer|not open in a browser|is closed/.test(e.message)) throw e;
     console.error('The studio page did not answer; reopening it and trying again.');
     if (!(await openHiddenStudio())) return say(chat, 'الاستوديو لا يعمل على الحاسوب. شغّل npm run studio ثم أعد الإرسال.');
     r = await makeFromText(text, { defaultStyle: prefs[chat]?.style });
@@ -135,6 +136,13 @@ async function handle(msg) {
   const m = parseMessage(text);
   return sendFile(chat, r.file, `${aliasOf(r.style) ?? r.style}${m.poet ? ' · ' + m.poet : ''}`);
 }
+
+// stop cleanly on Ctrl+C / kill: close the hidden studio page, then exit
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => {
+  console.log('Stopping the bot…');
+  await hiddenBrowser?.close().catch((e) => console.error('Closing the hidden page:', e.message));
+  process.exit(0);
+});
 
 // one job at a time: there is one studio page
 let queue = Promise.resolve();
