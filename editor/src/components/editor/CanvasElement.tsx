@@ -42,6 +42,7 @@ export const CanvasElement: React.FC<Props> = ({
   selected, onSelect, onGuides, editing, setEditing, palette, otherElements, safeSidePct,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
+  const [editPoint, setEditPoint] = React.useState<{ x: number; y: number } | null>(null);
   const dragState = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean; preDrag: any } | null>(null);
   const moveElement = useEditorStore((s) => s.moveElement);
   const nudgeElement = useEditorStore((s) => s.nudgeElement);
@@ -133,7 +134,6 @@ export const CanvasElement: React.FC<Props> = ({
     else if (e.key === 'Enter' && element.type !== 'image' && element.type !== 'rule' && element.type !== 'dots' && element.type !== 'seal') { e.preventDefault(); setEditPoint(null); setEditing(true); }
   }, [editing, selected, element.id, element.type, canvasW, canvasH, nudgeElement, removeElement, selectElement, setEditing, duplicateElement, copyElement, pasteElement, toggleLock, toggleHidden, resetElementPosition]);
 
-  const [editPoint, setEditPoint] = React.useState<{ x: number; y: number } | null>(null);
   const onDoubleClick = useCallback((e: React.MouseEvent) => {
     if (element.type === 'image' || element.type === 'rule' || element.type === 'dots' || element.type === 'seal') return;
     setEditPoint({ x: e.clientX, y: e.clientY }); // the word under the pointer gets selected

@@ -17,6 +17,7 @@ const ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
 ];
 
 export const LeftRail: React.FC = () => {
+  const leftDockOpen = useEditorStore((s) => s.leftDockOpen);
   const leftDock = useEditorStore((s) => s.leftDock);
   const setLeftDock = useEditorStore((s) => s.setLeftDock);
   const toggleLeftDock = useEditorStore((s) => s.toggleLeftDock);
@@ -26,13 +27,15 @@ export const LeftRail: React.FC = () => {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <nav className="w-12 shrink-0 bg-[var(--studio-rail-bg)] flex flex-col items-center py-3 gap-1">
+      <nav aria-label={t('Library')} className="studio-rail w-12 shrink-0 bg-[var(--studio-rail-bg)] flex flex-col items-center py-3 gap-1">
         {ITEMS.map((it) => (
           <Tooltip key={it.id}>
             <TooltipTrigger asChild>
               <button
+                aria-label={t(it.label)}
+                aria-pressed={leftDock === it.id && leftDockOpen}
                 onClick={() => (leftDock === it.id ? toggleLeftDock() : setLeftDock(it.id))}
-                className={`h-9 w-9 rounded-md flex items-center justify-center transition-colors ${leftDock === it.id ? 'bg-white/15 text-white' : 'text-[var(--studio-rail-fg)] hover:bg-white/10 hover:text-white'}`}
+                className={`h-9 w-9 rounded-md flex items-center justify-center transition-colors ${leftDock === it.id && leftDockOpen ? 'bg-white/15 text-white' : 'text-[var(--studio-rail-fg)] hover:bg-white/10 hover:text-white'}`}
               >
                 {it.icon}
               </button>
@@ -44,6 +47,7 @@ export const LeftRail: React.FC = () => {
         <Tooltip>
           <TooltipTrigger asChild>
             <button
+              aria-label={t('Keyboard shortcuts (?)')}
               onClick={() => setShowShortcuts(true)}
               className="h-9 w-9 rounded-md flex items-center justify-center text-[var(--studio-rail-fg)] hover:bg-white/10 hover:text-white transition-colors"
             >

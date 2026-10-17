@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO, botPage, KINDS, KIND_STYLE, contentFor, render, nextStyle } from './telegram-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PREFS = path.join(ROOT, 'data', 'telegram.json');
+const PREFS = path.join(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'), 'telegram.json');
 
 function loadEnv() {
   const file = path.join(ROOT, '.env.local');

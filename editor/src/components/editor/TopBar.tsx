@@ -7,9 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   Undo2, Redo2, ZoomIn, ZoomOut, Square, Maximize, RectangleHorizontal, RectangleVertical,
   Download, Plus, LayoutGrid, Eye, AlertTriangle, Keyboard,
-  CircleUser, Smartphone, Film, Search,
+  CircleUser, Smartphone, Film, Search, PanelLeftClose,
 } from 'lucide-react';
-import { usePalette } from './CommandPalette';
+import { usePalette } from '@/lib/editor/palette';
 import { useEditorStore, ZoomMode } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, PostFormat, AnyElement } from '@/lib/editor/types';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot } from '@/lib/editor/elements';
@@ -17,7 +17,7 @@ import { exportCurrentPost } from '@/lib/editor/renderPng';
 import { QABadge } from './QAList';
 import { SaveIndicator } from './SaveIndicator';
 import { FeedbackButtons } from './FeedbackButtons';
-import { AssistantButton } from './AssistantPanel';
+import { AssistantButton } from './AssistantButton';
 import { useT, tr, useLang, plural } from '@/lib/i18n';
 import { toast } from '@/hooks/use-toast';
 
@@ -31,6 +31,8 @@ const FORMAT_ICONS: Record<PostFormat, React.ReactNode> = {
 };
 
 export const TopBar: React.FC = () => {
+  const focusMode = useEditorStore((s) => s.focusMode);
+  const toggleFocusMode = useEditorStore((s) => s.toggleFocusMode);
   const post = useEditorStore((s) => s.currentPost());
   const setFormat = useEditorStore((s) => s.setFormat);
   const undo = useEditorStore((s) => s.undo);
@@ -92,15 +94,17 @@ export const TopBar: React.FC = () => {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <header className="h-12 shrink-0 border-b border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex items-center justify-between px-3 gap-3 whitespace-nowrap overflow-hidden">
+      <header className="studio-topbar">
         {/* Left: format switcher */}
-        <div className="flex items-center gap-1">
+        <div className="studio-formats flex items-center gap-1">
           <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] me-2 hidden 2xl:inline">{t('Format')}</span>
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5">
             {(Object.keys(FORMAT_DIMENSIONS) as PostFormat[]).map((f) => (
               <Tooltip key={f}>
                 <TooltipTrigger asChild>
                   <button
+                    aria-label={t(FORMAT_DIMENSIONS[f].label)}
+                    aria-pressed={post?.format === f}
                     data-testid={`format-${f}`}
                     onClick={() => setFormat(f)}
                     className={`h-7 px-2 rounded text-[11px] flex items-center gap-1.5 transition-colors ${post?.format === f ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}
@@ -116,9 +120,9 @@ export const TopBar: React.FC = () => {
         </div>
 
         {/* Center: add element */}
-        <div className="flex items-center gap-2">
+        <div className="studio-add flex items-center gap-2">
           <Select onValueChange={(v) => onAdd(v as AnyElement['type'])}>
-            <SelectTrigger data-testid="add-element" className="h-7 w-auto gap-1 text-xs whitespace-nowrap" title={t('Add element')}>
+            <SelectTrigger aria-label={t('Add element')} data-testid="add-element" className="h-7 w-auto gap-1 text-xs whitespace-nowrap" title={t('Add element')}>
               <Plus className="h-3.5 w-3.5" />
               <SelectValue placeholder={t('Add')} />
             </SelectTrigger>
@@ -131,10 +135,11 @@ export const TopBar: React.FC = () => {
         </div>
 
         {/* Right: quick switcher, undo/redo, zoom, safe-area, render */}
-        <div className="flex items-center gap-1">
+        <div className="studio-tools flex items-center gap-1">
+          <Button data-testid="focus-mode" aria-label={t('Focus on canvas')} aria-pressed={focusMode} variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={toggleFocusMode}><PanelLeftClose className="h-4 w-4" /></Button>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button data-testid="open-palette" variant="ghost" size="sm" className="h-8 px-2 gap-1.5 text-[var(--studio-muted)]" onClick={() => usePalette.getState().setOpen(true)}>
+              <Button aria-label={t('Find anything (Ctrl+K)')} data-testid="open-palette" variant="ghost" size="sm" className="h-8 px-2 gap-1.5 text-[var(--studio-muted)]" onClick={() => usePalette.getState().setOpen(true)}>
                 <Search className="h-4 w-4" /><kbd className="hidden xl:inline text-[10px] border border-[var(--studio-border)] rounded px-1">Ctrl K</kbd>
               </Button>
             </TooltipTrigger>
@@ -142,13 +147,13 @@ export const TopBar: React.FC = () => {
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={undo} disabled={!canUndo}><Undo2 className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('Undo (Ctrl+Z)')} onClick={undo} disabled={!canUndo}><Undo2 className="h-4 w-4" /></Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{t('Undo (Ctrl+Z)')}</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={redo} disabled={!canRedo}><Redo2 className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('Redo (Ctrl+Shift+Z)')} onClick={redo} disabled={!canRedo}><Redo2 className="h-4 w-4" /></Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{t('Redo (Ctrl+Shift+Z)')}</TooltipContent>
           </Tooltip>
@@ -157,21 +162,21 @@ export const TopBar: React.FC = () => {
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className={`h-8 w-8 ${showSafeArea ? 'bg-rose-50 text-rose-600' : ''}`} onClick={() => setShowSafeArea(!showSafeArea)}><Eye className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className={`h-8 w-8 ${showSafeArea ? 'bg-rose-50 text-rose-600' : ''}`} aria-label={t('Toggle safe-area overlay')} aria-pressed={showSafeArea} onClick={() => setShowSafeArea(!showSafeArea)}><Eye className="h-4 w-4" /></Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{t('Toggle safe-area overlay')}</TooltipContent>
           </Tooltip>
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowShortcuts(true)}><Keyboard className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('Keyboard shortcuts (?)')} onClick={() => setShowShortcuts(true)}><Keyboard className="h-4 w-4" /></Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{t('Keyboard shortcuts (?)')}</TooltipContent>
           </Tooltip>
 
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5 ms-1">
             {(['fit', '50', '100'] as ZoomMode[]).map((z) => (
-              <button key={z} onClick={() => setZoomMode(z)} className={`h-7 px-2 rounded text-[11px] ${zoomMode === z ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
+              <button key={z} aria-pressed={zoomMode === z} onClick={() => setZoomMode(z)} className={`h-7 px-2 rounded text-[11px] ${zoomMode === z ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
                 {z === 'fit' ? t('Fit') : `${z}%`}
               </button>
             ))}
@@ -181,7 +186,7 @@ export const TopBar: React.FC = () => {
 
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title={t('Interface language')}>
             {(['en', 'ar'] as const).map((l) => (
-              <button key={l} data-testid={`lang-${l}`} onClick={() => setLang(l)}
+              <button key={l} data-testid={`lang-${l}`} aria-label={l === 'en' ? 'English' : 'العربية'} aria-pressed={lang === l} onClick={() => setLang(l)}
                 className={`h-7 px-2 rounded text-[11px] ${lang === l ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
                 {l === 'en' ? 'EN' : 'ع'}
               </button>
@@ -189,6 +194,8 @@ export const TopBar: React.FC = () => {
           </div>
           <AssistantButton />
           <FeedbackButtons />
+        </div>
+        <div className="studio-status flex items-center gap-2">
           <SaveIndicator />
           <QABadge onClick={() => setLeftDock('render')} />
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title={t('Export size')}>
@@ -199,7 +206,7 @@ export const TopBar: React.FC = () => {
               </button>
             ))}
           </div>
-          <Button data-testid="topbar-export" onClick={onRender} size="sm" className="h-8" disabled={rendering}>
+          <Button data-testid="topbar-export" onClick={onRender} size="sm" className="h-8" disabled={rendering || !post}>
             <Download className="h-3.5 w-3.5 me-1.5" /> {rendering ? t('Rendering…') : t('Export PNG')}
           </Button>
         </div>

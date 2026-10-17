@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Post, FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
-import { textureById } from '@/lib/styles/textures';
+import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { ElementContent } from './ElementContent';
 
 interface Props {
@@ -19,7 +19,7 @@ function textureUrl(post: Post, w: number, h: number): string {
   const key = `${post.textureId}|${w}|${h}|${tc.tint}|${tc.intensity}|${tc.scale}|${tc.blend}`;
   let url = textureCache.get(key);
   if (!url) {
-    url = `data:image/svg+xml;utf8,${encodeURIComponent(textureById(post.textureId).build(w, h, tc.tint, tc.intensity, tc.scale, tc.blend))}`;
+    url = textureDataUrl(post.textureId, w, h, tc);
     if (textureCache.size > 200) textureCache.clear();
     textureCache.set(key, url);
   }
@@ -71,7 +71,7 @@ export const StaticCanvas: React.FC<Props> = React.memo(function StaticCanvas({ 
             className="absolute inset-0 pointer-events-none"
             style={{
               backgroundImage: `url("${svgDataUrl}")`,
-              backgroundSize: '100% 100%',
+              backgroundSize: textureBackgroundSize(post.textureId),
               mixBlendMode: tc.blend as React.CSSProperties['mixBlendMode'],
               opacity: Math.min(1, tc.intensity * 2.2),
             }}

@@ -170,6 +170,7 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
       // line boxes of tall scripts overlap slightly by design; only a real overlap counts
       if (ox > 4 && oy > 4 && oy > 0.3 * Math.min(a.b - a.t, b.b - b.t) && ox > 0.1 * Math.min(a.r - a.l, b.r - b.l)) {
         const ea = post.elements.find((e) => e.id === a.id)!, eb = post.elements.find((e) => e.id === b.id)!;
+        if (ea.role === 'ornament' || eb.role === 'ornament') continue; // a decoration mark (◆, ق monogram) may sit on or beside text
         issues.push({ elementId: a.id, severity: 'error', message: tr('{a} overlaps {b}.', { a: elementName(ea), b: elementName(eb) }) });
       }
     }

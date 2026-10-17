@@ -28,6 +28,17 @@ export const RichEditable: React.FC<Props> = ({ el, palette, style, editPoint, r
   const pendingSel = useRef<{ start: number; end: number } | null>(null);
   const [bar, setBar] = useState<{ x: number; y: number; active: Mark[] } | null>(null);
 
+  const update = () => {
+    const root = ref.current;
+    const sel = window.getSelection();
+    if (!root || !sel || sel.rangeCount === 0 || sel.isCollapsed) { setBar(null); return; }
+    const off = selectionOffsets(root);
+    if (!off || off.start === off.end) { setBar(null); return; }
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    if (!rect.width && !rect.height) { setBar(null); return; }
+    setBar({ x: rect.left + rect.width / 2, y: rect.top, active: marksInRange(domToMarkers(root), off.start, off.end) });
+  };
+
   // first entry: focus and select the word under the double-click (or put the caret at the end)
   useLayoutEffect(() => {
     const root = ref.current;
@@ -44,7 +55,7 @@ export const RichEditable: React.FC<Props> = ({ el, palette, style, editPoint, r
       const end = document.createRange(); end.selectNodeContents(root); end.collapse(false);
       sel.removeAllRanges(); sel.addRange(end);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   // after a toolbar change the editable is rebuilt from the new text: restore the selection
@@ -55,23 +66,14 @@ export const RichEditable: React.FC<Props> = ({ el, palette, style, editPoint, r
     selectOffsets(root, s.start, s.end);
     pendingSel.current = null;
     update();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [version]);
 
-  const update = () => {
-    const root = ref.current;
-    const sel = window.getSelection();
-    if (!root || !sel || sel.rangeCount === 0 || sel.isCollapsed) { setBar(null); return; }
-    const off = selectionOffsets(root);
-    if (!off || off.start === off.end) { setBar(null); return; }
-    const rect = sel.getRangeAt(0).getBoundingClientRect();
-    if (!rect.width && !rect.height) { setBar(null); return; }
-    setBar({ x: rect.left + rect.width / 2, y: rect.top, active: marksInRange(domToMarkers(root), off.start, off.end) });
-  };
+
   useEffect(() => {
     document.addEventListener('selectionchange', update);
     return () => document.removeEventListener('selectionchange', update);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   const apply = (mark: Mark) => {

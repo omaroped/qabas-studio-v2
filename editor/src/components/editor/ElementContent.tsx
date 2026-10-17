@@ -92,7 +92,7 @@ export const ElementContent: React.FC<Props> = ({ element, palette, canvasW, can
     case 'logo':
     case 'footer':
     case 'counter':
-      return <TextContent el={el} palette={palette} canvasW={canvasW} editing={editing} onTextChange={onTextChange} onTextApply={onTextApply} editPoint={editPoint} fs={fs} />;
+      return <TextContent el={el} palette={palette} canvasW={canvasW} canvasH={canvasH} editing={editing} onTextChange={onTextChange} onTextApply={onTextApply} editPoint={editPoint} fs={fs} />;
 
     case 'image':
       return <ImageContent el={el} canvasW={canvasW} canvasH={canvasH} />;
@@ -112,9 +112,10 @@ export const ElementContent: React.FC<Props> = ({ element, palette, canvasW, can
 };
 
 const TextContent: React.FC<{
-  el: TextElement; palette: Palette; canvasW: number; editing?: boolean; fs: number;
+  el: TextElement; palette: Palette; canvasW: number; canvasH: number; editing?: boolean; fs: number;
   onTextChange?: (id: string, text: string) => void; onTextApply?: (id: string, text: string) => void; editPoint?: { x: number; y: number } | null;
-}> = ({ el, palette, canvasW, editing, onTextChange, onTextApply, editPoint, fs }) => {
+}> = ({ el, palette: sourcePalette, canvasW, canvasH, editing, onTextChange, onTextApply, editPoint, fs }) => {
+  let palette = sourcePalette;
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [fitted, setFitted] = useState<number | null>(null);
@@ -156,7 +157,7 @@ const TextContent: React.FC<{
     }
     const wrapper = box.closest('[data-el-id]') as HTMLElement | null;
     if (wrapper) wrapper.dataset.overflow = fits() ? 'false' : 'true';
-  });
+  }, [el.text, el.fontFamily, el.fontSize, el.fontSizeAuto, el.fontWeight, el.fontStyle, el.lineHeight, el.letterSpacing, el.width, el.height, el.baytLayout, el.boxed, el.hideTashkeel, el.textAlign, fs, canvasW, canvasH, editing, fontsTick]);
 
   const fontSizePx = el.fontSizeAuto && fitted != null ? fitted : el.fontSize * fs;
   const boxStyle: React.CSSProperties = {

@@ -45,7 +45,7 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
       if (items.length) out.push({ title: tr(SCRIPT_LABEL[s]), items });
     }
     return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [families, q, bannedFonts, showHidden, favoriteFonts, unfavoriteFonts]);
 
   const currentInfo = families.find((f) => f.family === current);

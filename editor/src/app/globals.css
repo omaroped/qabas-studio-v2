@@ -221,3 +221,51 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 /* Radix ScrollArea wraps content in a display:table div that grows to fit wide children
    (e.g. long font samples) and pushes panel content off the right edge. Keep it block. */
 [data-slot="scroll-area-viewport"] > div { display: block !important; }
+
+/* Workspace chrome: the artwork keeps its own colours and typography. */
+:root { --studio-muted: #64645f; --studio-focus: #8a3f45; }
+.studio-shell { height: 100dvh; width: 100%; overflow: hidden; }
+.studio-startup { height: 100dvh; display: grid; place-items: center; background: var(--studio-panel-bg); }
+.studio-topbar { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; flex-shrink: 0; border-bottom: 1px solid var(--studio-border); white-space: nowrap; }
+.studio-tools { min-width: 0; }
+.studio-status { margin-inline-start: auto; flex-shrink: 0; }
+.studio-workspace-tabs { display: none; }
+.studio-recovery { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2ba87; background: #fff5e5; color: #683c14; font-size: 12px; }
+.studio-recovery button { display: inline-flex; align-items: center; gap: 6px; padding: 8px; border: 1px solid currentColor; border-radius: 5px; }
+.studio-shell :is(button, input, select, textarea, [role="combobox"], [tabindex]):focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 2px; }
+.studio-shell button { touch-action: manipulation; }
+.studio-shell [data-slot="scroll-area-viewport"], .studio-scroll { overscroll-behavior: contain; }
+.studio-shell[data-focus="true"] :is(.studio-library, .studio-inspector) { display: none; }
+
+@media (max-width: 1279px) {
+  .studio-topbar { flex-wrap: wrap; gap: 6px 12px; }
+  .studio-tools { order: 3; flex: 1 0 100%; overflow-x: auto; padding-block: 2px; scrollbar-width: thin; }
+  .studio-tools > * { flex-shrink: 0; }
+}
+@media (max-width: 1099px) {
+  .studio-workspace-tabs { display: flex; flex-shrink: 0; border-bottom: 1px solid var(--studio-border); padding-inline: max(8px, env(safe-area-inset-left)); }
+  .studio-workspace-tabs button { flex: 1; display: flex; justify-content: center; align-items: center; gap: 7px; min-height: 44px; font-size: 12px; color: var(--studio-muted); border-bottom: 2px solid transparent; }
+  .studio-workspace-tabs button[aria-pressed="true"] { color: var(--studio-focus); border-bottom-color: var(--studio-focus); font-weight: 600; }
+  .studio-workspace { padding-bottom: env(safe-area-inset-bottom); }
+  .studio-shell .studio-workspace > :is(.studio-library, .studio-inspector, .studio-rail, .studio-canvas-workspace) { display: none; }
+  .studio-shell[data-panel="canvas"] .studio-canvas-workspace { display: flex; }
+  .studio-shell[data-panel="library"] :is(.studio-library, .studio-rail) { display: flex; }
+  .studio-shell[data-panel="library"] .studio-library { flex: 1; width: auto; min-width: 0; }
+  .studio-shell[data-panel="inspector"] .studio-inspector { display: flex; flex: 1; min-width: 0; }
+  .studio-inspector > aside { width: 100%; }
+  .studio-rail { overflow-y: auto; }
+  .studio-rail button { width: 44px; min-height: 44px; }
+  [data-testid="focus-mode"] { display: none; }
+}
+@media (max-width: 599px) {
+  .studio-topbar { padding: 6px 8px; }
+  .studio-status { order: -1; width: 100%; justify-content: space-between; gap: 4px; min-height: 38px; }
+  .studio-formats { flex: 1; }
+  .studio-formats button { min-width: 32px; min-height: 34px; }
+  .studio-tools button { min-height: 36px; }
+  .studio-canvas-workspace { padding: 16px; }
+  .studio-recovery { max-height: 30dvh; overflow: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-shell *, .studio-startup * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

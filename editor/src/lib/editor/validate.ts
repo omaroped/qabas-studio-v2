@@ -1,0 +1,31 @@
+import { FORMAT_DIMENSIONS, type Post } from './types';
+
+const TYPES = new Set(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'seal', 'image', 'rule', 'dots']);
+const TEXT = new Set(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'seal']);
+const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+export function validPostId(id: string): boolean { return /^[a-zA-Z0-9_-]{1,160}$/.test(id); }
+
+/** Validate documents at the write boundary. Preserve unknown fields for forward compatibility. */
+export function validatePost(value: unknown, id?: string): asserts value is Post {
+  if (!record(value) || typeof value.id !== 'string' || !validPostId(value.id) || (id && value.id !== id)) throw new Error('The post ID must match its file name.');
+  if (typeof value.format !== 'string' || !Object.hasOwn(FORMAT_DIMENSIONS, value.format)) throw new Error('Unknown post format.');
+  for (const key of ['title', 'styleId', 'textureId']) if (typeof value[key] !== 'string') throw new Error(`Missing post ${key}.`);
+  if (!record(value.palette) || ['paper', 'ink', 'accent', 'muted'].some((k) => typeof (value.palette as Record<string, unknown>)[k] !== 'string')) throw new Error('Invalid post palette.');
+  const tex = value.textureConfig;
+  if (!record(tex) || !finite(tex.intensity) || !finite(tex.scale) || typeof tex.tint !== 'string' || typeof tex.blend !== 'string') throw new Error('Invalid texture settings.');
+  if (!Array.isArray(value.elements) || value.elements.length > 500) throw new Error('A post must have an elements list with at most 500 items.');
+  const ids = new Set<string>();
+  for (const el of value.elements) {
+    if (!record(el) || typeof el.id !== 'string' || !el.id || ids.has(el.id) || !TYPES.has(String(el.type))) throw new Error('Invalid or duplicate element ID/type.');
+    ids.add(el.id);
+    for (const key of ['x', 'y', 'width', 'height', 'rotation', 'opacity', 'zIndex']) if (!finite(el[key])) throw new Error(`Element ${el.id}: ${key} must be a finite number.`);
+    if ((el.width as number) < 0 || (el.height as number) < 0) throw new Error(`Element ${el.id}: size cannot be negative.`);
+    // Every numeric option must stay finite, including optional image and typography settings.
+    for (const v of Object.values(el)) if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`Element ${el.id}: invalid number.`);
+    if (TEXT.has(String(el.type)) && (typeof el.text !== 'string' || typeof el.fontFamily !== 'string' || !finite(el.fontSize))) throw new Error(`Element ${el.id}: invalid text settings.`);
+    if (el.type === 'image' && typeof el.src !== 'string') throw new Error(`Element ${el.id}: invalid image source.`);
+    if (el.type === 'dots' && (!Number.isInteger(el.count) || (el.count as number) < 0 || (el.count as number) > 100)) throw new Error('Dots count must be between 0 and 100.');
+  }
+}

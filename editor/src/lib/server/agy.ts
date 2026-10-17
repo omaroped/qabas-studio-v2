@@ -25,7 +25,7 @@ export function agyWorkspace(port: string, page?: string): string {
 
 /** Antigravity CLI settings (permissions live here). */
 export function agySettingsFile(): string {
-  return path.join(os.homedir(), '.gemini', 'antigravity-cli', 'settings.json');
+  return process.env.QABAS_AGY_SETTINGS_FILE || path.join(os.homedir(), '.gemini', 'antigravity-cli', 'settings.json');
 }
 
 export function toolsAllowed(): boolean {

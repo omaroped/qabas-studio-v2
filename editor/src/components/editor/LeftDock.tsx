@@ -15,6 +15,7 @@ import { FORMAT_DIMENSIONS, Post, PostFormat } from '@/lib/editor/types';
 import { makePost } from '@/lib/editor/elements';
 import { StaticCanvas, LazyStaticCanvas } from './StaticCanvas';
 import { exportCurrentPost } from '@/lib/editor/renderPng';
+import { useQA } from '@/lib/editor/qa';
 import { QAList } from './QAList';
 import { carryText, isUntouched } from '@/lib/editor/carryText';
 import { postsNewestFirst } from '@/lib/editor/postOrder';
@@ -90,7 +91,7 @@ export const PostsPanel: React.FC = () => {
 // ─────────────────────────────── Styles board ───────────────────────────────
 // Style categories for the picker. "With photo" and "Dark" are worked out from the style itself.
 const STYLE_TAGS: Record<string, string[]> = {
-  poetry: ['hairline-classic', 'explainer-bayt', 'calligraphic-watermark', 'cinematic-midnight', 'luxury-parchment', 'night-archive', 'cinematic-scene', 'title-over-faded-scene', 'calligraphy-showcase', 'coral-glossary'],
+  poetry: ['hairline-classic', 'explainer-bayt', 'calligraphic-watermark', 'cinematic-midnight', 'luxury-parchment', 'night-archive', 'night-archive-paper', 'cinematic-scene', 'title-over-faded-scene', 'calligraphy-showcase', 'coral-glossary'],
   quote: ['highlighter-quote', 'panel-card', 'maroon-blush', 'proverb-cover', 'bold-hook', 'dialogue', 'grid-paper-student', 'stucco-chalk', 'torn-parchment-cyan', 'vintage-scrapbook', 'mustard-popart', 'hadith-infographic', 'illustrated-insight', 'scholar-portrait', 'scholar-side', 'podcast-circle', 'scholar-card'],
   word: ['coral-glossary', 'explainer-bayt'],
   question: ['reflection-question'],
@@ -131,7 +132,7 @@ export const StylesPanel: React.FC = () => {
   // previews follow your words only (not every drag or colour change)
   const textSig = current ? current.elements.map((e) => ('text' in e ? `${e.id}:${(e as { text: string }).text}:${e.hidden ? 1 : 0}` : '')).join('|') + current.format : '';
   const previews = useMemo(() => new Map(STYLE_PRESETS.map((s) => [s.id, stylePreview(s.id, current, mine)])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     [textSig, mine]);
   const needle = q.trim().toLowerCase();
   const shown = STYLE_PRESETS.filter((s) => styleHas(s, chip) && (!needle || `${s.name} ${s.id} ${STYLE_AR[s.id]?.name ?? ''} ${s.description}`.toLowerCase().includes(needle)));
@@ -180,7 +181,7 @@ export const QuotesPanel: React.FC = () => {
   const t = useT();
   const ar = useLang((st) => st.lang) === 'ar';
   const { scholars, quotes, loading, selectedScholarId, search, selectedCategory, fetchQuotes, updateStatus, setSelectedScholarId, setSearch, setSelectedCategory } = useQuotesStore();
-  const useQuote = useEditorStore((s) => s.useQuote);
+  const applyQuote = useEditorStore((s) => s.useQuote);
 
   React.useEffect(() => {
     fetchQuotes();
@@ -286,7 +287,7 @@ export const QuotesPanel: React.FC = () => {
                     size="sm"
                     variant="default"
                     className="h-6 text-[11px] px-2.5"
-                    onClick={() => useQuote(q, scholar)}
+                    onClick={() => applyQuote(q, scholar)}
                   >
                     {t('Use')}
                   </Button>
@@ -401,11 +402,12 @@ export const RenderPanel: React.FC = () => {
   const [lastDataUrl, setLastDataUrl] = useState<string | null>(null);
 
   const [blocked, setBlocked] = useState(false);
-  const onRender = async () => {
+  const hasErrors = useQA((s) => s.issues.some((i) => i.severity === 'error')); // also when the top-bar button (not this panel) hit the block
+  const onRender = async (force = false) => {
     if (!post) return;
     setRendering(true);
     try {
-      const r = await exportCurrentPost();
+      const r = await exportCurrentPost({ force });
       setBlocked(!r.ok);
       if (r.ok) setLastDataUrl(r.dataUrl);
     } finally {
@@ -431,10 +433,15 @@ export const RenderPanel: React.FC = () => {
           <div className="bg-white rounded-md border border-[var(--studio-border)] p-3 space-y-2">
             <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)]">{t('Export')}</div>
             <QAList />
-            {blocked && <p data-testid="export-blocked" className="text-[11px] text-red-700">{t('Export blocked until the problems above are fixed.')}</p>}
-            <Button data-testid="export-btn" onClick={onRender} disabled={rendering} className="w-full h-8 text-xs" size="sm">
+            {blocked && <p data-testid="export-blocked" className="text-[11px] text-red-700">{t('Export blocked until the problems above are fixed — or choose Export anyway.')}</p>}
+            <Button data-testid="export-btn" onClick={() => onRender()} disabled={rendering} className="w-full h-8 text-xs" size="sm">
               <Download className="h-3.5 w-3.5 me-1.5" /> {rendering ? t('Rendering…') : `${t('Export PNG')} (${FORMAT_DIMENSIONS[post.format].w}×${FORMAT_DIMENSIONS[post.format].h})`}
             </Button>
+            {(blocked || hasErrors) && (
+              <Button data-testid="export-anyway" variant="outline" onClick={() => onRender(true)} disabled={rendering} className="w-full h-8 text-xs" size="sm">
+                {t('Export anyway')}
+              </Button>
+            )}
             <p className="text-[10px] text-[var(--studio-muted)] leading-relaxed">
               {t('Saved to data/exports on your computer and downloaded. Exports are blocked while QA finds problems.')}
             </p>

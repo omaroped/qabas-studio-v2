@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { loadConfig, ensureDir } from '@/lib/server/config';
 
 export const dynamic = 'force-dynamic';
 
 const CONTENT_DIR = path.join(process.cwd(), 'content');
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = loadConfig().dataDir;
 const REVIEW_FILE = path.join(DATA_DIR, 'quotes_review.json');
 
 function loadReviews(): Record<string, string> {
@@ -18,12 +19,10 @@ function loadReviews(): Record<string, string> {
 }
 
 function saveReviews(reviews: Record<string, string>) {
-  try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(REVIEW_FILE, JSON.stringify(reviews, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Failed to save quote reviews:', err);
-  }
+  ensureDir(DATA_DIR);
+  const tmp = REVIEW_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(reviews, null, 2), 'utf8');
+  fs.renameSync(tmp, REVIEW_FILE);
 }
 
 // GET /api/quotes -> list of quotes with merged review status
@@ -64,7 +63,7 @@ export async function PATCH(req: Request) {
   try {
     const body = await req.json();
     const { scholarId = 'al-tarefe', id, status } = body;
-    if (id == null || !status) {
+    if (id == null || !['checked', 'needs_checking', 'wrong'].includes(status)) {
       return NextResponse.json({ error: 'Missing id or status' }, { status: 400 });
     }
     const key = `${scholarId}_${id}`;

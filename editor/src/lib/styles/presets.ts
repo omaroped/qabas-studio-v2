@@ -329,7 +329,7 @@ const RAW_PRESETS: StylePreset[] = [
       const white = '#F5F7FA';
       // four diamond markers on panel corners
       const diamond = (x: number, y: number) =>
-        paragraph({ x, y, width: 2, height: 2, role: 'ornament', text: '◆', color: '#A9B4C0', fontFamily: '"Inter", sans-serif', fontSize: 14, textAlign: 'center', lineHeight: 1, zIndex: 4 });
+        paragraph({ x, y, width: 2, height: 2, role: 'divider', text: '◆', color: '#A9B4C0', fontFamily: '"Inter", sans-serif', fontSize: 14, textAlign: 'center', lineHeight: 1, zIndex: 4 });
       return [
         // dark panel as an image-less box rendered via paragraph with boxed bg
         paragraph({ x: 50, y: 50, width: 70, height: 60, text: '', color: white, boxed: true, boxBg: panel, boxColor: white, fontFamily: '"Inter", sans-serif', fontSize: 1, textAlign: 'center', zIndex: 2 }),
@@ -1210,6 +1210,56 @@ const RAW_PRESETS: StylePreset[] = [
   },
 
   // ─────────────────────────────────────────────────────────────────────
+  // 29b. NIGHT ARCHIVE · PAPER (the light version of the launch pack, from Omar's screenshot 2026-10-03)
+  // Same frame / label / seal geometry as Night Archive; cream paper instead of the photo, garnet accents,
+  // «…» around the bayt, a garnet diamond under it, "QABAS ◆ قَبَس" and "poet • diwan" at the bottom.
+  {
+    id: 'night-archive-paper',
+    name: 'Night Archive · Paper',
+    keepsOwnLook: true,
+    refId: 'LP-light',
+    description: 'The launch-pack layout on cream paper: thin frame with garnet corner ticks, spaced mono labels, «bayt» in ink with tashkeel, garnet diamond, theme line, round ق seal, place/date and poet • diwan at the bottom.',
+    defaultFormat: 'feed',
+    defaultTextureId: 'cotton-paper',
+    palette: { paper: '#F4EEE2', ink: '#1C1A17', accent: '#8E1B1B', muted: '#6F685E', panel: '#EDE5D4' },
+    buildElements: (_f) => {
+      const ink = '#1C1A17', red = '#8E1B1B', muted = '#6F685E';
+      const frame = '#CFC4B0', subtle = '#DDD3C1';
+      const mono = '"DejaVu Sans Mono", monospace';
+      const L = 4.815, R = 95.185, T = 3.852, B = 96.148; // frame corners (52px inset), as Night Archive
+      const QR = 87.5, QL = 12.5; // » / « marks just OUTSIDE the bayt box (16–84%): auto-fit keeps any bayt inside it, so they never collide (RTL mirrors them, so « is written on the right)
+      const ticks: AnyElement[] = [];
+      for (const [x, y] of [[L, T], [R, T], [L, B], [R, B]]) {
+        ticks.push(rule({ x, y, width: 2.22, height: 0.3, color: red, thickness: 1, opacity: 0.8, zIndex: 2 }));
+        ticks.push(rule({ x, y, width: 2.22, height: 0.3, color: red, thickness: 1, opacity: 0.8, rotation: 90, zIndex: 2 }));
+      }
+      return [
+        paragraph({ x: 50, y: 50, width: 90.37, height: 92.3, role: 'frame', text: '', boxed: true, boxBg: 'transparent', boxBorder: `1px solid ${frame}`, boxRadius: 0, zIndex: 1 }),
+        ...ticks,
+        label({ x: 7.41, y: 7.05, width: 50, height: 2.2, role: 'counter-label', text: '[ 01 / 05 ]  •  IBN AL-RUMI', color: muted, fontFamily: mono, fontSize: 19, letterSpacing: 0, fontWeight: 400, textAlign: 'left', zIndex: 3 }),
+        logo({ x: 92.59, y: 7.0, width: 9, height: 3, role: 'brand', text: BRAND, color: red, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 22, fontWeight: 700, letterSpacing: 0, textAlign: 'right', zIndex: 3 }),
+        label({ x: 84.1, y: 7.0, width: 12, height: 2.2, role: 'brand', text: 'QABAS  ◆', color: ink, fontFamily: '"DejaVu Sans", sans-serif', fontSize: 18, letterSpacing: 0.5, fontWeight: 400, textAlign: 'right', zIndex: 3 }),
+        rule({ x: 50, y: 9.19, width: 86.67, height: 0.3, color: subtle, thickness: 1, zIndex: 2 }),
+        verse({
+          x: 50, y: 42.2, width: 68, height: 24, role: 'quote',
+          text: 'طَوَاهُ الرَّدَى عَنِّي فَأَضْحَى مَزَارُهُ\nبَعِيداً عَلَى قُرْبٍ قَرِيباً عَلَى بُعْدِ',
+          color: ink, fontFamily: '"NT Panorama Naskh", serif', fontSize: 72, lineHeight: 2.08, zIndex: 4,
+        }),
+        // «…» are separate marks: Panorama Naskh has no guillemets (QA would block the export).
+        label({ x: QR, y: 36.4, width: 5, height: 4, role: 'ornament', text: '\u00AB', color: red, fontFamily: '"thmanyah serif display", serif', fontSize: 84, letterSpacing: 0, fontWeight: 400, zIndex: 4 }),
+        label({ x: QL, y: 47.6, width: 5, height: 4, role: 'ornament', text: '\u00BB', color: red, fontFamily: '"thmanyah serif display", serif', fontSize: 84, letterSpacing: 0, fontWeight: 400, zIndex: 4 }),
+        label({ x: 50, y: 53.6, width: 6, height: 2, role: 'ornament', text: '◆', color: red, fontFamily: '"DejaVu Sans", sans-serif', fontSize: 18, letterSpacing: 0, fontWeight: 400, zIndex: 3 }),
+        paragraph({ x: 50, y: 57.4, width: 80, height: 3.4, role: 'theme', text: 'رِثَاءُ ابْنِهِ مُحَمَّدٍ • تَشْرِيحُ الفَقْدِ وَأَلَمُ الفِرَاق', color: muted, fontFamily: '"thmanyah sans", sans-serif', fontSize: 23, fontWeight: 500, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
+        seal({ x: 50, y: 62.4, width: 7.04, height: 5.63, text: 'ق', fontFamily: '"thmanyah serif display", serif', fontSize: 46, color: red, ringColor: frame, background: '#F8F3E9', zIndex: 3 }),
+        label({ x: 50, y: 66.7, width: 40, height: 1.8, role: 'seal-caption', text: 'AUTHENTIC ARABIC LITERATURE', color: muted, fontFamily: mono, fontSize: 13, letterSpacing: 0, fontWeight: 400, zIndex: 3 }),
+        rule({ x: 50, y: 91.11, width: 86.67, height: 0.3, color: subtle, thickness: 1, zIndex: 2 }),
+        label({ x: 7.41, y: 93.75, width: 55, height: 2.2, role: 'location-label', text: '[ 283 AH — BAGHDAD ]   33.3152° N, 44.3661° E', color: muted, fontFamily: mono, fontSize: 19, letterSpacing: 0, fontWeight: 400, textAlign: 'left', zIndex: 3 }),
+        paragraph({ x: 85.2, y: 93.75, width: 44, height: 3, role: 'poet', text: 'ابْنُ الرُّومِيّ · دِيوَانُ المَرَاثِي', color: ink, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 22, fontWeight: 700, textAlign: 'right', lineHeight: 1.3, zIndex: 3 }),
+      ];
+    },
+  },
+
+  // ─────────────────────────────────────────────────────────────────────
   // 30–34. PROFILE PICTURES (archive_experiments/scripts/render_clean_avatars.py)
   ...AVATAR_VARIANTS.map(avatarStyle),
 ];
@@ -1280,6 +1330,7 @@ export const STYLE_AR: Record<string, { name: string; description: string }> = {
   'stucco-chalk': { name: 'جدار الجص والطبشور', description: 'ملمس جصي رمادي خشن، خط طبشوري مرجاني وكحلي، مقبض الحساب بالوسط، ومجسم مفرغ بالبشت.' },
   'torn-parchment-cyan': { name: 'الرَّقّ الممزق والهالة السماوية', description: 'هالة مشعة بلون سماوي تركوازي، بطاقة ورق ممزق عائمة، وتنسيق آيات القرآن بالأقواس المزهرة.' },
   'vintage-scrapbook': { name: 'سجل القصاصات العتيق (كولاج)', description: 'ورق كرافت عتيق بطابع البطاقات الفرنسية، هالة دافئة، علامات اقتباس ثلاثية الأبعاد، وتوقيع عريض.' },
+  'night-archive-paper': { name: 'الأرشيف الليلي · ورقي', description: 'تخطيط الأرشيف الليلي على ورق عاجي: إطار رفيع بزوايا عنابية، تسميات لاتينية صغيرة، «البيت» بالحبر مشكولًا، معيّن عنابي، سطر الموضوع، ختم ق، والمكان والشاعر والديوان في الأسفل.' },
   'night-archive': { name: 'الأرشيف الليلي', description: 'صورة مكتبة مموّهة تحت ستار داكن، إطار رفيع بزوايا ذهبية، تسميات لاتينية صغيرة، بيت عاجي مشكول، سطر الموضوع، ختم ق، والمكان والشاعر في الأسفل.' },
   ...Object.fromEntries(AVATAR_VARIANTS.map((v) => [v.id, { name: v.ar, description: `صورة حساب دائرية: ${v.symbol} في وسط دائرة بلون هادئ وحلقة رفيعة${v.caption ? '، وسطر توثيق صغير' : ''}.` }])),
   'mustard-popart': { name: 'ورق الخردل والبوب آرت التعبيري', description: 'ورق خردلي دافئ، قصاصة ورقية مسننة بالوسط، تمييز أصفر خلف الكلمات المفتاحية، ومجسم فوتوغرافي مونوكروم.' },

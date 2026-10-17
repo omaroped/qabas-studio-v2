@@ -1,56 +1,109 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useEditorStore, ensureBootstrap } from '@/lib/editor/store';
-import { startAgentBridge } from '@/lib/editor/agent';
 import { DirectionProvider } from '@radix-ui/react-direction';
-import { useLang } from '@/lib/i18n';
+import { useLang, useT } from '@/lib/i18n';
+import { useAssistant } from '@/lib/editor/assistant';
 import { LeftRail } from './LeftRail';
-import { PostsPanel, StylesPanel, QuotesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
+import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
-import { ContentPanel } from './ContentPanel';
-import { CommandPalette } from './CommandPalette';
+import { usePalette } from '@/lib/editor/palette';
 import { TopBar } from './TopBar';
 import { Canvas } from './Canvas';
 import { Inspector } from './Inspector';
 import { ContextMenu } from './ContextMenu';
 import { ShortcutsOverlay } from './ShortcutsOverlay';
-import { AssistantPanel } from './AssistantPanel';
+import { SaveRecovery } from './SaveIndicator';
+import { LayoutTemplate, SlidersHorizontal, Frame, Loader2, RotateCcw } from 'lucide-react';
+
+const CommandPalette = dynamic(() => import('./CommandPalette').then((m) => m.CommandPalette));
+const ContentPanel = dynamic(() => import('./ContentPanel').then((m) => m.ContentPanel));
+const QuotesPanel = dynamic(() => import('./LeftDock').then((m) => m.QuotesPanel));
+const AssistantPanel = dynamic(() => import('./AssistantPanel').then((m) => m.AssistantPanel));
 
 export const Editor: React.FC = () => {
-  useEffect(() => { ensureBootstrap().then(startAgentBridge); }, []);
+  const [startup, setStartup] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState('');
   const leftDock = useEditorStore((s) => s.leftDock);
   const leftDockOpen = useEditorStore((s) => s.leftDockOpen);
+  const workspacePanel = useEditorStore((s) => s.workspacePanel);
+  const setWorkspacePanel = useEditorStore((s) => s.setWorkspacePanel);
+  const focusMode = useEditorStore((s) => s.focusMode);
+  const paletteOpen = usePalette((s) => s.open);
+  const assistantOpen = useAssistant((s) => s.open);
   const lang = useLang((s) => s.lang);
+  const t = useT();
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+  const boot = async () => {
+    try {
+      await ensureBootstrap();
+      const { startAgentBridge } = await import('@/lib/editor/agent');
+      startAgentBridge(); setStartup('ready');
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); setStartup('error'); }
+  };
+  useEffect(() => { void Promise.resolve().then(boot); }, []);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault(); usePalette.getState().setOpen(!usePalette.getState().open);
+      }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, []);
+
+  if (startup !== 'ready') return (
+    <main className="studio-startup" dir={dir} lang={lang} aria-busy={startup === 'loading'}>
+      <div className="max-w-md space-y-4 text-center p-6">
+        <p className="text-xs tracking-[0.25em]">QABAS STUDIO</p>
+        <h1 className="text-xl font-medium">{t(startup === 'loading' ? 'Opening your studio…' : 'Could not open your library')}</h1>
+        {startup === 'loading' ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : <>
+          <p role="alert" className="text-sm text-[var(--studio-muted)]">{error}</p>
+          <p className="text-sm">{t('Your saved files are safe. Check the studio server and try again.')}</p>
+          <button data-testid="startup-retry" className="inline-flex items-center gap-2 rounded-md bg-black px-4 py-2 text-white" onClick={() => { setStartup('loading'); void boot(); }}><RotateCcw className="h-4 w-4" />{t('Try again')}</button>
+        </>}
+      </div>
+    </main>
+  );
 
   return (
     <DirectionProvider dir={dir}>
-    {/* the interface mirrors in Arabic; the canvas itself is always dir="ltr" so the post never changes */}
-    <div data-testid="studio-shell" dir={dir} lang={lang} className="h-screen w-screen flex flex-col bg-[var(--studio-panel-bg)] text-[var(--foreground)]">
-      <TopBar />
-      <div className="flex-1 flex min-h-0">
-        <LeftRail />
-        {leftDockOpen && (
-          <aside className="w-[260px] shrink-0 border-e border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
-            {leftDock === 'posts' && <PostsPanel />}
-            {leftDock === 'styles' && <StylesPanel />}
-            {leftDock === 'content' && <ContentPanel />}
-            {leftDock === 'quotes' && <QuotesPanel />}
-            {leftDock === 'presets' && <PresetsPanel />}
-            {leftDock === 'layers' && <LayersPanel />}
-            {leftDock === 'render' && <RenderPanel />}
-          </aside>
-        )}
-        <Canvas />
-        <Inspector />
+      <div data-testid="studio-shell" dir={dir} lang={lang} className="studio-shell flex flex-col bg-[var(--studio-panel-bg)] text-[var(--foreground)]" data-panel={workspacePanel} data-focus={focusMode}>
+        <TopBar />
+        <SaveRecovery />
+        <nav className="studio-workspace-tabs" aria-label={t('Workspace')}>
+          {([{ id: 'library', label: 'Library', icon: LayoutTemplate }, { id: 'canvas', label: 'Canvas', icon: Frame }, { id: 'inspector', label: 'Settings', icon: SlidersHorizontal }] as const).map(({ id, label, icon: Icon }) => (
+            <button key={id} data-testid={`workspace-${id}`} aria-pressed={workspacePanel === id} onClick={() => { setWorkspacePanel(id); if (id === 'library' && !leftDockOpen) useEditorStore.getState().toggleLeftDock(); }}>
+              <Icon aria-hidden="true" className="h-4 w-4" />{t(label)}
+            </button>
+          ))}
+        </nav>
+        <main className="studio-workspace flex-1 flex min-h-0 min-w-0" aria-label={t('Post editor')}>
+          <LeftRail />
+          {leftDockOpen && (
+            <aside className="studio-library w-[260px] shrink-0 border-e border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden" aria-label={t('Library')}>
+              {leftDock === 'posts' && <PostsPanel />}
+              {leftDock === 'styles' && <StylesPanel />}
+              {leftDock === 'content' && <ContentPanel />}
+              {leftDock === 'quotes' && <QuotesPanel />}
+              {leftDock === 'presets' && <PresetsPanel />}
+              {leftDock === 'layers' && <LayersPanel />}
+              {leftDock === 'render' && <RenderPanel />}
+            </aside>
+          )}
+          <Canvas />
+          <div className="studio-inspector flex min-h-0"><Inspector /></div>
+        </main>
+        <ContextMenu />
+        <ShortcutsOverlay />
+        <ProfileGrid />
+        {assistantOpen && <AssistantPanel />}
+        {paletteOpen && <CommandPalette />}
       </div>
-      <ContextMenu />
-      <ShortcutsOverlay />
-      <ProfileGrid />
-      <AssistantPanel />
-      <CommandPalette />
-    </div>
     </DirectionProvider>
   );
 };

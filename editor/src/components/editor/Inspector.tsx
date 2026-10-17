@@ -290,6 +290,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
                 <SelectItem value="poet">{tr('Poet')}</SelectItem>
                 <SelectItem value="theme">{tr('Theme line')}</SelectItem>
                 <SelectItem value="seal-caption">{tr('Seal caption')}</SelectItem>
+                <SelectItem value="ornament">{tr('Decoration mark')}</SelectItem>
                 <SelectItem value="heading">{tr('Heading')}</SelectItem>
                 <SelectItem value="body">{tr('Body')}</SelectItem>
                 <SelectItem value="ajuz">{tr('Second hemistich')}</SelectItem>
@@ -497,11 +498,10 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
 
 const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }> = ({ value, onSelect }) => {
   const [photos, setPhotos] = useState<Array<{ id: string; fileName: string; label: string; url: string; category: string }>>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
   React.useEffect(() => {
-    setLoading(true);
     fetch('/api/photos')
       .then((res) => res.json())
       .then((data) => {

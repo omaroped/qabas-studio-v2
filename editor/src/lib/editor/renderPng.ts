@@ -1,7 +1,6 @@
 'use client';
 
 import { tr } from '@/lib/i18n';
-import { toPng } from 'html-to-image';
 import { useEditorStore } from './store';
 import { useQA, runQA, Issue } from './qa';
 import { FORMAT_DIMENSIONS, Post } from './types';
@@ -10,6 +9,7 @@ import { stripMarkers } from './markers';
 // Render the canvas DOM to a PNG at native resolution. Editor-only overlays
 // (selection outlines, QA outlines, guides, safe-area) are switched off for the capture.
 export async function renderNodeToPng(node: HTMLElement, w: number, h: number, pixelRatio = 1): Promise<string> {
+  const { toPng } = await import('html-to-image');
   node.classList.add('exporting');
   try {
     await document.fonts?.ready;
@@ -45,7 +45,7 @@ export function exportFileName(post: Post, scale = 1): string {
     .map((e) => stripMarkers((e as { text: string }).text))
     .find((t) => t.trim().length > 0) ?? post.styleId;
   const slug = firstText.replace(/[ً-ْٰ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').split('-').slice(0, 4).join('-') || 'post';
-  return `${d}_${slug}_${post.format}${scale === 2 ? '@2x' : ''}_${t}.png`; // time suffix: a new export never overwrites an older one
+  return `${d}_${slug}_${post.format}${scale === 2 ? '@2x' : ''}_${t}_${now.getMilliseconds().toString().padStart(3, '0')}.png`;
 }
 
 export type ExportResult =
@@ -53,21 +53,37 @@ export type ExportResult =
   | { ok: false; issues: Issue[] };
 
 /** The ONE export path used everywhere: re-run QA on the live canvas, refuse if anything blocks, then save + download. */
-export async function exportCurrentPost(): Promise<ExportResult> {
+let exporting = false;
+export async function exportCurrentPost(opts: { force?: boolean } = {}): Promise<ExportResult> {
+  if (exporting) throw new Error('An export is already running. Wait for it to finish.');
+  exporting = true;
+  try { return await captureCurrentPost(!!opts.force); } finally { exporting = false; }
+}
+
+// force = a person pressed "Export anyway" in the Render panel. The AI chat, MCP agents and the Telegram bot never pass it: for them the check stays a hard stop.
+async function captureCurrentPost(force: boolean): Promise<ExportResult> {
   const store = useEditorStore.getState();
   const post = store.currentPost();
   const canvas = document.querySelector('.studio-canvas') as HTMLElement | null;
   if (!post || !canvas) return { ok: false, issues: [{ elementId: null, severity: 'error', message: tr('Nothing to export.') }] };
   const issues = await runQA(post, canvas);
+  const assertUnchanged = () => {
+    if (useEditorStore.getState().currentPost() !== post || !canvas.isConnected) throw new Error(tr('The post changed during export. Please export again.'));
+  };
+  assertUnchanged();
   useQA.getState().set(issues);
   const blocking = issues.filter((i) => i.severity === 'error');
-  if (blocking.length) return { ok: false, issues: blocking };
+  if (blocking.length && !force) return { ok: false, issues: blocking };
   const { w, h } = FORMAT_DIMENSIONS[post.format];
   const k = store.exportScale === 2 ? 2 : 1;
   const dataUrl = await renderNodeToPng(canvas, w, h, k);
-  const fileName = exportFileName(post, k);
+  assertUnchanged();
+  let fileName = exportFileName(post, k);
   const res = await fetch('/api/exports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileName, dataUrl }) });
-  const { url } = await res.json();
+  const saved = await res.json();
+  if (!res.ok || !saved.ok) throw new Error(saved.error || `Export could not be saved (${res.status}).`);
+  const { url } = saved;
+  fileName = saved.fileName || fileName;
   downloadDataUrl(dataUrl, fileName);
   return { ok: true, fileName, url, dataUrl };
 }

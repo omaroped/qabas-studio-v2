@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { create } from 'zustand';
+import { usePalette } from '@/lib/editor/palette';
 import { Search, FileText, LayoutTemplate, Frame, PanelLeft, Zap, BookOpen } from 'lucide-react';
 import { useEditorStore, LeftDock } from '@/lib/editor/store';
 import { STYLE_PRESETS, STYLE_AR } from '@/lib/styles/presets';
@@ -13,7 +13,6 @@ import { useT, useLang, tr } from '@/lib/i18n';
 // Ctrl+K: jump anywhere by typing — a post, a style (your words are kept), a format, a panel, an action,
 // or a content-library post (makes it). Arabic or English, tashkeel and alef forms ignored.
 
-export const usePalette = create<{ open: boolean; setOpen: (b: boolean) => void }>((set) => ({ open: false, setOpen: (open) => set({ open }) }));
 
 type Kind = 'post' | 'style' | 'format' | 'panel' | 'action' | 'content';
 interface Item { id: string; kind: Kind; label: string; hint?: string; run: () => void | Promise<unknown> }
@@ -40,18 +39,9 @@ export const CommandPalette: React.FC = () => {
   const posts = useEditorStore((s) => s.posts);
   const content = useContent((s) => s.posts);
 
-  // Ctrl/⌘+K anywhere (also while typing in a field)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setQ(''); setSel(0); setOpen(!usePalette.getState().open); }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [setOpen]);
   // on open only: empty search, focus the box (not when the content library finishes loading — that would wipe what you typed)
   useEffect(() => {
     if (!open) return;
-    setQ(''); setSel(0);
     useEditorStore.getState().setShowShortcuts(false); // the switcher replaces any open overlay (it would trap the keyboard)
     setTimeout(() => inputRef.current?.focus(), 0);
     if (!useContent.getState().loaded) useContent.getState().fetch().catch((e) => console.error('Loading content for the switcher:', e));
@@ -93,7 +83,6 @@ export const CommandPalette: React.FC = () => {
       : items.filter((it) => it.kind !== 'post' && it.kind !== 'content').concat(items.filter((it) => it.kind === 'post').slice(0, 8));
     return list.slice(0, 60);
   }, [items, q]);
-  useEffect(() => { setSel(0); }, [q]);
   useEffect(() => { listRef.current?.querySelector(`[data-idx="${sel}"]`)?.scrollIntoView({ block: 'nearest' }); }, [sel]);
 
   if (!open) return null;
@@ -112,7 +101,7 @@ export const CommandPalette: React.FC = () => {
       <div className="w-[560px] max-w-[92vw] rounded-xl bg-white shadow-2xl border border-[var(--studio-border)] overflow-hidden">
         <div className="flex items-center gap-2 px-3 border-b border-[var(--studio-border)]">
           <Search className="h-4 w-4 text-[var(--studio-muted)]" />
-          <input ref={inputRef} autoFocus data-testid="palette-input" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
+          <input ref={inputRef} autoFocus data-testid="palette-input" dir="auto" value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onKey}
             placeholder={t('Type a post, style, format, panel or action…')} className="flex-1 h-11 text-sm outline-none bg-transparent" />
           <kbd className="text-[10px] text-[var(--studio-muted)] border border-[var(--studio-border)] rounded px-1.5 py-0.5">Esc</kbd>
         </div>

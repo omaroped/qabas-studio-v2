@@ -5,9 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SHOTS = path.join(ROOT, 'data', 'test-shots');
+const DATA = path.resolve(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'));
+const STUDIO_URL = process.env.STUDIO_URL || 'http://localhost:8765';
+const SHOTS = path.join(DATA, 'test-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
-const DATA = path.join(ROOT, 'data');
 const results = [];
 const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
@@ -18,7 +19,7 @@ async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now()
 
 // posts that exist before the test: everything else was made by the test and is moved to data/_to_delete/ at the end
 const postsBefore = new Set(fs.existsSync(path.join(DATA, 'posts')) ? fs.readdirSync(path.join(DATA, 'posts')).map((f) => f.replace(/\.json$/, '')) : []);
-await p.goto('http://localhost:8765', { waitUntil: 'load' }); await waitFor(() => p.evaluate(() => window.__studio?.getState().posts.length > 0), 20000); await p.waitForTimeout(1500);
+await p.goto(STUDIO_URL, { waitUntil: 'load' }); await waitFor(() => p.evaluate(() => window.__studio?.getState().posts.length > 0), 20000); await p.waitForTimeout(1500);
 // Omar's profile look (applies to all his posts): the preset steps change it, so it is put back at the end
 const profileBefore = await p.evaluate(() => window.__studio.getState().activePresetId);
 // put Omar's profile look back (the preset steps change it for every post that follows the profile) — also if the test crashes
@@ -278,7 +279,7 @@ check('“Style colours” brings back the style’s own palette', disk(created.
 
 // ── AI agent bridge (what Claude Code / Gemini CLI use through the MCP server) ──
 // every command names this test's own page: it can never act in a studio tab Omar has open
-const agent = (action, args) => fetch('http://localhost:8765/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, args, page: TEST_PAGE }) }).then((r) => r.json());
+const agent = (action, args) => fetch(`${STUDIO_URL}/api/agent`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, args, page: TEST_PAGE }) }).then((r) => r.json());
 const ag = await agent('mark_text', { id: pid, find: word, mark: 'highlight' });
 await waitFor(() => pEl().text.includes(`==${word}==`));
 const st = await agent('state', {});
@@ -528,6 +529,19 @@ check('Apply Night Archive: blurred background photo loads, QA passes (0 errors)
   bgLoaded && qaNight.length === 0 && disk(created.id).styleId === 'night-archive',
   `photo loaded+blurred: ${bgLoaded}, QA errors: ${qaNight.length} ${qaNight[0] || ''}`);
 
+// Night Archive · Paper (the light launch-pack version): cream paper, «bayt», no photo, QA passes, saved on disk
+await p.getByTestId('style-card-night-archive-paper').click();
+await waitFor(() => disk(created.id).styleId === 'night-archive-paper');
+await settle(1200);
+const qaPaper = await qa();
+const paperPost = disk(created.id);
+const paperBg = await p.evaluate(() => getComputedStyle(document.querySelector('.studio-canvas')).backgroundColor);
+const paperQuote = paperPost.elements.find((e) => e.role === 'quote' && !e.hidden)?.text ?? '';
+await snap('40b-night-archive-paper');
+check('Apply Night Archive · Paper: cream paper, no photo, your words carried over, QA passes (0 errors), saved with styleId night-archive-paper',
+  paperPost.styleId === 'night-archive-paper' && paperPost.palette.paper === '#F4EEE2' && !paperPost.elements.some((e) => e.type === 'image' && !e.hidden) && qaPaper.length === 0,
+  `paper ${paperPost.palette.paper}, canvas bg ${paperBg}, quote “${paperQuote.slice(0, 12)}…”, QA errors: ${qaPaper.length} ${qaPaper[0] || ''}`);
+
 // Profile picture: format avatar → avatar style → 1080×1080 export without the circle guide
 await p.getByTestId('format-avatar').click(); await settle(500);
 await p.evaluate(() => window.__studio.getState().setLeftDock('styles')); await settle(300);
@@ -567,6 +581,68 @@ const bay = rep.elements.find((e) => e.type === 'verse'), bgImg = rep.elements.f
 check('Layout report measures what is really behind the text: dark ink on the dark photo is caught (QA error), the style colours pass, the bayt is the hero and the photo is decorative',
   qaDark.some((m) => m.includes('can hardly be seen')) && bayDark.contrast < 1.5 && qaOwn.length === 0 && bay.contrast > 7 && rep.hero.id === bay.id && bgImg.decorative && bay.fontSizePx > 40 && bay.lines === 2 && rep.emptySpacePct > 50,
   `dark look: bayt ${bayDark.contrast}:1 (${bayDark.textColor} on ${bayDark.backgroundColor}), errors ${qaDark.length}; own colours: bayt ${bay.contrast}:1, ${bay.fontSizePx}px, ${bay.lines} lines, hero ${rep.hero.name}, empty ${rep.emptySpacePct}%`);
+
+// ── The checker never traps you: "Export anyway" (a person only) + the "Decoration mark" role ──
+{
+  await agent('new_post', { style: 'night-archive-paper', format: 'feed' }); await settle(1500);
+  // Omar's own case: a mint ق monogram added as a bayt on cream paper, with the ◆ dropped on top of it
+  const qaId = (await agent('add_element', { type: 'verse', text: 'ق', x: 47, y: 73, width: 20, height: 13, color: '#04efaf', fontSize: 154 })).result.id;
+  const diaId = (await post()).elements.find((e) => e.text === '◆').id;
+  await agent('update_element', { id: diaId, role: undefined, x: 47, y: 73 });
+  await p.evaluate((id) => window.__studio.getState().updateElement(id, { role: undefined }), diaId); await settle(1500);
+  const errsA = await qa();
+  const agentTry = (await agent('export')).result;
+  const nA = exportsCount();
+  await p.evaluate(() => window.__studio.getState().setLeftDock('render')); await settle(600);
+  const visibleEarly = await p.getByTestId('export-anyway').isVisible(); // already there while the check shows an error: nothing to click first
+  await p.getByTestId('export-btn').click();
+  const sawBlocked = await waitFor(() => p.getByTestId('export-blocked').isVisible(), 15000);
+  const sawAnyway = await p.getByTestId('export-anyway').isVisible();
+  const stillN = exportsCount() === nA;
+  await p.getByTestId('export-anyway').click();
+  const savedAnyway = await waitFor(() => exportsCount() === nA + 1, 30000);
+  const newest = fs.readdirSync(`${DATA}/exports`).map((f) => ({ f, t: fs.statSync(`${DATA}/exports/${f}`).mtimeMs })).sort((x, y) => y.t - x.t)[0].f;
+  const hdr = fs.readFileSync(`${DATA}/exports/${newest}`).subarray(0, 24);
+  const pngOk = hdr.subarray(1, 4).toString() === 'PNG' && hdr.readUInt32BE(16) === 1080 && hdr.readUInt32BE(20) === 1350;
+  check('Export anyway: a checker error blocks the AI/bot export, but a person sees "Export anyway" and gets the 1080×1350 PNG',
+    errsA.some((m) => m.includes('can hardly be seen')) && agentTry.blocked === true && visibleEarly && sawBlocked && sawAnyway && stillN && savedAnyway && pngOk,
+    `errors: ${errsA.length} (${errsA[0]?.slice(0, 50)}), agent blocked: ${agentTry.blocked}, button shown before any click: ${visibleEarly}, saved: ${savedAnyway} ${newest.slice(-22)}`);
+
+  // the proper fix for a decorative mark: give the ق and the ◆ the "Decoration mark" role (it is in the Role list)
+  await p.evaluate((id) => window.__studio.getState().selectElement(id), qaId); await settle(500);
+  await p.getByRole('combobox').filter({ hasText: /^None$/ }).first().click();
+  const optionListed = await p.getByRole('option', { name: /Decoration mark/ }).isVisible();
+  await p.getByRole('option', { name: /Decoration mark/ }).click(); await settle(300);
+  await p.evaluate((id) => window.__studio.getState().updateElement(id, { role: 'ornament' }), diaId); await settle(1500);
+  const errsB = await qa();
+  const nB = exportsCount();
+  const okExport = (await agent('export')).result;
+  check('"Decoration mark" role: set from the Role list, the ق and ◆ stop raising errors and the normal export works (no override)',
+    optionListed && (await post()).elements.find((e) => e.id === qaId).role === 'ornament' && errsB.length === 0 && !okExport.blocked && exportsCount() === nB + 1,
+    `option listed: ${optionListed}, errors left: ${errsB.length}${errsB[0] ? ' (' + errsB[0].slice(0, 60) + ')' : ''}, exported: ${exportsCount() === nB + 1}`);
+}
+
+// ── "Send to back" must not make an element vanish from the exported PNG (negative layers used to fall behind the paper) ──
+{
+  await agent('new_post', { style: 'night-archive-paper', format: 'feed' }); await settle(1500);
+  const lgId = (await agent('add_element', { type: 'logo', text: 'قبس', x: 50, y: 25, width: 50, height: 25, color: '#04efaf', fontSize: 200, role: 'ornament' })).result.id;
+  const imId = (await agent('add_element', { type: 'image', x: 33, y: 27, width: 13, height: 11, src: 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#ff00aa"/></svg>').toString('base64') })).result.id;
+  await p.evaluate(([a, c]) => { const s = window.__studio.getState(); s.sendToBack(a); s.sendToBack(c); }, [lgId, imId]); await settle(1500); // the same action as the "send to back" button
+  const zs = await p.evaluate(([a, c]) => { const els = window.__studio.getState().currentPost().elements; return [els.find((e) => e.id === a).zIndex, els.find((e) => e.id === c).zIndex]; }, [lgId, imId]);
+  const nZ = exportsCount();
+  const zr = (await agent('export', { scale: 1 })).result;
+  const zFile = zr.fileName || fs.readdirSync(`${DATA}/exports`).map((f) => ({ f, t: fs.statSync(`${DATA}/exports/${f}`).mtimeMs })).sort((x, y) => y.t - x.t)[0].f;
+  const zCount = await p.evaluate(async (d) => {
+    const im = new Image(); im.src = 'data:image/png;base64,' + d; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data; let mint = 0, pink = 0;
+    for (let i = 0; i < px.length; i += 4) { const [R, G, B] = [px[i], px[i + 1], px[i + 2]]; if (Math.abs(R - 4) < 25 && Math.abs(G - 239) < 25 && Math.abs(B - 175) < 25) mint++; if (Math.abs(R - 255) < 25 && G < 30 && Math.abs(B - 170) < 25) pink++; }
+    return { mint, pink };
+  }, fs.readFileSync(`${DATA}/exports/${zFile}`).toString('base64'));
+  check('Send to back: a logo and a photo sent behind the text (negative layers) are still in the exported PNG',
+    zs[0] < 0 && zs[1] < 0 && exportsCount() === nZ + 1 && zCount.mint > 3000 && zCount.pink > 2000,
+    `layers ${zs.join(', ')}; mint logo pixels in the PNG: ${zCount.mint}, photo pixels: ${zCount.pink}`);
+}
 
 // ── Switching style keeps your words (bayt + poet), leaves no sample text, and a fresh post still shows the sample ──
 {
@@ -608,7 +684,7 @@ check('Layout report measures what is really behind the text: dark ink on the da
   const picked = await post();
   await p.screenshot({ path: `${SHOTS}/46-style-picker.png` });
   check('Style picker: Arabic search «الأرشيف» finds Night Archive (1 style), the Profile picture chip shows the 5 avatars, previews show your bayt, and picking one keeps it',
-    found === 1 && avatars === 5 && previewMine && picked.styleId === 'cinematic-midnight' && picked.elements.some((e) => !e.hidden && e.text?.includes('السَّيْفُ')),
+    found === 2 && /* Night Archive + Night Archive · Paper */  avatars === 5 && previewMine && picked.styleId === 'cinematic-midnight' && picked.elements.some((e) => !e.hidden && e.text?.includes('السَّيْفُ')),
     `search ${found}, avatars ${avatars}, preview has my text ${previewMine}, picked ${picked.styleId}`);
 }
 
@@ -677,7 +753,7 @@ check('Layout report measures what is really behind the text: dark ink on the da
 }
 
 // ── Content library: paste the content AI's reply → check → make designed posts ──
-await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8765' });
+await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: STUDIO_URL });
 const SAMPLE_WORDS = /عَلى قَدْرِ|المُتَنَبِّي|ابْنُ الرُّومِيّ|طَوَاهُ|IBN AL-RUMI|BAGHDAD|MELBOURNE|ON SOLITUDE|الوَحْدَةُ|الصَّبَاحُ|صَبَاحٍ|رِثَاءُ|رِثَـاءُ|حَاسُوبٌ|مَتَى آخِرَ|النُّورُ|ضِيَاءٌ|يَنْشَرُ الخَيْرُ|BIOCOMPUTING|فِي تَشْرِيحِ|إِنَّ ==الصَّمْتَ==/;
 const visibleText = (po) => po.elements.filter((e) => !e.hidden && typeof e.text === 'string').map((e) => e.text).join(' | ');
 await p.evaluate(() => window.__studio.getState().setLeftDock('content')); await settle(800);
@@ -740,7 +816,7 @@ for (const st of STYLES) {
 check('The same bayt made in all 11 content styles: bayt + poet in place, no sample text left anywhere, QA 0 errors', styleFails.length === 0, styleFails.join(' ; ') || '11/11');
 
 // test content out of Omar's library again (kept in data/content/_removed.json, never deleted)
-await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...libIds, ...perStyle.map((x) => x.id)] }) });
+await fetch(`${STUDIO_URL}/api/content`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...libIds, ...perStyle.map((x) => x.id)] }) });
 
 // ── Content in GLM's layout (day objects) and its CSV; style variety; whole day; another style ──
 {
@@ -777,7 +853,7 @@ await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 
   check('“Another style” re-designs the post in place with the same text (QA 0 errors); Ctrl+Z brings the old style back',
     restyled.content?.id === 'D901-POETRY' && restyled.styleId !== pBefore.style && keepsText && restyledQA.length === 0 && undone.styleId === pBefore.style,
     `${pBefore.style} → ${restyled.styleId} → undo → ${undone.styleId}; QA ${restyledQA.length} ${restyledQA[0] || ''}`);
-  await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...list901, ...list902].map((x) => x.id) }) });
+  await fetch(`${STUDIO_URL}/api/content`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...list901, ...list902].map((x) => x.id) }) });
 }
 
 // ── Design rules (GLM's grammar, measured on the rendered post): each bad post trips its rule, good styles trip none ──
@@ -858,8 +934,8 @@ await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 
   // tidy: content entries and posts made by the bot
   const rev = JSON.parse(fs.readFileSync(`${DATA}/content/review.json`, 'utf8'));
   const tgIds = Object.keys(rev).filter((k) => k.startsWith('TG-') && Number(k.slice(3)) > Date.now() - 20 * 60000);
-  await fetch('http://localhost:8765/api/content', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: tgIds }) });
-  for (const id of tgIds) for (const pid of rev[id].postIds) await fetch(`http://localhost:8765/api/posts/${pid}`, { method: 'DELETE' }); // moved to data/_to_delete/
+  await fetch(`${STUDIO_URL}/api/content`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: tgIds }) });
+  for (const id of tgIds) for (const pid of rev[id].postIds) await fetch(`${STUDIO_URL}/api/posts/${pid}`, { method: 'DELETE' }); // moved to data/_to_delete/
 }
 
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
@@ -872,3 +948,5 @@ console.log(`   moved ${made.length} test posts to data/_to_delete/`);
 fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);
 await b.close();
+
+process.exitCode = results.some((r) => !r.ok) ? 1 : 0;

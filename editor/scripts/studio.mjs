@@ -2,8 +2,9 @@
 import { spawn, exec } from 'node:child_process';
 
 const PORT = process.env.PORT || 8765;
-const url = `http://localhost:${PORT}`;
-const child = spawn(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['next', 'dev', '-p', String(PORT)], { stdio: ['inherit', 'pipe', 'inherit'] });
+const HOST = process.env.QABAS_HOST || '127.0.0.1';
+const url = `http://${HOST}:${PORT}`;
+const child = spawn(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['next', 'dev', '-H', HOST, '-p', String(PORT)], { stdio: ['inherit', 'pipe', 'inherit'] });
 let opened = false;
 child.stdout.on('data', (buf) => {
   process.stdout.write(buf);

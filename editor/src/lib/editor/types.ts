@@ -40,7 +40,7 @@ export type ElementRole =
   | 'meta'           // small details line (metre, era)
   | 'topic-label'    // small Latin topic label
   | 'slide-counter'  // "[ 02 / 07 ]" on carousel slides
-  | 'ornament';      // a small decorative mark (◆): not text to read, so no contrast check
+  | 'ornament';      // a small decorative mark (◆, ق monogram): not text to read, so no contrast check and it may overlap text
 
 export type TextAlign = 'right' | 'center' | 'left' | 'justify';
 export type BaytLayout = 'stacked' | 'side-by-side';
@@ -155,6 +155,7 @@ export interface TextureConfig {
 
 export interface Post {
   id: string;
+  revision?: number; // disk revision, used to prevent a stale tab overwriting a newer save
   createdAt?: number;
   updatedAt?: number;
   title: string;

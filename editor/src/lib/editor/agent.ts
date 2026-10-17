@@ -1,7 +1,8 @@
 'use client';
 
 import { tr } from '@/lib/i18n';
-import { useEditorStore } from './store';
+import { useEditorStore, finishHistoryGroup } from './store';
+import { validatePost } from './validate';
 import { useQA, runQA } from './qa';
 import { useFonts } from './fonts';
 import { AnyElement, FORMAT_DIMENSIONS, PostFormat, TextElement } from './types';
@@ -118,9 +119,12 @@ async function run(action: string, a: Args): Promise<unknown> {
     }
     case 'state': return { ...summary(), taste: { hiddenFonts: useTaste.getState().bannedFonts, rules: useTaste.getState().rules } };
     case 'catalog': return catalog();
-    case 'new_post': { const id = s.newPost((a.style as string) || undefined, (a.format as PostFormat) || undefined); return { id }; }
+    case 'new_post': {
+      if (a.format && !Object.hasOwn(FORMAT_DIMENSIONS, String(a.format))) throw new Error('Unknown post format.');
+      if (a.style && !STYLE_PRESETS.some((x) => x.id === a.style)) throw new Error('Unknown style.');
+      const id = s.newPost((a.style as string) || undefined, (a.format as PostFormat) || undefined); return { id }; }
     case 'select_post': s.selectPost(a.id as string); return { id: a.id };
-    case 'set_format': s.setFormat(a.format as PostFormat); return {};
+    case 'set_format': if (!Object.hasOwn(FORMAT_DIMENSIONS, String(a.format))) throw new Error('Unknown post format.'); s.setFormat(a.format as PostFormat); return {};
     case 'apply_style': if (!STYLE_PRESETS.some((x) => x.id === a.style)) throw new Error(`Unknown style ${a.style}. See catalog.styles.`); s.applyStyle(a.style as string); return {};
     case 'set_profile_preset': if (a.preset && !PROFILE_PRESETS.some((x) => x.id === a.preset)) throw new Error(`Unknown preset ${a.preset}.`); s.setActivePreset((a.preset as string) ?? null); return {};
     case 'set_post_look': s.setPostLook(a.mode as string); return {};
@@ -136,6 +140,7 @@ async function run(action: string, a: Args): Promise<unknown> {
       const el = target(a);
       if (typeof a.fontFamily === 'string' && useTaste.getState().bannedFonts.includes(a.fontFamily)) throw new Error(`Omar hid the font “${a.fontFamily}” (he doesn't like it). Pick another one.`);
       const { id: _i, type: _t, index: _x, ...patch } = a;
+      validatePost({ ...s.currentPost()!, elements: s.currentPost()!.elements.map((item) => item.id === el.id ? { ...item, ...patch } : item) });
       s.updateElement(el.id, patch as Partial<AnyElement>);
       return { id: el.id };
     }
@@ -147,7 +152,7 @@ async function run(action: string, a: Args): Promise<unknown> {
       s.updateElement(el.id, { text: applyMark(el.text, at, at + String(a.find).length, { kind: a.mark as MarkerKind, color: a.color as string | undefined }) } as Partial<AnyElement>);
       return { id: el.id, text: (S().currentPost()!.elements.find((e) => e.id === el.id) as TextElement).text };
     }
-    case 'add_element': { const el = makeElement(a); s.addElement(el); return { id: el.id }; }
+    case 'add_element': { const el = makeElement(a); validatePost({ ...s.currentPost()!, elements: [...s.currentPost()!.elements, el] }); s.addElement(el); return { id: el.id }; }
     case 'remove_element': { const el = target(a); s.removeElement(el.id); return { id: el.id }; }
     case 'select_element': { if (a.id === null) { s.selectElement(null); return {}; } const el = target(a); s.selectElement(el.id); return { id: el.id }; }
     case 'set_tashkeel': {
@@ -218,13 +223,19 @@ async function run(action: string, a: Args): Promise<unknown> {
       return { ok: true, quote: targetQuote };
     }
     case 'batch': {
+      const commands = a.commands as { action: string; args?: Args }[];
+      if (!Array.isArray(commands) || commands.length > 100 || commands.some((c) => c.action === 'batch')) throw new Error('Use at most 100 commands; nested batches are not supported.');
+      // History operations are boundaries: grouping them would undo the undo itself.
+      if (commands.length > 1 && commands.some((c) => ['undo', 'redo'].includes(c.action))) throw new Error('Run undo or redo separately from an editing batch.');
+      const before = S();
       const out: Record<string, unknown>[] = [];
-      for (const c of (a.commands as { action: string; args?: Args }[]) ?? []) {
-        try { out.push({ action: c.action, ok: true, result: await run(c.action, c.args ?? {}) }); }
-        catch (e) { out.push({ action: c.action, ok: false, error: (e as Error).message }); break; }
-        await wait(30);
-      }
-      return { results: out };
+      try {
+        for (const c of commands) {
+          try { out.push({ action: c.action, ok: true, result: await run(c.action, c.args ?? {}) }); }
+          catch (e) { out.push({ action: c.action, ok: false, error: (e as Error).message }); break; }
+        }
+      } finally { if (!commands.some((c) => ['undo', 'redo'].includes(c.action))) finishHistoryGroup(before); }
+      return { ok: out.every((r) => r.ok), completed: out.filter((r) => r.ok).length, results: out };
     }
     default: throw new Error(`Unknown action ${action}. Actions: ${Object.keys(AGENT_ACTIONS).join(', ')}`);
   }
@@ -245,19 +256,26 @@ export function startAgentBridge() {
   // this tab is the one Omar is using when it gets focus: AI commands go to it
   const focus = () => { if (document.visibilityState === 'visible') fetch('/api/agent/focus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: PAGE_ID }) }).catch(() => {}); };
   window.addEventListener('focus', focus); document.addEventListener('visibilitychange', focus); window.addEventListener('pointerdown', focus, { once: true });
+  let commandQueue: Promise<void> = Promise.resolve();
   const connect = () => {
     const q = new URLSearchParams(location.search);
     const bot = q.get('agentTab') === 'bot'; // a hidden page opened by the Telegram bot
     const es = new EventSource(`/api/agent/stream?page=${PAGE_ID}${bot ? '&role=bot' : ''}`);
-    es.onmessage = async (ev) => {
+    es.onmessage = (ev) => {
       let cmd: { id: string; action: string; args: Args };
       try { cmd = JSON.parse(ev.data); } catch { return; }
+      commandQueue = commandQueue.then(async () => {
       let reply: Record<string, unknown>;
-      try { reply = { ok: true, result: await run(cmd.action, cmd.args ?? {}) }; }
+      try {
+        const result = await run(cmd.action, cmd.args ?? {});
+        const failed = cmd.action === 'batch' && (result as { ok: boolean }).ok === false;
+        reply = { ok: !failed, result, ...(failed ? { error: 'The batch stopped at a failed command. Earlier edits are kept; Undo reverts them.' } : {}) };
+      }
       catch (e) { reply = { ok: false, error: (e as Error).message }; }
       // the chat panel already shows what the AI is doing
       if (!['state', 'catalog', 'qa'].includes(cmd.action) && !useAssistant.getState().open) toast({ title: tr('AI agent: {a}', { a: cmd.action.replace(/_/g, ' ') }), description: reply.ok ? undefined : String(reply.error) });
-      fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmd.id, ...reply }) }).catch(() => {});
+      await fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmd.id, ...reply }) }).catch(() => {});
+      }).catch((error) => console.error('Agent command failed:', error));
     };
     es.onerror = () => { es.close(); setTimeout(connect, 2000); }; // the studio server restarted: reconnect
   };

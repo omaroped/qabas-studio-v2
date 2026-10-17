@@ -92,7 +92,7 @@ async function exportNow(id, postId) {
   if (qa.length) return { ok: false, id, postId, issues: qa };
   const ex = await agent('export', { scale: 1 });
   if (ex.blocked) return { ok: false, id, postId, issues: ex.issues.map((i) => i.message) };
-  return { ok: true, id, postId, file: path.join(ROOT, 'data', 'exports', ex.fileName), fileName: ex.fileName };
+  return { ok: true, id, postId, file: path.join(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'), 'exports', ex.fileName), fileName: ex.fileName };
 }
 
 /** Put a content post into the studio (first time: a new post; after that: the same post re-designed) and export it. */

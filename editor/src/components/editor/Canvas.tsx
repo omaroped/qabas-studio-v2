@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useEditorStore } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
-import { textureById } from '@/lib/styles/textures';
+import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
 import { postsNewestFirst } from '@/lib/editor/postOrder';
 import { runQA, useQA, SAFE } from '@/lib/editor/qa';
@@ -14,6 +14,7 @@ import { useLang } from '@/lib/i18n';
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const qaInFlight = useRef<Promise<unknown> | null>(null);
   const setIssues = useQA((s) => s.set);
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
   const [guides, setGuides] = useState<Guides | null>(null);
@@ -49,16 +50,24 @@ export const Canvas: React.FC = () => {
 
   // compute scale
   const scale = useMemo(() => {
-    if (!containerSize.w || !containerSize.h) return 1;
+    if (!containerSize.w || !containerSize.h) return 0.1;
     if (zoomMode === '100') return 1;
     if (zoomMode === '50') return 0.5;
     // fit
     const pad = 48;
     const sx = (containerSize.w - pad) / nativeW;
     const sy = (containerSize.h - pad) / nativeH;
-    return Math.min(sx, sy, 1.2);
+    return Math.max(0.05, Math.min(sx, sy, 1.2));
   }, [containerSize, nativeW, nativeH, zoomMode]);
 
+  // The texture image only depends on these values — build it once, not on every mouse move / keystroke
+  // (Fine Dark Grain alone is ~12,000 SVG circles, encoded to a ~1 MB string).
+  const tcx = post?.textureConfig;
+  const svgDataUrl = useMemo(() => {
+    if (!post || !tcx) return '';
+    return textureDataUrl(post.textureId, nativeW, nativeH, tcx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [post?.textureId, tcx?.tint, tcx?.intensity, tcx?.scale, tcx?.blend, nativeW, nativeH]);
   const displayW = nativeW * scale;
   const displayH = nativeH * scale;
 
@@ -85,22 +94,22 @@ export const Canvas: React.FC = () => {
   }, [undo, redo, selectElement, setShowShortcuts, showShortcuts, setContextMenu]);
 
   // QA: re-check the real rendered canvas shortly after every change (and after fonts load)
-  const postKey = post ? JSON.stringify(post) : '';
   useEffect(() => {
     if (!post) return;
     let cancelled = false;
     useQA.getState().setChecking(true); // the post changed: the shown issues are from before until this check finishes
-    const run = () => {
+    const run = async () => {
+      if (qaInFlight.current) await qaInFlight.current;
       const el = canvasRef.current;
       if (!el || cancelled) return;
-      runQA(post, el).then((issues) => { if (!cancelled) setIssues(issues); });
+      qaInFlight.current = runQA(post, el).then((issues) => { if (!cancelled) setIssues(issues); }).catch((error) => { if (!cancelled) setIssues([{ elementId: null, severity: 'error', message: String(error) }]); });
     };
-    const t = setTimeout(run, 350);
-    const onFonts = () => setTimeout(run, 100);
+    let t = setTimeout(run, 350);
+    const onFonts = () => { clearTimeout(t); t = setTimeout(run, 100); };
     document.fonts?.addEventListener?.('loadingdone', onFonts);
     return () => { cancelled = true; clearTimeout(t); document.fonts?.removeEventListener?.('loadingdone', onFonts); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [postKey, scale, setIssues, lang]);
+
+  }, [post, scale, setIssues, lang]);
 
   // Ctrl/⌘ + click: select the next element underneath (walks through every layer at that spot, backdrops too)
   const onDeepSelect = useCallback((e: React.PointerEvent) => {
@@ -125,20 +134,16 @@ export const Canvas: React.FC = () => {
   }, [selectElement]);
 
   if (!post) {
-    return <div ref={containerRef} className="flex-1 flex items-center justify-center text-sm text-[var(--studio-muted)]">No post selected.</div>;
+    return <div ref={containerRef} className="studio-canvas-workspace min-w-0 flex-1 flex items-center justify-center text-sm text-[var(--studio-muted)]">No post selected.</div>;
   }
 
-  // build texture SVG
-  const tex = textureById(post.textureId);
   const tc = post.textureConfig;
-  const svgStr = tex.build(nativeW, nativeH, tc.tint, tc.intensity, tc.scale, tc.blend);
-  const svgDataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svgStr)}`;
 
   // sort elements by zIndex
   const sorted = [...post.elements].sort((a, b) => a.zIndex - b.zIndex);
 
   return (
-    <div ref={containerRef} dir="ltr" className="flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex items-center justify-center p-6">
+    <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" className="studio-canvas-workspace min-w-0 flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex items-center justify-center p-6">
       <div style={{ width: displayW, height: displayH }} className="relative shrink-0">
         <div
           ref={canvasRef}
@@ -148,6 +153,7 @@ export const Canvas: React.FC = () => {
             width: nativeW, height: nativeH,
             transform: `scale(${scale})`,
             transformOrigin: 'top left',
+            isolation: 'isolate', // own stacking context: elements sent to the back (negative layer) stay above the paper, also in the export (which drops the scale transform)
             background: post.palette.paper,
           }}
           onPointerDownCapture={onDeepSelect}
@@ -158,7 +164,7 @@ export const Canvas: React.FC = () => {
             className="absolute inset-0 pointer-events-none"
             style={{
               backgroundImage: `url("${svgDataUrl}")`,
-              backgroundSize: '100% 100%',
+              backgroundSize: textureBackgroundSize(post.textureId),
               mixBlendMode: tc.blend as React.CSSProperties['mixBlendMode'],
               opacity: Math.min(1, tc.intensity * 2.2),
             }}

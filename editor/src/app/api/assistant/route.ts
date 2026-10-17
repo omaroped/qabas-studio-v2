@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       let buf = '', stderr = '', plain = '', gotResult = false, conv = conversationId ?? null;
       const onLine = (line: string) => {
         if (!line.trim()) return;
-        let ev: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+        let ev: Record<string, any>;
         try { ev = JSON.parse(line); } catch { plain += line + '\n'; send({ type: 'delta', text: line + '\n' }); return; }
         if (ev.event === 'init') { conv = ev.conversation_id ?? conv; send({ type: 'init', conversationId: conv }); }
         else if (ev.event === 'step_update') {

@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { AnyElement, Post, PostFormat, Palette, TextureConfig } from './types';
+import { AnyElement, Post, PostFormat, Palette, TextureConfig, FORMAT_DIMENSIONS } from './types';
 import { styleById, STYLE_PRESETS } from '../styles/presets';
 import { textureById } from '../styles/textures';
 import { carryText } from './carryText';
@@ -31,6 +31,10 @@ interface EditorState {
   zoomMode: ZoomMode;
   showSafeArea: boolean;
   showShortcuts: boolean;
+  workspacePanel: 'canvas' | 'library' | 'inspector';
+  setWorkspacePanel: (panel: 'canvas' | 'library' | 'inspector') => void;
+  focusMode: boolean;
+  toggleFocusMode: () => void;
 
   // profile-wide look (data/profile.json)
   activePresetId: string | null;
@@ -195,6 +199,10 @@ export const useEditorStore = create<EditorState>()(
       zoomMode: 'fit',
       showSafeArea: false,
       showShortcuts: false,
+      workspacePanel: 'canvas',
+      setWorkspacePanel: (workspacePanel) => set({ workspacePanel }),
+      focusMode: false,
+      toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
       clipboard: null,
       activePresetId: null,
       showProfileGrid: false,
@@ -237,15 +245,16 @@ export const useEditorStore = create<EditorState>()(
           ...JSON.parse(JSON.stringify(src)),
           id: uid(),
           title: src.title + ' (copy)',
+          createdAt: Date.now(), revision: 0,
         };
         // give every element a fresh id so they don't collide
         copy.elements = copy.elements.map((e) => ({ ...e, id: uid() }));
         set((s) => ({ posts: [...s.posts, copy], currentPostId: copy.id, selectedElementId: null, undoStack: { ...s.undoStack, [copy.id]: [] }, redoStack: { ...s.redoStack, [copy.id]: [] } }));
       },
-      selectPost: (id) => set({ currentPostId: id, selectedElementId: null }),
+      selectPost: (id) => { if (get().posts.some((p) => p.id === id)) set({ currentPostId: id, selectedElementId: null, workspacePanel: 'canvas' }); },
 
-      setLeftDock: (d) => set((s) => ({ leftDock: d, leftDockOpen: true })),
-      toggleLeftDock: () => set((s) => ({ leftDockOpen: !s.leftDockOpen })),
+      setLeftDock: (d) => set({ leftDock: d, leftDockOpen: true, workspacePanel: 'library', focusMode: false }),
+      toggleLeftDock: () => set((s) => ({ leftDockOpen: !s.leftDockOpen, workspacePanel: 'library', focusMode: false })),
       setZoomMode: (z) => set({ zoomMode: z }),
       setShowSafeArea: (b) => set({ showSafeArea: b }),
       setShowShortcuts: (b) => set({ showShortcuts: b }),
@@ -302,6 +311,7 @@ export const useEditorStore = create<EditorState>()(
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
       },
       setFormat: (format) => {
+        if (!Object.hasOwn(FORMAT_DIMENSIONS, format)) return;
         const post = get().currentPost();
         if (!post) return;
         const prev = snapshot(post);
@@ -372,6 +382,8 @@ export const useEditorStore = create<EditorState>()(
       updateElement: (id, patch, opts) => {
         const post = get().currentPost();
         if (!post) return;
+        const element = post.elements.find((e) => e.id === id);
+        if (!element || Object.entries(patch).every(([key, value]) => Object.is(element[key as keyof AnyElement], value))) return;
         const prev = opts?.skipHistory ? null : snapshot(post);
         const next = { ...post, elements: post.elements.map((e) => (e.id === id ? ({ ...e, ...patch } as AnyElement) : e)) };
         set((s) => {
@@ -381,7 +393,7 @@ export const useEditorStore = create<EditorState>()(
       },
       moveElement: (id, dxPct, dyPct) => {
         // high-frequency drag: skip history per-frame (committed on pointer-up)
-        get().updateElement(id, {}, { skipHistory: true });
+        if (!dxPct && !dyPct) return;
         const post = get().currentPost();
         if (!post) return;
         const next = { ...post, elements: post.elements.map((e) => (e.id === id ? { ...e, x: Math.max(0, Math.min(100, e.x + dxPct)), y: Math.max(0, Math.min(100, e.y + dyPct)) } : e)) };
@@ -544,6 +556,21 @@ export const useEditorStore = create<EditorState>()(
     }
   )
 );
+
+/** Collapse a completed AI editing batch to one undo entry per changed existing post. */
+export function finishHistoryGroup(before: ReturnType<typeof useEditorStore.getState>) {
+  useEditorStore.setState((after) => {
+    const undoStack = { ...after.undoStack }, redoStack = { ...after.redoStack };
+    const previous = new Map(before.posts.map((p) => [p.id, p]));
+    for (const post of after.posts) {
+      const old = previous.get(post.id);
+      if (!old || old === post) continue;
+      undoStack[post.id] = [...(before.undoStack[post.id] ?? []).slice(-MAX_HISTORY + 1), old];
+      redoStack[post.id] = [];
+    }
+    return { undoStack, redoStack };
+  });
+}
 
 // Bootstrap: load posts from disk; if the folder is empty, start with one post.
 export async function ensureBootstrap() {

@@ -13,6 +13,16 @@ export const useLang = create<{ lang: Lang; setLang: (l: Lang) => void }>()(
 );
 
 const AR: Record<string, string> = {
+  'Workspace': 'مساحة العمل', 'Library': 'المكتبة', 'Canvas': 'اللوحة', 'Settings': 'الإعدادات', 'Post editor': 'محرر المنشورات',
+  'Focus on canvas': 'التركيز على اللوحة', 'Opening your studio…': 'جارٍ فتح الاستوديو…',
+  'Could not open your library': 'تعذر فتح المكتبة', 'Try again': 'حاول مجددًا',
+  'Your saved files are safe. Check the studio server and try again.': 'ملفاتك المحفوظة آمنة. تحقق من تشغيل الاستوديو وحاول مجددًا.',
+  'This post changed elsewhere': 'تغيّر هذا المنشور في نافذة أخرى', 'Your changes are waiting to save': 'تعديلاتك تنتظر الحفظ',
+  'Download a recovery copy before reloading. The newer saved post has been kept.': 'نزّل نسخة استرداد قبل إعادة التحميل. احتُفظ بالنسخة الأحدث من المنشور.',
+  'Keep this tab open. We will retry automatically, or you can retry now.': 'أبقِ هذه النافذة مفتوحة. سنحاول الحفظ تلقائيًا، أو يمكنك المحاولة الآن.',
+  'Retry save': 'إعادة الحفظ', 'Recovery copy': 'نسخة استرداد',
+  'The post changed during export. Please export again.': 'تغيّر المنشور أثناء التصدير. أعد التصدير.',
+
   // top bar
   'Format': 'المقاس', 'Feed': 'منشور', 'Grid': 'شبكة', 'Square': 'مربع', 'Story': 'ستوري', 'Reel': 'ريلز',
   'Feed 4:5': 'منشور 4:5', 'Grid 3:4': 'شبكة 3:4', 'Square 1:1': 'مربع 1:1', 'Story 9:16': 'ستوري 9:16', 'Reel 9:16': 'ريلز 9:16', 'Profile picture': 'صورة الحساب', '{name}: can hardly be seen — its colour is almost the same as what is behind it ({c}:1).': '{name}: لا يكاد يُرى — لونه قريب جدًا مما خلفه ({c}:1).', 'Avatar': 'صورة الحساب', '{name}: goes outside the circle — Instagram shows profile pictures round.': '{name}: يخرج عن الدائرة — إنستغرام يعرض صورة الحساب دائرية.',
@@ -38,7 +48,8 @@ const AR: Record<string, string> = {
   'on the right.': 'في لوحة الإعدادات.',
   'Profile grid': 'شبكة الحساب', '{n} posts · newest first · 3:4 tiles as Instagram shows them': '{n} منشورًا · الأحدث أولًا · مربعات 3:4 كما يعرضها إنستغرام', 'Close': 'إغلاق',
   'Export to PNG': 'تصدير إلى PNG', 'Preview': 'معاينة', 'Export': 'التصدير', 'Last export': 'آخر تصدير',
-  'Export blocked until the problems above are fixed.': 'التصدير متوقف حتى تُصلح المشكلات أعلاه.',
+  'Export blocked until the problems above are fixed — or choose Export anyway.': 'التصدير متوقف حتى تُصلح المشكلات أعلاه — أو اختر «تصدير على أي حال».',
+  'Export anyway': 'تصدير على أي حال', 'Decoration mark': 'زخرفة',
   'Saved to data/exports on your computer and downloaded. Exports are blocked while QA finds problems.': 'يُحفظ في data/exports على جهازك ويُنزَّل. التصدير متوقف ما دام الفحص يجد مشكلات.',
   'No post selected.': 'لا يوجد منشور محدد.', 'Nothing to export.': 'لا شيء للتصدير.',
   'No elements. Add one from the top bar.': 'لا عناصر. أضف عنصرًا من الشريط العلوي.',

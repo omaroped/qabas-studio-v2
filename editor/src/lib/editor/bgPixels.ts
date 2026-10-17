@@ -1,6 +1,5 @@
 'use client';
 
-import { toPng } from 'html-to-image';
 
 // What is really behind the text: render the canvas once WITHOUT any text (photos, panels, paper,
 // texture stay) and read the pixels. Used by the layout report and the QA contrast check.
@@ -10,6 +9,7 @@ export type RGB = [number, number, number];
 export interface BgPixels { data: ImageData; k: number }
 
 export async function backgroundPixels(canvasEl: HTMLElement, W: number, H: number, k = 0.5): Promise<BgPixels> {
+  const { toPng } = await import('html-to-image');
   await document.fonts?.ready;
   const url = await toPng(canvasEl, {
     width: W, height: H, pixelRatio: k, cacheBust: false,

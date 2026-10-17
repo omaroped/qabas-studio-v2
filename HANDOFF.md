@@ -2,6 +2,25 @@
 
 You are continuing a project planned in a long conversation with Claude on claude.ai. Read this whole file before doing anything. It is the complete brief.
 
+## ▶ NEXT AI — START HERE (written 2026-10-18 by Claude in Cowork; Omar is switching accounts)
+Read this section, then the Stage 7–10 notes at the bottom, then the rest.
+
+**Where everything is (Omar's laptop "omen", Linux):**
+- Project root: `/home/omar/Desktop/programming/Daily activities/qabas-studio/` → `editor/` = the app (Next.js 16 Turbopack, React 19, zustand). `HANDOFF.md` (this), `TASKS.md`, `UPGRADE-PLAN.md`.
+- Source backup copy (no node_modules/data): `qabas-studio/backups/qabas-studio-source-2026-10-18.zip`.
+- Data (Omar's real posts, exports, taste): `editor/data/` (posts/*.json, exports/*.png). Config: `editor/studio.config.json` (font + photo folders). Never delete his files; move to `_to_delete/`.
+- Run: `cd editor && npm run studio` (dev, slow) or **`npm run build && npm start`** (fast, use this; rebuild after code changes) → http://localhost:8765. Tests: `npm run test:click` (must stay green, currently **64/64**), `npm run typecheck`.
+- AI chat inside the studio = Antigravity CLI `agy` spawned by `src/app/api/assistant/route.ts`, tools via `scripts/mcp-server.mjs` → `/api/agent` → open tab. Telegram bot: `npm run telegram` (needs the studio running).
+
+**Omar's standing rules:** prove everything by using the app like he does (click/type/drag + screenshots); never say "done" without proof; smallest change that fixes the problem; don't rewrite what works; commit after each working step; add a click-test step per feature; be direct and short (he dislikes long talk and slowness). Never ask for / handle his passwords, tokens, API keys; never read `qab_asa_session.json`. Amiri font is hidden (he dislikes it). His paid/trial fonts must never be published.
+
+**Latest decisions & fixes (2026-10-14…15):** "Export anyway" button for a person in the Render panel (AI/bot stay blocked by QA); "Decoration mark" role (`ornament`) = no contrast check, may overlap text; canvas root `isolation:isolate` so elements sent to the back (negative z-index) are no longer missing from exported PNGs; texture cache + 270px tiled grain (big speed-up). Uncommitted in git until Omar runs: `git add -A && git commit -m "Export anyway, ornament role, send-to-back export fix, perf"`.
+
+**WHAT OMAR ASKED FOR NEXT (not started):** turn Qabas Studio into a public website product "like Canva/Photoshop that anyone can use", deployed for **free**. Steps he wants: (1) a plan first, (2) study the other AI's workspace `/home/omar/Downloads/workspace-a83a844d-c8f9-4826-8b8e-ca18ba756916 (3).tar` (86 MB, newest version of a workspace he has sent before) and adopt its best *real* ideas, (3) fix every error / rough edge, faster AI, nothing fake, (4) deploy.
+- Hosting verdict (checked 2026-10-18): **Cloudflare Pages** — free plan has unlimited static bandwidth, commercial use allowed, 500 builds/month, 20,000 files, 25 MiB/file; Workers/Pages Functions free = 100k requests/day, 10 ms CPU each. Vercel Hobby is free but "for personal, non-commercial use" with 100 GB/month bandwidth — avoid for a public product.
+- What must change for the public edition (the local studio keeps working as is): 14 server files use `fs`/`child_process` → replace with browser storage (IndexedDB) for posts/taste, export = download only, photos = user uploads, fonts = **open-licence only** (bundle e.g. OFL Arabic fonts; never his paid fonts or Georgia), no `agy`/MCP/Telegram on the public site (the Telegram bot needs a long-running process + headless browser → stays on the laptop). Build as a static export (`next build` with `output: 'export'`) to Cloudflare Pages. AI on the public site would need a paid API or bring-your-own-key — ask Omar before adding any.
+- Known open items: QA re-renders the canvas ~0.8–1.2 s after each edit on photo styles (throttle it); carousel feature (seriesId, `[ NN / TT ]`, export carousel); the in-studio AI used `view_file` 21× in one reply (2.4M tokens) although its preamble forbids file reads — tighten agy's allowed tools.
+
 ## Who and what
 - User: Omar. Runs an Instagram channel **قَبَس (QABAS, @qab.asa)** of classical Arabic poetry, quotes, word explanations and reflections.
 - Goal: a local, professional **post editor specialized for Arabic poetry**, like Pixel Lab / Canva but for Arabic. Omar designs posts himself in it; later a Google Antigravity agent will also use it to make posts, without writing code.
@@ -173,3 +192,35 @@ rule breaks: 6 API routes use GLM's z-ai key, Google Fonts, a git-push endpoint 
   to its own hidden page (`?agentTab=bot&page=…`). Post id = file name (book.json duplicate fixed).
 - Click test restores Omar's profile look at the end (also on crash) and moves its posts to data/_to_delete/.
 - Known: Next dev "1 Issue" badge = an occasional 404 console error I could not reproduce yet.
+
+## STATUS — Stage 7 Night Archive · Paper (Claude in Cowork, 2026-10-03)
+- NEW style `night-archive-paper` ("الأرشيف الليلي · ورقي") — the light version of the launch pack on cream paper
+  (paper #F4EEE2, ink #1C1A17, garnet #8E1B1B). Same frame / label / seal geometry as `night-archive`; garnet corner ticks,
+  « » marks, garnet diamond, "QABAS ◆ قَبَس" top-right, "poet • diwan" bottom-right. Searchable as "night" / "الأرشيف", in the Poetry chip.
+- « » are two separate `ornament` labels placed OUTSIDE the bayt box (x 12.5% / 87.5%): "NT Panorama Naskh" has no guillemets, so QA
+  would block the export if they were inside the bayt text. Auto-fit keeps any bayt inside its 68% box, so they never collide.
+- The dark Night Archive and "Illustrated Insight" (MIRACLES OF CREATION · 03 cover) were already in the studio (Stage 4); the
+  portrait/glitch collage of that cover is still an empty image slot — drop the photo in.
+- Test step added (click-test.mjs): apply Night Archive · Paper → cream paper, no photo, words carried over, QA 0 errors, saved with
+  styleId. Style-search step now expects 2 results for الأرشيف.
+- Not done: carousel Part 3 (`seriesId`, Add slide, counters, Export carousel).
+
+## Stage 8 — Performance fix (texture cache + tiled grain)
+- `textures.ts`: `textureDataUrl()` + `textureBackgroundSize()`. The four grain textures (cotton-paper, stone-paper, fine-dark-grain, stucco-plaster) are now built once as a 270px tile and repeated, instead of one full-canvas SVG filter (much cheaper to paint).
+- `Canvas.tsx`: texture data-URL is memoised (`useMemo`) — no longer rebuilt on every render/drag/keystroke. `StaticCanvas.tsx` uses the same helper so export matches the editor.
+- Result (production build, Night Archive, drag): p95 frame 16.8 ms, 1 slow frame. Grain look unchanged (see grain-before-after.png).
+- `npm run test:click` 61/61.
+- Biggest remaining lag cause is dev mode (`next dev`). For smooth editing run `npm run build && npm start`.
+- Not done: QA background render after each edit on photo styles still blocks ~0.8–1.2 s.
+
+## Stage 9 — The checker no longer traps you
+- Render panel: when QA blocks an export, an **Export anyway** button appears under the main button (a person only). The AI chat, MCP agents and the Telegram bot still get a hard stop (`exportCurrentPost({ force })`, only the panel passes it).
+- New **Decoration mark** role (`ornament`) in the Role list: skips the contrast check and may overlap text (◆, a ق monogram). `qa.ts` skips overlap pairs that include an ornament.
+- Why: Omar's mint ق (a bayt-type element on cream paper) raised "can hardly be seen (1.3:1)" + "◆ overlaps ق" and blocked a design he likes.
+- Click-test: 63/63 (two new steps reproduce exactly those two errors).
+
+## Stage 10 — Elements sent to the back were missing from the exported PNG
+- Cause: "send to back" gives an element a negative layer (z-index −1, −2…). The export removes the canvas scale transform, which was the only thing making the canvas its own stacking context, so negative layers fell behind the paper and vanished from the PNG (they still showed in the editor). Found in Omar's post af31cbbb: logo z −2 and photo z −3.
+- Fix: `isolation: 'isolate'` on the canvas root (Canvas.tsx). Proof: export had 0 logo/photo pixels before, 15876/10011 after. New click-test step "Send to back" counts those pixels in the exported PNG.
+- Render panel: "Export anyway" now shows whenever QA has errors (also when the top-bar Export button was the one that hit the block).
+- Click-test: 64/64.

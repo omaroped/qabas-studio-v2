@@ -12,6 +12,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="ar" dir="ltr" suppressHydrationWarning>
       <head>
         {/* Omar's local fonts, served same-origin (no network) */}
+        {/* eslint-disable-next-line @next/next/no-css-tags -- generated local font catalog, not a static stylesheet */}
         <link id="studio-fonts" href="/api/fonts/css" rel="stylesheet" />
       </head>
       <body className="antialiased bg-background text-foreground">

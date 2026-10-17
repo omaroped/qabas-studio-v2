@@ -26,13 +26,13 @@ export const ContentPanel: React.FC = () => {
   const ar = useLang((st) => st.lang) === 'ar';
   const { posts, review, loaded, lastImport, day, type, search, fetch, importText, setStatus, makePost, restyle, makeDay, issues, setFilter } = useContent();
   const selectPost = useEditorStore((s) => s.selectPost);
-  const [open, setOpen] = useState(false);
+  const [importOpen, setOpen] = useState<boolean | null>(null);
+  const open = importOpen ?? (loaded && posts.length === 0);
   const [raw, setRaw] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { if (!loaded) fetch(); }, [loaded, fetch]);
-  useEffect(() => { if (loaded && posts.length === 0) setOpen(true); }, [loaded, posts.length]);
 
   const days = useMemo(() => [...new Set(posts.map((p) => p.day))].sort((a, b) => a - b), [posts]);
   const withIssues = useMemo(() => new Map(posts.map((p) => [p.id, issues(p)])), [posts, issues]);
@@ -79,7 +79,7 @@ export const ContentPanel: React.FC = () => {
       <PanelHeader
         title={t('Content')}
         subtitle={`${plural('{n} posts', posts.length)} · ${plural('{n} days', days.length)}`}
-        action={<Button data-testid="content-toggle-import" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen((o) => !o)}><Upload className="h-3 w-3 me-1" /> {t('Import')} {open ? <ChevronUp className="h-3 w-3 ms-1" /> : <ChevronDown className="h-3 w-3 ms-1" />}</Button>}
+        action={<Button data-testid="content-toggle-import" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen(!open)}><Upload className="h-3 w-3 me-1" /> {t('Import')} {open ? <ChevronUp className="h-3 w-3 ms-1" /> : <ChevronDown className="h-3 w-3 ms-1" />}</Button>}
       />
       {open && (
         <div className="p-3 border-b border-[var(--studio-border)] space-y-2 bg-[var(--studio-panel-bg)]">
