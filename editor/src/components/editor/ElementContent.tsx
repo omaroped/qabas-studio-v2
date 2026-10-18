@@ -28,7 +28,9 @@ function fontScale(canvasW: number) { return canvasW / 1080; }
 /** A marker colour: a palette key (ink, accent, muted, paper, panel) or a #hex. */
 export function markerColor(c: string | undefined, palette: Palette): string {
   if (!c) return palette.ink;
-  return c.startsWith('#') ? c : ((palette as unknown as Record<string, string | undefined>)[c] ?? palette.ink);
+  if (c.startsWith('#')) return c;
+  // own keys only: 'constructor' or 'toString' must not read the object's prototype
+  return (Object.prototype.hasOwnProperty.call(palette, c) ? palette[c as keyof Palette] : undefined) ?? palette.ink;
 }
 
 // ── The highlighter bar must stay readable: text on the bar needs ≥ 3:1 contrast. A bar too close to the text colour
@@ -128,10 +130,11 @@ const TextContent: React.FC<{
 
   // Re-measure when web fonts finish loading (metrics change once the real font arrives).
   useEffect(() => {
-    const on = () => setFontsTick((t) => t + 1);
+    let alive = true;
+    const on = () => { if (alive) setFontsTick((t) => t + 1); };
     document.fonts?.addEventListener?.('loadingdone', on);
     document.fonts?.ready.then(on);
-    return () => document.fonts?.removeEventListener?.('loadingdone', on);
+    return () => { alive = false; document.fonts?.removeEventListener?.('loadingdone', on); };
   }, []);
 
   // REAL auto-fit: shrink the font until the text truly fits its box (measured in the DOM).
@@ -147,7 +150,8 @@ const TextContent: React.FC<{
       inner.style.fontSize = `${hi}px`;
       if (fits()) best = hi;
       else {
-        for (let i = 0; i < 14; i++) {
+        // every step forces a layout: stop at a quarter pixel (14 steps went to ~0.01 px, far below what shows)
+        for (let i = 0; i < 14 && hi - lo > 0.25; i++) {
           const mid = (lo + hi) / 2;
           inner.style.fontSize = `${mid}px`;
           if (fits()) { best = mid; lo = mid; } else hi = mid;

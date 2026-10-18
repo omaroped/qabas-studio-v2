@@ -1,8 +1,8 @@
 'use client';
 
 import { tr } from '@/lib/i18n';
-import React, { useCallback, useRef } from 'react';
-import { AnyElement } from '@/lib/editor/types';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { AnyElement, Post } from '@/lib/editor/types';
 import { ElementContent } from './ElementContent';
 import { useEditorStore } from '@/lib/editor/store';
 import { useQA } from '@/lib/editor/qa';
@@ -37,25 +37,41 @@ interface Props {
   displayW: number; // displayed px in viewport
   displayH: number;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (id: string) => void;
   onGuides: (g: CanvasGuides | null) => void;
   editing: boolean;
-  setEditing: (b: boolean) => void;
+  setEditingId: (id: string | null) => void;
   palette: ReturnType<typeof useEditorStore.getState>['posts'][number]['palette'];
-  otherElements: AnyElement[]; // for snap targets
+  otherElements: AnyElement[]; // the resize handles' snap targets (only needed while selected)
   safeSidePct: number;         // Instagram side margin, as % of canvas width
 }
 
-export const CanvasElement: React.FC<Props> = ({
+type SnapTargets = { x: number[]; y: number[] };
+
+/** Snap targets: canvas edges/centre/safe margins + edges and centres of other elements, plus the 50px margins. */
+function dragTargets(others: AnyElement[], safeSidePct: number, canvasW: number, canvasH: number): SnapTargets {
+  const t = snapTargets(others, safeSidePct), mx = (50 / canvasW) * 100, my = (50 / canvasH) * 100;
+  return { x: [...t.x, mx, 100 - mx], y: [...t.y, my, 100 - my] };
+}
+
+// Memoised: the store keeps unchanged elements as the same objects, so dragging one element
+// re-renders only that one (the props below are all stable or per-element).
+export const CanvasElement = React.memo(function CanvasElement({
   element, canvasW, canvasH, displayW, displayH,
-  selected, onSelect, onGuides, editing, setEditing, palette, otherElements, safeSidePct,
-}) => {
+  selected, onSelect, onGuides, editing, setEditingId, palette, otherElements, safeSidePct,
+}: Props) {
+  const setEditing = useCallback((b: boolean) => setEditingId(b ? element.id : null), [setEditingId, element.id]);
   const ref = useRef<HTMLDivElement>(null);
   const [editPoint, setEditPoint] = React.useState<{ x: number; y: number } | null>(null);
-  const dragState = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean; preDrag: any; touch: boolean } | null>(null);
+  const dragState = useRef<{
+    startX: number; startY: number; origX: number; origY: number; moved: boolean; touch: boolean;
+    preDrag: Post; targets: SnapTargets | null; neighbours: AnyElement[];
+  } | null>(null);
   const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const cancelLongPress = () => { if (longPress.current) { clearTimeout(longPress.current.timer); longPress.current = null; } };
+  // the element can go away mid-press (another post, undo): its menu timer must not fire for it afterwards
+  useEffect(() => () => { if (longPress.current) clearTimeout(longPress.current.timer); }, []);
   const moveElement = useEditorStore((s) => s.moveElement);
   const nudgeElement = useEditorStore((s) => s.nudgeElement);
   const selectElement = useEditorStore((s) => s.selectElement);
@@ -76,14 +92,6 @@ export const CanvasElement: React.FC<Props> = ({
     return mine.some((i) => i.severity === 'error') ? 'error' : mine.length ? 'warning' : null;
   });
 
-  // Snap targets: canvas edges/centre/safe margins + edges and centres of other elements, plus the 50px margins
-  const targets = React.useMemo(() => {
-    const t = snapTargets(otherElements, safeSidePct), mx = (50 / canvasW) * 100, my = (50 / canvasH) * 100;
-    return { x: [...t.x, mx, 100 - mx], y: [...t.y, my, 100 - my] };
-  }, [otherElements, safeSidePct, canvasW, canvasH]);
-  // neighbours for the distance labels (full-page backdrops would always be "nearest")
-  const neighbours = React.useMemo(() => otherElements.filter((o) => !o.hidden && !isBackdrop(o)), [otherElements]);
-
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (editing) return; // let text editing handle its own pointer events
     if (e.button !== 0) return;
@@ -99,11 +107,13 @@ export const CanvasElement: React.FC<Props> = ({
       }, LONG_PRESS_MS) };
     }
     if (element.locked) return;
+    const post = useEditorStore.getState().currentPost();
+    if (!post) return;
     e.stopPropagation();
-    onSelect();
+    onSelect(element.id);
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    const preDrag = JSON.parse(JSON.stringify(useEditorStore.getState().currentPost()!));
-    dragState.current = { startX: e.clientX, startY: e.clientY, origX: element.x, origY: element.y, moved: false, preDrag, touch: e.pointerType !== 'mouse' };
+    // the store never mutates a post, so the post as it is now is the undo snapshot (copied only if a drag starts)
+    dragState.current = { startX: e.clientX, startY: e.clientY, origX: element.x, origY: element.y, moved: false, preDrag: post, targets: null, neighbours: [], touch: e.pointerType !== 'mouse' };
   }, [editing, element.locked, element.id, element.x, element.y, onSelect, selectElement, setContextMenu]);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
@@ -119,6 +129,13 @@ export const CanvasElement: React.FC<Props> = ({
     const dxScreen = e.clientX - ds.startX;
     const dyScreen = e.clientY - ds.startY;
     if (!ds.moved && Math.hypot(dxScreen, dyScreen) < (ds.touch ? DRAG_START_TOUCH : DRAG_START_PX)) return;
+    if (!ds.moved) { // the drag starts: snap targets and neighbours once, from the elements as they are now
+      const others = ds.preDrag.elements.filter((o) => o.id !== element.id);
+      ds.preDrag = JSON.parse(JSON.stringify(ds.preDrag)) as Post;
+      ds.targets = dragTargets(others, safeSidePct, canvasW, canvasH);
+      // neighbours for the distance labels (full-page backdrops would always be "nearest")
+      ds.neighbours = others.filter((o) => !o.hidden && !isBackdrop(o));
+    }
     ds.moved = true;
     let dxPct = (dxScreen / displayW) * 100;
     let dyPct = (dyScreen / displayH) * 100;
@@ -126,8 +143,8 @@ export const CanvasElement: React.FC<Props> = ({
     let newY = ds.origY + dyPct;
     // x/y are the element CENTER (percent of canvas); snap its centre or edges to targets (Alt = no snapping)
     const guides: CanvasGuides = { h: [], v: [] };
-    if (!e.altKey) {
-      const sx = snapBox(newX, element.width, targets.x), sy = snapBox(newY, element.height, targets.y);
+    if (!e.altKey && ds.targets) {
+      const sx = snapBox(newX, element.width, ds.targets.x), sy = snapBox(newY, element.height, ds.targets.y);
       newX = sx.center; newY = sy.center;
       if (sx.guide != null) guides.v.push(sx.guide);
       if (sy.guide != null) guides.h.push(sy.guide);
@@ -135,9 +152,9 @@ export const CanvasElement: React.FC<Props> = ({
     newX = Math.max(0, Math.min(100, newX));
     newY = Math.max(0, Math.min(100, newY));
     moveElement(element.id, newX - element.x, newY - element.y);
-    guides.gaps = nearestGaps({ x: newX, y: newY, width: element.width, height: element.height }, neighbours, canvasW, canvasH);
+    guides.gaps = nearestGaps({ x: newX, y: newY, width: element.width, height: element.height }, ds.neighbours, canvasW, canvasH);
     onGuides(guides);
-  }, [displayW, displayH, canvasW, canvasH, element.id, element.x, element.y, element.width, element.height, moveElement, onGuides, targets, neighbours]);
+  }, [displayW, displayH, canvasW, canvasH, element.id, element.x, element.y, element.width, element.height, moveElement, onGuides, safeSidePct]);
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {
     cancelLongPress();
@@ -250,4 +267,4 @@ export const CanvasElement: React.FC<Props> = ({
       )}
     </div>
   );
-};
+});

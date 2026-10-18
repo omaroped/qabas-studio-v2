@@ -22,6 +22,7 @@ const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // Empty = not on an element, and really inside the workspace: React also bubbles events from portals
 // (the text style toolbar, menus) through here, and those are not empty space.
 const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !!t.closest('.studio-canvas-workspace');
+const NO_ELEMENTS: AnyElement[] = [];
 
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -44,7 +45,6 @@ export const Canvas: React.FC = () => {
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
   const setShowShortcuts = useEditorStore((s) => s.setShowShortcuts);
-  const showShortcuts = useEditorStore((s) => s.showShortcuts);
   const setContextMenu = useEditorStore((s) => s.setContextMenu);
   const lang = useLang((s) => s.lang);
 
@@ -141,6 +141,9 @@ export const Canvas: React.FC = () => {
   const two = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   const onTouchDown = useCallback((e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' || !canvasRef.current) return;
+    // the first finger down: no other finger is on the screen, so drop any that lifted outside the workspace
+    // (their pointerup never reached it) — or the next single touch would count as a pinch
+    if (e.isPrimary) { touches.current.clear(); pinch.current = null; pan.current = null; gesture.pinching = false; }
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const c = containerRef.current!;
     if (touches.current.size === 2) {
@@ -192,7 +195,7 @@ export const Canvas: React.FC = () => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
       else if (e.key === 'Escape') { selectElement(null); setEditingId(null); setContextMenu(null); }
-      else if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); setShowShortcuts(!showShortcuts); }
+      else if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); setShowShortcuts(!useEditorStore.getState().showShortcuts); }
       else if (e.key === 'PageDown' || e.key === 'PageUp') { // next / previous post (newest first, like the Posts panel)
         e.preventDefault();
         const S = useEditorStore.getState(), order = postsNewestFirst(S.posts), i = order.findIndex((x) => x.id === S.currentPostId);
@@ -202,7 +205,7 @@ export const Canvas: React.FC = () => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, selectElement, setShowShortcuts, showShortcuts, setContextMenu]);
+  }, [undo, redo, selectElement, setShowShortcuts, setContextMenu]);
 
   // QA: re-check the real rendered canvas shortly after every change (and after fonts load)
   useEffect(() => {
@@ -247,6 +250,7 @@ export const Canvas: React.FC = () => {
   // Box-select (mouse): drag from an empty spot on the paper or the workspace around it to select every
   // element the box touches; Shift adds to the current selection. A plain click there (no drag) clears the
   // selection, like a click on the empty paper. On touch a drag there pans instead.
+  const stopMarquee = useRef<(() => void) | null>(null);
   const onMarqueeDown = useCallback((e: React.PointerEvent) => {
     const c = containerRef.current, cv = canvasRef.current;
     if (e.pointerType !== 'mouse' || e.button !== 0 || e.ctrlKey || e.metaKey || !c || !cv || !isEmptyTarget(e.target)) return;
@@ -255,36 +259,50 @@ export const Canvas: React.FC = () => {
     const base = e.shiftKey ? selectedIds(useEditorStore.getState()) : [];
     const pct = (x: number, y: number) => { const r = cv.getBoundingClientRect(); return { x: ((x - r.left) / r.width) * 100, y: ((y - r.top) / r.height) * 100 }; };
     const start = pct(e.clientX, e.clientY), sx = e.clientX, sy = e.clientY;
-    let box: Marquee | null = null;
+    let box: Marquee | null = null, lastHit: string | null = null;
     const move = (ev: PointerEvent) => {
+      if (!(ev.buttons & 1)) { end(ev); return; } // released outside the window: no pointerup came
       if (!box && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
       const p = pct(ev.clientX, ev.clientY);
       box = { x0: start.x, y0: start.y, x1: p.x, y1: p.y };
       setMarquee(box);
       const post = useEditorStore.getState().currentPost();
       if (!post) return;
-      const hit = elementsInMarquee(post.elements, box);
+      const hit = elementsInMarquee(post.elements, box), key = hit.join(' ');
+      if (key === lastHit) return; // same elements as the last move: the selection is already right
+      lastHit = key;
       const ids = [...base.filter((id) => !hit.includes(id)), ...hit];
       useEditorStore.getState().setSelection(ids, hit[hit.length - 1] ?? base[base.length - 1]);
     };
-    const end = (ev: PointerEvent) => {
+    const stop = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      stopMarquee.current = null;
+    };
+    const end = (ev: PointerEvent) => {
+      stop();
       setMarquee(null);
       if (!box && ev.type === 'pointerup' && !e.shiftKey) { useEditorStore.getState().selectElement(null); setEditingId(null); }
     };
+    stopMarquee.current?.();
+    stopMarquee.current = stop;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
   }, []);
+  useEffect(() => () => stopMarquee.current?.(), []); // unmounted mid-drag: drop the window listeners
+
+  // Stable props for the memoised elements: a drag re-renders only the element that moves.
+  const elements = post?.elements ?? NO_ELEMENTS;
+  const sorted = useMemo(() => [...elements].sort((a, b) => a.zIndex - b.zIndex), [elements]);
+  // the resize handles snap to the other elements: only the selected element needs that list
+  const othersOfSelected = useMemo(() => elements.filter((e) => e.id !== selectedElementId), [elements, selectedElementId]);
 
   if (!post) {
     return <div ref={containerRef} className="studio-canvas-workspace min-w-0 flex-1 flex items-center justify-center text-sm text-[var(--studio-muted)]">No post selected.</div>;
   }
 
   const tc = post.textureConfig;
-
-  // sort elements by zIndex
-  const sorted = [...post.elements].sort((a, b) => a.zIndex - b.zIndex);
+  const safeSidePct = (SAFE[post.format].side / nativeW) * 100;
 
   return (
     <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
@@ -330,13 +348,13 @@ export const Canvas: React.FC = () => {
               displayW={displayW}
               displayH={displayH}
               selected={selectedElementId === el.id}
-              onSelect={() => selectElement(el.id)}
+              onSelect={selectElement}
               onGuides={setGuides}
               editing={editingId === el.id}
-              setEditing={(b) => setEditingId(b ? el.id : null)}
+              setEditingId={setEditingId}
               palette={post.palette}
-              otherElements={post.elements.filter((e) => e.id !== el.id)}
-              safeSidePct={(SAFE[post.format].side / nativeW) * 100}
+              otherElements={selectedElementId === el.id ? othersOfSelected : NO_ELEMENTS}
+              safeSidePct={safeSidePct}
             />
           ))}
 

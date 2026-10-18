@@ -15,6 +15,7 @@
     "test:track-c": "node scripts/test-track-c.mjs",
     "test:track-a": "node scripts/test-track-a.mjs",
     "test:fixes": "node scripts/test-fixes.mjs",
+    "test:canvas": "node scripts/test-canvas.mjs",
     "test:looks": "node scripts/looks-check.mjs",
     "agent": "node scripts/agent.mjs",
     "mcp": "node scripts/mcp-server.mjs",
