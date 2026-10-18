@@ -6,7 +6,8 @@ import { assetUrl } from '@/lib/hosted/assets';
 import {
   AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, Palette,
 } from '@/lib/editor/types';
-import { parseMarkers, Segment, stripTashkeel } from '@/lib/editor/markers';
+import { parseMarkers, Segment, stripTashkeel, stripMarkers } from '@/lib/editor/markers';
+import { useTashkeelFamily } from '@/lib/editor/tashkeelColor';
 import { RichEditable } from './RichEditable';
 
 interface Props {
@@ -122,6 +123,8 @@ const TextContent: React.FC<{
   const [fitted, setFitted] = useState<number | null>(null);
   const [fontsTick, setFontsTick] = useState(0);
   const isLabel = el.type === 'label' || el.type === 'footer' || el.type === 'counter';
+  // tashkeel colour = the same font with a colour table for its mark glyphs (see tashkeelFont.ts); until it is built the plain font shows
+  const tashkeelFamily = useTashkeelFamily(el.fontFamily, el.tashkeelColor && !el.hideTashkeel ? markerColor(el.tashkeelColor, sourcePalette) : undefined);
 
   // Re-measure when web fonts finish loading (metrics change once the real font arrives).
   useEffect(() => {
@@ -158,7 +161,7 @@ const TextContent: React.FC<{
     }
     const wrapper = box.closest('[data-el-id]') as HTMLElement | null;
     if (wrapper) wrapper.dataset.overflow = fits() ? 'false' : 'true';
-  }, [el.text, el.fontFamily, el.fontSize, el.fontSizeAuto, el.fontWeight, el.fontStyle, el.lineHeight, el.letterSpacing, el.width, el.height, el.baytLayout, el.boxed, el.hideTashkeel, el.textAlign, fs, canvasW, canvasH, editing, fontsTick]);
+  }, [el.text, el.fontFamily, el.fontSize, el.fontSizeAuto, el.fontWeight, el.fontStyle, el.lineHeight, el.letterSpacing, el.width, el.height, el.baytLayout, el.boxed, el.hideTashkeel, el.textAlign, el.strokeWidth, el.arc, tashkeelFamily, fs, canvasW, canvasH, editing, fontsTick]);
 
   const fontSizePx = el.fontSizeAuto && fitted != null ? fitted : el.fontSize * fs;
   const boxStyle: React.CSSProperties = {
@@ -179,7 +182,7 @@ const TextContent: React.FC<{
   const innerStyle: React.CSSProperties = {
     ['--hl-start' as string]: `${Math.max(0, 100 - hlLift - hlH)}%`,
     ['--hl-end' as string]: `${100 - hlLift}%`,
-    fontFamily: cssFamily(el.fontFamily),
+    fontFamily: tashkeelFamily ? `"${tashkeelFamily}", ${cssFamily(el.fontFamily)}` : cssFamily(el.fontFamily),
     fontSize: `${fontSizePx}px`,
     lineHeight: el.lineHeight,
     letterSpacing: `${el.letterSpacing * fs}px`,
@@ -188,7 +191,9 @@ const TextContent: React.FC<{
     textAlign: el.textAlign,
     textAlignLast: el.textAlign === 'justify' ? 'right' : undefined,
     color: el.color,
-    textShadow: el.shadow ? `0 ${2 * fs}px ${10 * fs}px rgba(0,0,0,0.63)` : undefined,
+    textShadow: textShadow(el, sourcePalette, fs),
+    // outline: drawn under the fill (paint-order), so strokeWidth is what shows outside the letters
+    ...(el.strokeWidth ? { WebkitTextStroke: `${2 * el.strokeWidth * fs}px ${markerColor(el.strokeColor, sourcePalette)}`, paintOrder: 'stroke fill' } : {}),
     direction: 'rtl',
     unicodeBidi: 'plaintext',
     width: '100%',
@@ -203,6 +208,8 @@ const TextContent: React.FC<{
     boxStyle.padding = `${0.35 * fontSizePx}px ${0.7 * fontSizePx}px`;
     innerStyle.color = el.boxColor || el.color || palette.paper;
   }
+
+  if (el.arc && isArcType(el) && !editing) return <ArcText el={shownEl} style={innerStyle} fontSizePx={el.fontSize * fs} canvasW={canvasW} canvasH={canvasH} boxStyle={boxStyle} />;
 
   if (editing) {
     // styled text stays styled while editing; a bayt is shown stacked (one hemistich per line) while typing
@@ -223,6 +230,41 @@ const TextContent: React.FC<{
       <div ref={innerRef} data-text-inner style={innerStyle}>
         {el.type === 'verse' ? renderBayt(shownEl, palette) : renderText(shownEl.text, palette, el.fontFamily, el.fontWeight)}
       </div>
+    </div>
+  );
+};
+
+/** The `shadow` switch is the preset; any of the four custom values turns it into a custom shadow. */
+function textShadow(el: TextElement, palette: Palette, fs: number): string | undefined {
+  if (el.shadowBlur == null && el.shadowX == null && el.shadowY == null && el.shadowColor == null) return el.shadow ? `0 ${2 * fs}px ${10 * fs}px rgba(0,0,0,0.63)` : undefined;
+  return `${(el.shadowX ?? 0) * fs}px ${(el.shadowY ?? 2) * fs}px ${(el.shadowBlur ?? 10) * fs}px ${el.shadowColor ? markerColor(el.shadowColor, palette) : 'rgba(0,0,0,0.63)'}`;
+}
+// text-shadow has the same syntax as drop-shadow() for a single shadow
+const dropShadow = (textShadowValue: unknown) => (textShadowValue ? `drop-shadow(${textShadowValue})` : undefined);
+
+export const isArcType = (el: AnyElement) => el.type === 'headline' || el.type === 'label';
+
+// Arc text: one line on a circular arc, drawn by the browser with SVG <textPath>, so the whole word is shaped at once
+// (joining and tashkeel kept); the glyphs are then placed along the curve. The chord of the arc is the element's width.
+const ArcText: React.FC<{ el: TextElement; style: React.CSSProperties; fontSizePx: number; canvasW: number; canvasH: number; boxStyle: React.CSSProperties }> = ({ el, style, fontSizePx, canvasW, canvasH, boxStyle }) => {
+  const W = (el.width / 100) * canvasW, H = (el.height / 100) * canvasH;
+  const deg = Math.max(-300, Math.min(300, el.arc ?? 0)), t = (Math.abs(deg) * Math.PI) / 180;
+  const R = W / 2 / Math.sin(Math.min(t, Math.PI) / 2);
+  const sag = t > Math.PI ? R + R * Math.sin(t / 2 - Math.PI / 2) : R * (1 - Math.cos(t / 2)); // how far the middle bulges
+  const up = deg > 0, base = H / 2 + (up ? sag / 2 : -sag / 2) + fontSizePx * 0.3;
+  const d = `M 0 ${base} A ${R} ${R} 0 ${t > Math.PI ? 1 : 0} ${up ? 1 : 0} ${W} ${base}`;
+  const id = `arc-${el.id}`;
+  const { textShadow: shadow, WebkitTextStroke: stroke, ...rest } = style as React.CSSProperties & { WebkitTextStroke?: string };
+  const [sw, ...sc] = String(stroke ?? '').split(' ');
+  return (
+    <div style={{ ...boxStyle, overflow: 'visible' }} data-arc>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ overflow: 'visible', filter: dropShadow(shadow) }}>
+        <defs><path id={id} d={d} fill="none" /></defs>
+        <text style={{ ...rest, fontSize: `${fontSizePx}px`, width: undefined, overflowWrap: undefined, unicodeBidi: undefined, textAlign: undefined, textAlignLast: undefined }}
+          fill={String(style.color)} {...(stroke ? { stroke: sc.join(' '), strokeWidth: parseFloat(sw), paintOrder: 'stroke fill', strokeLinejoin: 'round' as const } : {})}>
+          <textPath href={`#${id}`} startOffset="50%" textAnchor="middle">{stripMarkers(el.text).replace(/\s*\n\s*/g, ' ')}</textPath>
+        </text>
+      </svg>
     </div>
   );
 };

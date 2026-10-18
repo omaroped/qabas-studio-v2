@@ -60,6 +60,7 @@ export interface BaseElement {
   zIndex: number;
   locked?: boolean;
   hidden?: boolean;
+  name?: string;   // the name shown in Layers (set by double-clicking it there)
 }
 
 export interface TextElement extends BaseElement {
@@ -87,6 +88,14 @@ export interface TextElement extends BaseElement {
   highlightLift?: number;    // gap between the bar and the bottom of the line, % (default 8)
   hideTashkeel?: boolean;    // show the text without tashkeel (the saved text keeps it)
   shadow?: boolean;          // soft dark glow under the letters (for text over photos)
+  tashkeelColor?: string;    // harakat, tanwin, shadda, sukun in their own colour (palette key or #hex); letters keep `color`
+  strokeWidth?: number;      // outline around the letters, px at 1080 (0 / unset = none)
+  strokeColor?: string;      // outline colour (palette key or #hex)
+  shadowBlur?: number;       // custom shadow: blur, px at 1080 (any of the four set = custom shadow, replaces `shadow`)
+  shadowX?: number;          // custom shadow: offset, px at 1080
+  shadowY?: number;
+  shadowColor?: string;      // custom shadow colour (#hex / #hexAA or palette key)
+  arc?: number;              // headline / label only: bend the line into an arc, degrees (+ arches up, − sags down)
 }
 
 export interface ImageElement extends BaseElement {
