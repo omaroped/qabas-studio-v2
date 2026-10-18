@@ -252,6 +252,61 @@ export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
     await S(([bar, pair]) => { const s = window.__studio.getState(); s.undo(); s.updateElement(bar, { hidden: true }, { skipHistory: true }); for (const id of pair) s.updateElement(id, { width: 12, height: 4, zIndex: 1 }, { skipHistory: true }); s.selectElement(null); }, [bar, pair]); await wait(300);
   }
 
+  // ── 5. one transform box for a group: scale and turn it around its centre, one undo step each ──
+  {
+    // two labels on one row, made bigger and put on top; picked with click + Shift+click
+    const pair = await S(() => {
+      const s = window.__studio.getState(), row = s.currentPost().elements.filter((e) => e.width === 12 && !e.role && !e.hidden && e.rotation === 0 && Math.abs(e.y - 60) < 0.5).sort((a, b) => a.x - b.x);
+      for (const [e, x] of [[row[1], 35], [row[3], 65]]) s.updateElement(e.id, { x, width: 20, height: 10, zIndex: 700, fontSizeAuto: false }, { skipHistory: true }); // a fixed size: it must scale with the group
+      s.selectElement(null); return [row[1].id, row[3].id];
+    });
+    await wait(300);
+    const grab = async (id) => { const bb = await p.locator(`.canvas-el[data-el-id="${id}"]`).boundingBox(); return { x: bb.x + bb.width * 0.3, y: bb.y + bb.height / 2 }; };
+    let g = await grab(pair[0]); await p.mouse.click(g.x, g.y); await wait(200);
+    g = await grab(pair[1]); await p.keyboard.down('Shift'); await p.mouse.click(g.x, g.y); await p.keyboard.up('Shift'); await wait(300);
+    const boxes = await p.getByTestId('group-box').count(), own = await p.locator('[data-handle="se"]').count();
+    await shot('05-group-box');
+    check('A group gets one transform box (in the overlay) and the primary shows no handles of its own',
+      boxes === 1 && own === 0 && await inOverlay('[data-testid="group-box"]') && (await p.locator('[data-handle^="group-"]').count()) === 5, `${boxes} box(es), ${own} single handle(s)`);
+    const both = async () => [await el(pair[0]), await el(pair[1])];
+    const mid = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    // scale: the se corner pulled out from the centre
+    const [a0, b0] = await both(), u0 = await undoLen(), m0 = mid([a0, b0]);
+    const gb = await p.getByTestId('group-box').boundingBox(), gc = { x: gb.x + gb.width / 2, y: gb.y + gb.height / 2 };
+    const se = await centre(p.locator('[data-handle="group-se"]'));
+    await p.mouse.move(se.x, se.y); await p.mouse.down(); await p.mouse.move(gc.x + (se.x - gc.x) * 1.5, gc.y + (se.y - gc.y) * 1.5, { steps: 12 }); await p.mouse.up(); await wait(300);
+    const [a1, b1] = await both(), m1 = mid([a1, b1]), k = a1.width / a0.width;
+    await shot('06-group-scaled');
+    check('Group corner: every member scales around the group centre (boxes, gap and text by the same factor), one undo step',
+      k > 1.3 && k < 1.7 && Math.abs(b1.width / b0.width - k) < 0.02 && Math.abs((b1.x - a1.x) / (b0.x - a0.x) - k) < 0.02 && Math.abs(a1.fontSize / a0.fontSize - k) < 0.05
+        && Math.abs(m1.x - m0.x) < 0.2 && Math.abs(m1.y - m0.y) < 0.2 && (await undoLen()) === u0 + 1,
+      `k ${k.toFixed(2)}, gap ×${((b1.x - a1.x) / (b0.x - a0.x)).toFixed(2)}, text ×${(a1.fontSize / a0.fontSize).toFixed(2)}, centre ${m0.x.toFixed(1)},${m0.y.toFixed(1)} → ${m1.x.toFixed(1)},${m1.y.toFixed(1)}`);
+    await S(() => window.__studio.getState().undo()); await wait(300);
+    // turn: the knob dragged a quarter turn (Shift = 15° steps)
+    const gb2 = await p.getByTestId('group-box').boundingBox(), c2 = { x: gb2.x + gb2.width / 2, y: gb2.y + gb2.height / 2 };
+    const knob = await centre(p.locator('[data-handle="group-rotate"]')), rr = c2.y - knob.y;
+    await p.mouse.move(knob.x, knob.y); await p.keyboard.down('Shift'); await p.mouse.down();
+    for (let i = 1; i <= 12; i++) { const t = (i / 12) * Math.PI / 2; await p.mouse.move(c2.x + rr * Math.sin(t), c2.y - rr * Math.cos(t)); }
+    await p.mouse.up(); await p.keyboard.up('Shift'); await wait(300);
+    const [a2, b2] = await both(), m2 = mid([a2, b2]);
+    const H = await S(() => document.querySelector('.studio-canvas').offsetHeight), W = await S(() => document.querySelector('.studio-canvas').offsetWidth);
+    const gapPx = (q, r) => ({ x: ((r.x - q.x) / 100) * W, y: ((r.y - q.y) / 100) * H });
+    const g0 = gapPx(a0, b0), g2 = gapPx(a2, b2);
+    await shot('07-group-turned');
+    check('Group knob: every member turns 90° and the pair turns around the group centre, one undo step',
+      a2.rotation === 90 && b2.rotation === 90 && Math.abs(g2.x) < 2 && Math.abs(g2.y - g0.x) < 2 && Math.abs(m2.x - m0.x) < 0.2 && Math.abs(m2.y - m0.y) < 0.2 && (await undoLen()) === u0 + 1,
+      `rotations ${a2.rotation}/${b2.rotation}, gap px (${g0.x.toFixed(0)},${g0.y.toFixed(0)}) → (${g2.x.toFixed(0)},${g2.y.toFixed(0)})`);
+    await S(() => window.__studio.getState().undo()); await wait(300);
+    // dragging a member moves the box with the group
+    const bx0 = await p.getByTestId('group-box').boundingBox(); g = await grab(pair[0]);
+    await p.mouse.move(g.x, g.y); await p.mouse.down(); await p.mouse.move(g.x + 40, g.y + 30, { steps: 8 }); await wait(100);
+    const bxMid = await p.getByTestId('group-box').boundingBox();
+    await p.mouse.up(); await wait(300);
+    const bx1 = await p.getByTestId('group-box').boundingBox();
+    check('Dragging a member: the group box moves along during the drag and stays there after', Math.abs(bxMid.x - bx0.x - 40) < 3 && Math.abs(bx1.x - bx0.x - 40) < 3, `box moved ${(bxMid.x - bx0.x).toFixed(0)}px mid-drag, ${(bx1.x - bx0.x).toFixed(0)}px after`);
+    await S((pair) => { const s = window.__studio.getState(); s.undo(); for (const id of pair) s.updateElement(id, { width: 12, height: 4, zIndex: 1 }, { skipHistory: true }); s.selectElement(null); }, pair); await wait(300);
+  }
+
   // ── speed: a 120-step mouse drag of the bayt, Chrome script time ──
   await cdp.send('Performance.enable');
   const scriptTime = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration').value * 1000;

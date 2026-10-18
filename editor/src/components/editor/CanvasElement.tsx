@@ -53,10 +53,11 @@ type Drag = {
   last: { x: number; y: number; alt: boolean } | null; raf: number;
 };
 
-/** The DOM nodes that show these elements: the element itself and its frame / outline in the overlay. */
-export const nodesOf = (ids: string[]): HTMLElement[] => ids.flatMap((id) => [
-  ...document.querySelectorAll<HTMLElement>(`.studio-canvas [data-el-id="${CSS.escape(id)}"], [data-sel-frame="${CSS.escape(id)}"], [data-multi-frame="${CSS.escape(id)}"]`),
-]);
+/** The DOM nodes that show these elements: the element itself and its frame / outline in the overlay (and the group box). */
+export const nodesOf = (ids: string[]): HTMLElement[] => [
+  ...ids.flatMap((id) => [...document.querySelectorAll<HTMLElement>(`.studio-canvas [data-el-id="${CSS.escape(id)}"], [data-sel-frame="${CSS.escape(id)}"], [data-multi-frame="${CSS.escape(id)}"]`)]),
+  ...(ids.length > 1 ? document.querySelectorAll<HTMLElement>('[data-group-box]') : []), // the group's transform box moves with it
+];
 
 /** Shift the nodes by a CSS translate (native px), or put them back with ''. */
 const shiftNodes = (nodes: HTMLElement[], translate: string) => { for (const n of nodes) n.style.translate = translate; };

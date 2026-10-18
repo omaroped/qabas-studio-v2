@@ -5,6 +5,7 @@ import React, { useEffect, useRef } from 'react';
 import { AnyElement, Post } from '@/lib/editor/types';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { snapTargets, snapValue, Guides } from '@/lib/editor/snap';
+import { elementCorners } from '@/lib/editor/marquee';
 import { gesture, beginGesture, endGesture, useCoarsePointer } from '@/lib/editor/touchUi';
 
 // Resize (8 handles) and rotate (1 handle) for the selected element.
@@ -18,6 +19,24 @@ const HANDLES: { id: string; sx: -1 | 0 | 1; sy: -1 | 0 | 1; cursor: string }[] 
 ];
 
 const MIN_PX = 16;
+
+/** How handles look: ~10px on screen at any zoom (14px for fingers), inside an invisible finger-sized grab area. */
+const handleLook = (scale: number, coarse: boolean) => {
+  const size = (coarse ? 14 : 10) / scale;
+  const hit = Math.max(size, (coarse ? TOUCH_HIT : 10) / scale);
+  const stroke = 1.5 / scale;
+  return {
+    stem: (coarse ? 40 : 26) / scale, // rotate knob sits further out on touch, clear of the corner handles
+    stroke,
+    hitBox: {
+      position: 'absolute', width: hit, height: hit, transform: 'translate(-50%, -50%)', touchAction: 'none', zIndex: 2,
+      display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto',
+    } as React.CSSProperties,
+    dot: {
+      width: size, height: size, background: '#fff', border: `${stroke}px solid #4a90e2`, borderRadius: 2 / scale, pointerEvents: 'none', flexShrink: 0,
+    } as React.CSSProperties,
+  };
+};
 
 // Shift + corner scales the whole element, not just its box: every size stored in px is multiplied by k.
 // Auto-fit text needs nothing — it refits to the new box by itself.
@@ -150,18 +169,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     if (now && JSON.stringify(now) !== JSON.stringify(d.start)) commitDrag(d.pre);
   };
 
-  const size = (coarse ? 14 : 10) / scale;      // handles stay ~10px on screen at any zoom (14px for fingers)
-  const hit = Math.max(size, (coarse ? TOUCH_HIT : 10) / scale);
-  const stem = (coarse ? 40 : 26) / scale;     // rotate knob sits further out on touch, clear of the corner handles
-  const stroke = 1.5 / scale;
-  // the grab area (invisible, finger-sized on touch) holds the small visible square
-  const hitBox: React.CSSProperties = {
-    position: 'absolute', width: hit, height: hit, transform: 'translate(-50%, -50%)', touchAction: 'none', zIndex: 2,
-    display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto',
-  };
-  const dot: React.CSSProperties = {
-    width: size, height: size, background: '#fff', border: `${stroke}px solid #4a90e2`, borderRadius: 2 / scale, pointerEvents: 'none', flexShrink: 0,
-  };
+  const { stem, stroke, hitBox, dot } = handleLook(scale, coarse);
   // on touch, side handles on a small box would cover the corners: keep only the corners there
   const wPx = (element.width / 100) * displayW, hPx = (element.height / 100) * (canvasH * scale);
   const shown = HANDLES.filter((h) => !coarse || ((h.sx !== 0 || hPx >= 3 * TOUCH_HIT) && (h.sy !== 0 || wPx >= 3 * TOUCH_HIT)));
@@ -198,6 +206,99 @@ export const boxStyle = (e: AnyElement): React.CSSProperties => ({
   transform: `rotate(${e.rotation}deg)`,
 });
 
+const norm = (deg: number) => ((deg % 360) + 540) % 360 - 180; // -180..180
+
+/** One transform box around a group (Photopea-style): a corner scales every member around the group's centre
+ *  (positions, boxes and content together), the knob turns them all around it. Each gesture is one undo step;
+ *  dragging a member moves the whole group (CanvasElement). Locked members stay put and are not in the box. */
+const GroupBox: React.FC<{ members: AnyElement[]; canvasW: number; canvasH: number; displayW: number }> = ({ members, canvasW, canvasH, displayW }) => {
+  const updateElement = useEditorStore((s) => s.updateElement);
+  const commitDrag = useEditorStore((s) => s.commitDrag);
+  const coarse = useCoarsePointer();
+  const scale = displayW / canvasW;
+  type P = { x: number; y: number; shift: boolean };
+  const drag = useRef<null | { kind: 'scale' | 'rotate'; start: AnyElement[]; pre: Post; sx: number; sy: number; cx: number; cy: number; c: { x: number; y: number }; last: P | null; raf: number }>(null);
+  useEffect(() => () => { const d = drag.current; if (d) { cancelAnimationFrame(d.raf); drag.current = null; endGesture(); } }, []);
+  // the box: around every member's turned corners, native px
+  const pts = members.flatMap((m) => elementCorners(m, canvasW, canvasH));
+  const x0 = Math.min(...pts.map((q) => q.x)), x1 = Math.max(...pts.map((q) => q.x)), y0 = Math.min(...pts.map((q) => q.y)), y1 = Math.max(...pts.map((q) => q.y));
+
+  const put = (list: AnyElement[], f: (m: AnyElement) => Partial<AnyElement>) => { for (const m of list) updateElement(m.id, f(m), { skipHistory: true }); };
+  const restore = (d: NonNullable<typeof drag.current>) => put(d.start, (m) => ({ x: m.x, y: m.y, width: m.width, height: m.height, rotation: m.rotation, ...scaledContent(m, 1) }));
+
+  const begin = (e: React.PointerEvent, kind: 'scale' | 'rotate') => {
+    e.stopPropagation(); e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    const r = ((e.target as HTMLElement).closest('[data-group-box]') as HTMLElement).getBoundingClientRect();
+    drag.current = {
+      kind, start: members, pre: useEditorStore.getState().currentPost()!, sx: e.clientX, sy: e.clientY,
+      cx: r.left + r.width / 2, cy: r.top + r.height / 2, c: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, last: null, raf: 0,
+    };
+    beginGesture();
+  };
+  const apply = (d: NonNullable<typeof drag.current>) => {
+    const p = d.last;
+    if (!p) return;
+    d.last = null;
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    if (d.kind === 'scale') {
+      const smallest = Math.min(...d.start.map((m) => Math.min((m.width / 100) * canvasW, (Math.max(m.height, 1) / 100) * canvasH)));
+      const k = Math.max(MIN_PX / smallest, Math.hypot(p.x - d.cx, p.y - d.cy) / (Math.hypot(d.sx - d.cx, d.sy - d.cy) || 1));
+      put(d.start, (m) => {
+        const mx = (m.x / 100) * canvasW, my = (m.y / 100) * canvasH;
+        return { x: r2(((d.c.x + (mx - d.c.x) * k) / canvasW) * 100), y: r2(((d.c.y + (my - d.c.y) * k) / canvasH) * 100), width: r2(m.width * k), height: r2(m.height * k), ...scaledContent(m, k) };
+      });
+    } else {
+      let a = ((Math.atan2(p.y - d.cy, p.x - d.cx) - Math.atan2(d.sy - d.cy, d.sx - d.cx)) * 180) / Math.PI;
+      a = norm(a);
+      if (p.shift) a = Math.round(a / 15) * 15;
+      const th = (a * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th);
+      put(d.start, (m) => {
+        const dx = (m.x / 100) * canvasW - d.c.x, dy = (m.y / 100) * canvasH - d.c.y;
+        return { x: r2(((d.c.x + dx * c - dy * sn) / canvasW) * 100), y: r2(((d.c.y + dx * sn + dy * c) / canvasH) * 100), rotation: Math.round(norm(m.rotation + a) * 10) / 10 };
+      });
+    }
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    e.stopPropagation();
+    if (gesture.pinching) { cancelAnimationFrame(d.raf); restore(d); drag.current = null; endGesture(); return; }
+    d.last = { x: e.clientX, y: e.clientY, shift: e.shiftKey };
+    if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (drag.current === d) apply(d); });
+  };
+  const end = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    e.stopPropagation();
+    cancelAnimationFrame(d.raf);
+    if (e.type === 'pointercancel') restore(d); else apply(d);
+    drag.current = null;
+    endGesture();
+    const target = e.target as HTMLElement;
+    if (target.hasPointerCapture?.(e.pointerId)) target.releasePointerCapture(e.pointerId);
+    const now = useEditorStore.getState().currentPost()?.elements;
+    if (now && d.start.some((m) => JSON.stringify(now.find((x) => x.id === m.id)) !== JSON.stringify(m))) commitDrag(d.pre);
+  };
+
+  const { stem, stroke, hitBox, dot } = handleLook(scale, coarse);
+  const on = { onPointerMove: move, onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end };
+  return (
+    <div data-group-box data-testid="group-box" className="pointer-events-none" style={{
+      position: 'absolute', left: `${(x0 / canvasW) * 100}%`, top: `${(y0 / canvasH) * 100}%`, width: `${((x1 - x0) / canvasW) * 100}%`, height: `${((y1 - y0) / canvasH) * 100}%`,
+      outline: `${stroke}px solid #4a90e2`,
+    }}>
+      <div style={{ position: 'absolute', left: '50%', top: -stem, width: stroke, height: stem, background: '#4a90e2', transform: 'translateX(-50%)' }} />
+      <div data-handle="group-rotate" title={tr('Drag to rotate the group (Shift = 15° steps)')} {...on} onPointerDown={(e) => begin(e, 'rotate')}
+        style={{ ...hitBox, left: '50%', top: -stem, cursor: 'grab' }}><span style={{ ...dot, borderRadius: '50%' }} /></div>
+      {HANDLES.filter((h) => h.sx && h.sy).map((h) => (
+        <div key={h.id} data-handle={`group-${h.id}`} title={tr('Drag to scale the group')} {...on} onPointerDown={(e) => begin(e, 'scale')}
+          style={{ ...hitBox, left: `${50 + h.sx * 50}%`, top: `${50 + h.sy * 50}%`, cursor: h.cursor }}><span style={dot} /></div>
+      ))}
+    </div>
+  );
+};
+
 interface OverlayProps {
   canvasW: number; canvasH: number; displayW: number; displayH: number;
   editingId: string | null;
@@ -218,14 +319,18 @@ export const SelectionOverlay: React.FC<OverlayProps> = ({ canvasW, canvasH, dis
   const list = ids ? ids.split(' ') : [];
   const editing = editingId === primary.id;
   const ui = canvasW / displayW; // one on-screen px in canvas px
+  // a group of two or more movable members gets one transform box; the primary then shows no handles of its own
+  const movable = list.length > 1 ? elements.filter((e) => list.includes(e.id) && !e.locked && !e.hidden) : [];
+  const grouped = movable.length > 1 && !editing;
   return (
     <>
+      {grouped && <GroupBox members={movable} canvasW={canvasW} canvasH={canvasH} displayW={displayW} />}
       {list.length > 1 && elements.filter((e) => list.includes(e.id) && e.id !== primary.id && !e.hidden).map((e) => (
         <div key={e.id} data-multi-frame={e.id} data-testid="multi-select-outline" className="pointer-events-none border-2 border-dashed border-blue-500/80" style={boxStyle(e)} />
       ))}
       {!primary.hidden && (
         <div data-sel-frame={primary.id} data-testid="selection-frame" className={editing ? undefined : 'sel-frame'} style={{ ...boxStyle(primary), pointerEvents: 'none' }}>
-          {!editing && !primary.locked && (
+          {!editing && !primary.locked && !grouped && (
             <SelectionHandles element={primary} canvasW={canvasW} canvasH={canvasH} displayW={displayW} displayH={displayH} others={others} safeSidePct={safeSidePct} onGuides={onGuides} />
           )}
           {!editing && (
