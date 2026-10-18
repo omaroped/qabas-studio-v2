@@ -22,6 +22,7 @@ const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // Empty = not on an element, and really inside the workspace: React also bubbles events from portals
 // (the text style toolbar, menus) through here, and those are not empty space.
 const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !!t.closest('.studio-canvas-workspace');
+const NO_ELEMENTS: AnyElement[] = [];
 
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -277,14 +278,18 @@ export const Canvas: React.FC = () => {
     window.addEventListener('pointercancel', end);
   }, []);
 
+  // Stable props for the memoised elements: a drag re-renders only the element that moves.
+  const elements = post?.elements ?? NO_ELEMENTS;
+  const sorted = useMemo(() => [...elements].sort((a, b) => a.zIndex - b.zIndex), [elements]);
+  // the resize handles snap to the other elements: only the selected element needs that list
+  const othersOfSelected = useMemo(() => elements.filter((e) => e.id !== selectedElementId), [elements, selectedElementId]);
+
   if (!post) {
     return <div ref={containerRef} className="studio-canvas-workspace min-w-0 flex-1 flex items-center justify-center text-sm text-[var(--studio-muted)]">No post selected.</div>;
   }
 
   const tc = post.textureConfig;
-
-  // sort elements by zIndex
-  const sorted = [...post.elements].sort((a, b) => a.zIndex - b.zIndex);
+  const safeSidePct = (SAFE[post.format].side / nativeW) * 100;
 
   return (
     <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
@@ -330,13 +335,13 @@ export const Canvas: React.FC = () => {
               displayW={displayW}
               displayH={displayH}
               selected={selectedElementId === el.id}
-              onSelect={() => selectElement(el.id)}
+              onSelect={selectElement}
               onGuides={setGuides}
               editing={editingId === el.id}
-              setEditing={(b) => setEditingId(b ? el.id : null)}
+              setEditingId={setEditingId}
               palette={post.palette}
-              otherElements={post.elements.filter((e) => e.id !== el.id)}
-              safeSidePct={(SAFE[post.format].side / nativeW) * 100}
+              otherElements={selectedElementId === el.id ? othersOfSelected : NO_ELEMENTS}
+              safeSidePct={safeSidePct}
             />
           ))}
 
