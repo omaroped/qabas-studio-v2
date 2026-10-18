@@ -6,18 +6,19 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
-const DATA = path.join(ROOT, 'data');
+const DATA = path.resolve(ROOT, process.env.QABAS_DATA_DIR || 'data'); // the same data folder the studio uses
 const EXPORTS = path.join(DATA, 'exports');
 fs.mkdirSync(EXPORTS, { recursive: true });
 
+let browser = null;
 async function createMasterpiece() {
   console.log('Connecting to Qabas Studio...');
-  const browser = await chromium.launch();
+  browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
 
   // 1. Navigate to editor
-  await page.goto('http://localhost:8765', { waitUntil: 'networkidle' });
+  await page.goto(`http://localhost:${process.env.PORT || 8765}`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1000);
 
   // 2. Programmatically create a new custom post with full creative control
@@ -143,7 +144,11 @@ async function createMasterpiece() {
   };
 
   // 3. Save post to disk and update state
-  fs.writeFileSync(path.join(DATA, 'posts', `${newPost.id}.json`), JSON.stringify(newPost, null, 2));
+  // temp file then rename: the running studio never reads a half-written post
+  const postFile = path.join(DATA, 'posts', `${newPost.id}.json`);
+  fs.mkdirSync(path.dirname(postFile), { recursive: true });
+  fs.writeFileSync(`${postFile}.${process.pid}.tmp`, JSON.stringify(newPost, null, 2));
+  fs.renameSync(`${postFile}.${process.pid}.tmp`, postFile);
 
   // 4. Reload page in Playwright to render live canvas
   await page.reload({ waitUntil: 'networkidle' });
@@ -165,4 +170,5 @@ async function createMasterpiece() {
   await browser.close();
 }
 
-createMasterpiece().catch(console.error);
+// a failed run must not look like success, nor leave Chrome running
+createMasterpiece().catch(async (e) => { console.error(e); process.exitCode = 1; await browser?.close().catch((e2) => console.error('Closing Chrome:', e2)); });
