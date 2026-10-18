@@ -179,12 +179,13 @@ body { overflow: hidden; }
 /* Selection outline for canvas elements */
 .el-selected { outline: 1.5px solid #4a90e2; outline-offset: 1px; box-shadow: 0 0 0 1px rgba(74,144,226,0.15); }
 .el-hover { outline: 1px dashed rgba(74,144,226,0.5); outline-offset: 0; }
-.canvas-el:hover:not(.el-selected):not([data-editing="true"]) { outline: 1px dashed rgba(74,144,226,0.45); outline-offset: 0; }
+.canvas-el:hover:not(.el-selected):not(.el-editing) { outline: calc(1px * var(--ui, 1)) dashed rgba(74,144,226,0.45); outline-offset: 0; }
 
 /* Alignment guides */
 .guide-line { position: absolute; background: #f43f5e; pointer-events: none; z-index: 9999; box-shadow: 0 0 0 0.5px rgba(255,255,255,0.8); }
-.guide-line.h { height: 1px; left: 0; right: 0; }
-.guide-line.v { width: 1px; top: 0; bottom: 0; }
+/* 1px on screen at any zoom (the canvas is scaled; --ui = 1/scale) */
+.guide-line.h { height: calc(1px * var(--ui, 1)); left: 0; right: 0; }
+.guide-line.v { width: calc(1px * var(--ui, 1)); top: 0; bottom: 0; }
 
 /* Range input restyle for compact inspector */
 input[type="range"].studio-range { -webkit-appearance: none; height: 4px; background: #e4e4e0; border-radius: 4px; }
