@@ -74,12 +74,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+/** A small on/off button (a toggle, or one choice of several); aria-pressed tells screen readers which one is on. */
+function Pill({ on, className = '', ...rest }: { on: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" aria-pressed={on} {...rest}
+      className={`text-[10px] px-2 py-1 rounded border ${on ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)] hover:border-neutral-400'} ${className}`} />
+  );
+}
+
 // quick font sizes (px at the 1080 canvas) for each kind of text
 const QUICK_SIZES: Record<string, [number, number, number, number]> = {
   verse: [44, 60, 80, 110], headline: [36, 52, 72, 100], paragraph: [26, 34, 44, 56],
 };
 const QUICK_DEFAULT: [number, number, number, number] = [18, 24, 32, 44];
 const QUICK_LABEL = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' } as const;
+const ALIGN_LABEL: Record<TextAlign, string> = { right: 'Right', center: 'Centre', left: 'Left', justify: 'Justify' };
 
 /** Gesture props for a control: a drag / typing session / font trial becomes one undo step. */
 const gp = (g: Gesture) => ({ onGestureStart: g.start, onGestureEnd: g.end });
@@ -252,11 +261,11 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
           <div className="text-sm font-medium mt-0.5 capitalize truncate">{tr(element.type)}</div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.locked ? 'text-amber-600 bg-amber-50' : ''}`} onClick={() => toggleLock(element.id)} title={tr('Lock (L)')}>{element.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</Button>
-          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.hidden ? 'text-blue-600 bg-blue-50' : ''}`} onClick={() => toggleHidden(element.id)} title={tr('Hide (H)')}>{element.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
+          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.locked ? 'text-amber-600 bg-amber-50' : ''}`} onClick={() => toggleLock(element.id)} title={tr('Lock (L)')} aria-label={tr('Lock (L)')} aria-pressed={!!element.locked}>{element.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</Button>
+          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.hidden ? 'text-blue-600 bg-blue-50' : ''}`} onClick={() => toggleHidden(element.id)} title={tr('Hide (H)')} aria-label={tr('Hide (H)')} aria-pressed={!!element.hidden}>{element.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
           <div className="w-px h-5 bg-[var(--studio-border)] mx-0.5" />
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => bringToFront(element.id)} title={tr('Bring to front')}><ArrowUp className="h-3.5 w-3.5" /></Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => sendToBack(element.id)} title={tr('Send to back')}><ArrowDown className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => bringToFront(element.id)} title={tr('Bring to front')} aria-label={tr('Bring to front')}><ArrowUp className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => sendToBack(element.id)} title={tr('Send to back')} aria-label={tr('Send to back')}><ArrowDown className="h-3.5 w-3.5" /></Button>
         </div>
       </div>
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
@@ -358,13 +367,9 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
         <FontPicker {...gp(g)} testId="font-picker" value={element.fontFamily} sample={element.text.replace(/==|\*\*|\*|\[\[|\]\]/g, '')} onChange={(v) => g.update({ fontFamily: v } as Partial<AnyElement>)} />
       </div>
       <Row label="Auto-fit">
-        <button
-          data-testid="autofit-toggle"
-          onClick={() => g.update({ fontSizeAuto: !element.fontSizeAuto } as Partial<AnyElement>)}
-          className={`text-[10px] px-2 py-1 rounded border ${element.fontSizeAuto ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-        >
+        <Pill on={!!element.fontSizeAuto} data-testid="autofit-toggle" onClick={() => g.update({ fontSizeAuto: !element.fontSizeAuto } as Partial<AnyElement>)}>
           {element.fontSizeAuto ? tr('ON') : tr('OFF')}
-        </button>
+        </Pill>
       </Row>
       <Row label="Size">
         <div className="flex items-center gap-2 w-40">
@@ -377,10 +382,9 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
           const px = (QUICK_SIZES[element.type] ?? QUICK_DEFAULT)[i];
           const on = !element.fontSizeAuto && element.fontSize === px;
           return (
-            <button key={k} data-testid={`quick-size-${k}`} title={tr('{name}: {px}px', { name: tr(QUICK_LABEL[k]), px })}
-              onClick={() => g.update({ fontSize: px, fontSizeAuto: false } as Partial<AnyElement>)}
-              className={`min-w-8 text-[10px] px-2 py-1 rounded border ${on ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)] hover:border-neutral-400'}`}
-            >{k}</button>
+            <Pill key={k} on={on} data-testid={`quick-size-${k}`} title={tr('{name}: {px}px', { name: tr(QUICK_LABEL[k]), px })} aria-label={tr('{name}: {px}px', { name: tr(QUICK_LABEL[k]), px })}
+              onClick={() => g.update({ fontSize: px, fontSizeAuto: false } as Partial<AnyElement>)} className="min-w-8"
+            >{k}</Pill>
           );
         })}
       </div>
@@ -408,29 +412,16 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       </Row>
       <Row label="Style">
         <div className="flex items-center gap-1">
-          <button
-            onClick={() => g.update({ fontStyle: 'normal' } as Partial<AnyElement>)}
-            className={`text-[10px] px-2 py-1 rounded border ${(element.fontStyle || 'normal') === 'normal' ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-          >
-            {tr('Normal')}
-          </button>
-          <button
-            onClick={() => g.update({ fontStyle: 'italic' } as Partial<AnyElement>)}
-            className={`text-[10px] px-2 py-1 rounded border ${element.fontStyle === 'italic' ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'} italic font-serif`}
-          >
-            {tr('Italic')}
-          </button>
+          <Pill on={(element.fontStyle || 'normal') === 'normal'} onClick={() => g.update({ fontStyle: 'normal' } as Partial<AnyElement>)}>{tr('Normal')}</Pill>
+          <Pill on={element.fontStyle === 'italic'} onClick={() => g.update({ fontStyle: 'italic' } as Partial<AnyElement>)} className="italic font-serif">{tr('Italic')}</Pill>
         </div>
       </Row>
       <Row label="Align">
         <div className="flex items-center gap-1">
           {(['right', 'center', 'left', 'justify'] as TextAlign[]).map((a) => (
-            <button
-              key={a}
-              onClick={() => g.update({ textAlign: a } as Partial<AnyElement>)}
-              className={`text-[10px] px-2 py-1 rounded border ${element.textAlign === a ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-              title={a}
-            >{a === 'right' ? '⇥' : a === 'center' ? '↔' : a === 'left' ? '⇤' : '☰'}</button>
+            <Pill key={a} on={element.textAlign === a} onClick={() => g.update({ textAlign: a } as Partial<AnyElement>)}
+              title={tr(ALIGN_LABEL[a])} aria-label={tr(ALIGN_LABEL[a])}
+            >{a === 'right' ? '⇥' : a === 'center' ? '↔' : a === 'left' ? '⇤' : '☰'}</Pill>
           ))}
         </div>
       </Row>
@@ -441,10 +432,9 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
         <Row label="Tashkeel">
           <div className="flex items-center gap-1">
             {[false, true].map((hide) => (
-              <button key={String(hide)} data-testid={hide ? 'tashkeel-hide' : 'tashkeel-show'}
+              <Pill key={String(hide)} on={!!element.hideTashkeel === hide} data-testid={hide ? 'tashkeel-hide' : 'tashkeel-show'}
                 onClick={() => g.update({ hideTashkeel: hide } as Partial<AnyElement>)}
-                className={`text-[10px] px-2 py-1 rounded border ${!!element.hideTashkeel === hide ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-              >{hide ? tr('Without') : tr('With')}</button>
+              >{hide ? tr('Without') : tr('With')}</Pill>
             ))}
           </div>
         </Row>
@@ -480,12 +470,9 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       )}
       {(element.type === 'paragraph' || element.type === 'logo') && (
         <Row label="Boxed">
-          <button
-            onClick={() => g.update({ boxed: !element.boxed } as Partial<AnyElement>)}
-            className={`text-[10px] px-2 py-1 rounded border ${element.boxed ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-          >
+          <Pill on={!!element.boxed} onClick={() => g.update({ boxed: !element.boxed } as Partial<AnyElement>)}>
             {element.boxed ? tr('ON') : tr('OFF')}
-          </button>
+          </Pill>
         </Row>
       )}
       {element.boxed && (
@@ -615,7 +602,7 @@ const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string
         </div>
       </Row>
       <Row label="Fade mask">
-        <button onClick={() => g.update({ fadeMask: !element.fadeMask })} className={`text-[10px] px-2 py-1 rounded border ${element.fadeMask ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}>{element.fadeMask ? tr('ON') : tr('OFF')}</button>
+        <Pill on={!!element.fadeMask} onClick={() => g.update({ fadeMask: !element.fadeMask })}>{element.fadeMask ? tr('ON') : tr('OFF')}</Pill>
       </Row>
       <Row label="Radius">
         <div className="flex items-center gap-2 w-40">
@@ -624,13 +611,9 @@ const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string
         </div>
       </Row>
       <Row label="Halo circle">
-        <button
-          data-testid="halo-toggle"
-          onClick={() => g.update({ halo: !element.halo })}
-          className={`text-[10px] px-2 py-1 rounded border ${element.halo ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-        >
+        <Pill on={!!element.halo} data-testid="halo-toggle" onClick={() => g.update({ halo: !element.halo })}>
           {element.halo ? tr('ON') : tr('OFF')}
-        </button>
+        </Pill>
       </Row>
       {element.halo && (
         <div className="space-y-2.5 rounded-md bg-black/[0.025] p-2">
@@ -650,13 +633,9 @@ const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string
         </div>
       )}
       <Row label="Drop Shadow">
-        <button
-          data-testid="shadow-toggle"
-          onClick={() => g.update({ shadow: !element.shadow })}
-          className={`text-[10px] px-2 py-1 rounded border ${element.shadow ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-        >
+        <Pill on={!!element.shadow} data-testid="shadow-toggle" onClick={() => g.update({ shadow: !element.shadow })}>
           {element.shadow ? tr('ON') : tr('OFF')}
-        </button>
+        </Pill>
       </Row>
     </Section>
   );
