@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import { loadConfig, ensureDir } from '@/lib/server/config';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ function loadReviews(): Record<string, string> {
 
 function saveReviews(reviews: Record<string, string>) {
   ensureDir(DATA_DIR);
-  const tmp = REVIEW_FILE + '.tmp';
+  const tmp = `${REVIEW_FILE}.${randomUUID()}.tmp`; // own temp file: two saves at once never share one
   fs.writeFileSync(tmp, JSON.stringify(reviews, null, 2), 'utf8');
   fs.renameSync(tmp, REVIEW_FILE);
 }
@@ -63,9 +64,10 @@ export async function GET() {
 // PATCH /api/quotes -> update review status { scholarId, id, status }
 export async function PATCH(req: Request) {
   try {
-    const body = await req.json();
-    const { scholarId = 'al-tarefe', id, status } = body;
-    if (id == null || !['checked', 'needs_checking', 'wrong'].includes(status)) {
+    let body;
+    try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid JSON.' }, { status: 400 }); }
+    const { scholarId = 'al-tarefe', id, status } = body ?? {};
+    if ((typeof id !== 'string' && typeof id !== 'number') || typeof scholarId !== 'string' || !['checked', 'needs_checking', 'wrong'].includes(status)) {
       return NextResponse.json({ error: 'Missing id or status' }, { status: 400 });
     }
     const key = `${scholarId}_${id}`;

@@ -80,6 +80,16 @@ const photos = cfg.photos.map((p) => {
 });
 fs.writeFileSync(path.join(OUT, 'hosted', 'photos.json'), JSON.stringify(photos));
 
+// 4. nothing secret goes online: Next inlines any NEXT_PUBLIC_* value from .env files into the pages, so a
+// secret given that prefix by mistake would be published. Fail on secret-looking text (the file is named, the value never printed).
+const SECRET = [/\d{6,}:[A-Za-z0-9_-]{30,}/, /TELEGRAM_[A-Z_]+/, /\bsk-[A-Za-z0-9_-]{20,}/, /AIza[0-9A-Za-z_-]{35}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
+const TEXT = new Set(['.html', '.js', '.css', '.json', '.txt', '.webmanifest', '.svg', '.map', '']);
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+const leaks = walk(OUT).filter((f) => TEXT.has(path.extname(f).toLowerCase()) && SECRET.some((re) => re.test(fs.readFileSync(f, 'utf8'))));
+if (leaks.length) { console.error(`Secret-looking text in the web build — not publishing:\n  ${leaks.map((f) => path.relative(ROOT, f)).join('\n  ')}`); process.exit(1); }
+const envFiles = walk(OUT).filter((f) => path.basename(f).startsWith('.env'));
+if (envFiles.length) { console.error(`A settings file leaked into the web build: ${envFiles.map((f) => path.relative(ROOT, f)).join(', ')}`); process.exit(1); }
+
 const size = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).size), 0);
 console.log(`\nWeb edition ready in out/ — ${famList.length} font families, ${photos.length} photos, ${(size(OUT) / 1e6).toFixed(1)} MB.`);
 console.log('Try it: npm run preview:web   ·   Deploy: see DEPLOY.md');

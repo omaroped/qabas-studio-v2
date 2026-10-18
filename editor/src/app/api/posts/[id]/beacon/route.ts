@@ -7,7 +7,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   try {
     const { id } = await ctx.params;
     const post = JSON.parse(await req.text());
-    savePost(id, post, post.revision ?? 0);
+    savePost(id, post, typeof post?.revision === 'number' ? post.revision : 0); // a null or odd body gets the 400 from validation, not a crash
     return new Response('ok');
   } catch (error) { return postError(error); }
 }
