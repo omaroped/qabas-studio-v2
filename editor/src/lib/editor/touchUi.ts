@@ -28,7 +28,13 @@ export const useSheet = create<{ sheet: SheetId | null; open: (s: SheetId) => vo
 
 /** Pointer-down / move state shared by the canvas and its elements: while two fingers are down
  *  the canvas pinches and pans, and element drags stand still. */
-export const gesture = { pinching: false };
+export const gesture = { pinching: false, active: false };
+
+/** Counts finished drags / resizes / rotations: work that waits for the gesture (QA) re-runs when it changes. */
+export const useGestureEnd = create<{ n: number }>(() => ({ n: 0 }));
+/** A drag, resize or rotation starts: QA and other per-change work hold off until endGesture. */
+export const beginGesture = () => { gesture.active = true; };
+export const endGesture = () => { gesture.active = false; useGestureEnd.setState((s) => ({ n: s.n + 1 })); };
 
 function useMedia(query: string): boolean {
   return useSyncExternalStore(

@@ -106,6 +106,39 @@ export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
     await S(() => window.__studio.getState().selectElement(null)); await wait(200);
   }
 
+  // ── 2. smooth drag: nothing is written while the pointer moves, one write + one undo step at the end, QA after ──
+  {
+    await waitFor(() => S(() => window.__qaChecking === false));
+    const v0 = await el(vid), u0 = await undoLen(), vc = await centre(verse);
+    await p.mouse.move(vc.x, vc.y); await p.mouse.down();
+    await p.mouse.move(vc.x + 60, vc.y + 50, { steps: 20 });
+    await wait(500); // longer than the QA delay: QA must still wait for the drag to end
+    const mid = await el(vid), qaMid = await S(() => window.__qaChecking);
+    const shifted = await S((i) => document.querySelector(`.studio-canvas [data-el-id="${i}"]`).style.translate, vid);
+    const frameShifted = await S((i) => document.querySelector(`[data-sel-frame="${i}"]`)?.style.translate, vid);
+    await shot('03-drag-mid');
+    await S(() => { window.__qaMark = window.__qa; });
+    await p.mouse.up(); await wait(150);
+    const v1 = await el(vid), u1 = await undoLen();
+    const after = await S((i) => document.querySelector(`.studio-canvas [data-el-id="${i}"]`).style.translate, vid);
+    const qaRan = await waitFor(() => S(() => window.__qa !== window.__qaMark)); // a fresh QA result after the drag
+    check('During a drag the store is not written: the bayt and its frame move by a CSS translate only',
+      mid.x === v0.x && mid.y === v0.y && !!shifted && shifted === frameShifted && qaMid === false, `mid x ${mid.x} (start ${v0.x}), translate "${shifted}", frame "${frameShifted}", QA running mid-drag ${qaMid}`);
+    check('Letting go writes the move once: the bayt is at its new place, one undo step, the translate is cleared, QA runs',
+      v1.x > v0.x + 1 && v1.y > v0.y + 1 && u1 === u0 + 1 && !after && qaRan, `x ${v0.x.toFixed(1)} → ${v1.x.toFixed(1)}, undo +${u1 - u0}, translate "${after}"`);
+    await S(() => window.__studio.getState().undo()); await wait(300);
+    // a resize writes at most once per frame and QA waits for its end too
+    await S((i) => window.__studio.getState().selectElement(i), vid); await wait(300);
+    await waitFor(() => S(() => window.__qaChecking === false));
+    const u2 = await undoLen(), h = await centre(p.locator('[data-handle="e"]'));
+    await p.mouse.move(h.x, h.y); await p.mouse.down(); await p.mouse.move(h.x - 50, h.y, { steps: 15 });
+    await wait(500);
+    const qaResize = await S(() => window.__qaChecking);
+    await p.mouse.up(); await wait(300);
+    check('A resize: QA holds off until it ends, and it is one undo step', qaResize === false && (await undoLen()) === u2 + 1, `QA running mid-resize ${qaResize}, undo +${(await undoLen()) - u2}`);
+    await S(() => { const s = window.__studio.getState(); s.undo(); s.selectElement(null); }); await wait(300);
+  }
+
   // ── speed: a 120-step mouse drag of the bayt, Chrome script time ──
   await cdp.send('Performance.enable');
   const scriptTime = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration').value * 1000;
@@ -131,7 +164,7 @@ export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
   await wait(800);
   console.log(`   canvas-interaction: moved ${made.length} test posts to data/_to_delete/`);
   if (viewport) await p.setViewportSize(viewport);
-  void disk; void undoLen; void selection; void shot; void busy;
+  void disk; void busy;
 }
 
 // run on its own

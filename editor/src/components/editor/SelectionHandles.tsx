@@ -1,11 +1,11 @@
 'use client';
 
 import { tr } from '@/lib/i18n';
-import React, { useRef } from 'react';
-import { AnyElement } from '@/lib/editor/types';
+import React, { useEffect, useRef } from 'react';
+import { AnyElement, Post } from '@/lib/editor/types';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { snapTargets, snapValue, Guides } from '@/lib/editor/snap';
-import { gesture, useCoarsePointer } from '@/lib/editor/touchUi';
+import { gesture, beginGesture, endGesture, useCoarsePointer } from '@/lib/editor/touchUi';
 
 // Resize (8 handles) and rotate (1 handle) for the selected element.
 // Everything is computed in native canvas px so rotated elements resize along their own axes,
@@ -47,7 +47,10 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
   const commitDrag = useEditorStore((s) => s.commitDrag);
   const scale = displayW / canvasW;
   const coarse = useCoarsePointer();
-  const drag = useRef<null | { kind: 'resize' | 'rotate'; sx: number; sy: number; startX: number; startY: number; start: AnyElement; pre: unknown; cx: number; cy: number }>(null);
+  type P = { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean };
+  // the store is written at most once per animation frame (last pointer position wins), snap targets are read once
+  const drag = useRef<null | { kind: 'resize' | 'rotate'; sx: number; sy: number; startX: number; startY: number; start: AnyElement; pre: Post; cx: number; cy: number; t: { x: number[]; y: number[] }; last: P | null; raf: number }>(null);
+  useEffect(() => () => { const d = drag.current; if (d) { cancelAnimationFrame(d.raf); drag.current = null; endGesture(); } }, []);
 
   const begin = (e: React.PointerEvent, kind: 'resize' | 'rotate', sx = 0, sy = 0) => {
     e.stopPropagation(); e.preventDefault();
@@ -57,9 +60,11 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     const r = node.getBoundingClientRect();
     drag.current = {
       kind, sx, sy, startX: e.clientX, startY: e.clientY, start: { ...element },
-      pre: JSON.parse(JSON.stringify(useEditorStore.getState().currentPost())),
+      pre: useEditorStore.getState().currentPost()!,
       cx: r.left + r.width / 2, cy: r.top + r.height / 2,
+      t: snapTargets(others, safeSidePct), last: null, raf: 0,
     };
+    beginGesture();
   };
 
   const move = (e: React.PointerEvent) => {
@@ -68,10 +73,20 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     e.stopPropagation();
     const s = d.start;
     if (gesture.pinching) { // a second finger came down: zoom instead, and undo this resize / rotate
+      cancelAnimationFrame(d.raf);
       updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, ...scaledContent(s, 1) }, { skipHistory: true });
-      drag.current = null; onGuides(null);
+      drag.current = null; onGuides(null); endGesture();
       return;
     }
+    d.last = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey };
+    if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (drag.current === d) apply(d); });
+  };
+
+  const apply = (d: NonNullable<typeof drag.current>) => {
+    const e = d.last;
+    if (!e) return;
+    d.last = null;
+    const s = d.start;
     if (d.kind === 'rotate') {
       let deg = (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180) / Math.PI + 90;
       deg = ((deg % 360) + 540) % 360 - 180; // -180..180
@@ -99,7 +114,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     let wPct = (w / canvasW) * 100, hPct = (h / canvasH) * 100, xPct = (cx / canvasW) * 100, yPct = (cy / canvasH) * 100;
     const guides: Guides = { h: [], v: [] };
     if (s.rotation === 0 && !e.altKey && !proportional) { // snapping one edge would break the proportions
-      const t = snapTargets(others, safeSidePct);
+      const t = d.t;
       if (d.sx) { // snap the moving vertical edge
         const edge = xPct + (d.sx * wPct) / 2, fixed = xPct - (d.sx * wPct) / 2;
         const sn = snapValue(edge, t.x);
@@ -121,12 +136,15 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     const d = drag.current;
     if (!d) return;
     e.stopPropagation();
+    cancelAnimationFrame(d.raf);
+    apply(d); // the last pointer position may still be waiting for its frame
     drag.current = null;
     onGuides(null);
+    endGesture();
     const target = e.target as HTMLElement;
     if (target.hasPointerCapture?.(e.pointerId)) target.releasePointerCapture(e.pointerId);
     const now = useEditorStore.getState().currentPost()?.elements.find((x) => x.id === d.start.id);
-    if (now && JSON.stringify(now) !== JSON.stringify(d.start)) commitDrag(d.pre as never);
+    if (now && JSON.stringify(now) !== JSON.stringify(d.start)) commitDrag(d.pre);
   };
 
   const size = (coarse ? 14 : 10) / scale;      // handles stay ~10px on screen at any zoom (14px for fingers)

@@ -10,7 +10,7 @@ import { runQA, useQA, SAFE } from '@/lib/editor/qa';
 
 import { Guides } from '@/lib/editor/snap';
 import { useLang } from '@/lib/i18n';
-import { useCanvasZoom, gesture, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
+import { useCanvasZoom, gesture, useGestureEnd, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
 import { Gap } from '@/lib/editor/gaps';
 import { elementsInMarquee, Marquee } from '@/lib/editor/marquee';
 import { selectedIds } from '@/lib/editor/store';
@@ -37,6 +37,7 @@ export const Canvas: React.FC = () => {
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
   const [guides, setGuides] = useState<CanvasGuides | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const gestureEnd = useGestureEnd((s) => s.n);
   const [marquee, setMarquee] = useState<Marquee | null>(null);
 
   const post = useEditorStore((s) => s.currentPost());
@@ -212,7 +213,7 @@ export const Canvas: React.FC = () => {
 
   // QA: re-check the real rendered canvas shortly after every change (and after fonts load)
   useEffect(() => {
-    if (!post) return;
+    if (!post || gesture.active) return; // mid-drag: check once, when the gesture ends
     let cancelled = false;
     useQA.getState().setChecking(true); // the post changed: the shown issues are from before until this check finishes
     const run = async () => {
@@ -226,7 +227,7 @@ export const Canvas: React.FC = () => {
     document.fonts?.addEventListener?.('loadingdone', onFonts);
     return () => { cancelled = true; clearTimeout(t); document.fonts?.removeEventListener?.('loadingdone', onFonts); };
 
-  }, [post, scale, setIssues, lang]);
+  }, [post, scale, setIssues, lang, gestureEnd]);
 
   // Ctrl/⌘ + click: select the next element underneath (walks through every layer at that spot, backdrops too)
   const onDeepSelect = useCallback((e: React.PointerEvent) => {
@@ -336,12 +337,11 @@ export const Canvas: React.FC = () => {
               displayW={displayW}
               displayH={displayH}
               selected={selectedElementId === el.id}
-              onSelect={() => selectElement(el.id)}
+              onSelect={selectElement}
               onGuides={setGuides}
               editing={editingId === el.id}
-              setEditing={(b) => setEditingId(b ? el.id : null)}
+              setEditingId={setEditingId}
               palette={post.palette}
-              otherElements={post.elements.filter((e) => e.id !== el.id)}
               safeSidePct={(SAFE[post.format].side / nativeW) * 100}
             />
           ))}

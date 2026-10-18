@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useCallback, useRef } from 'react';
-import { AnyElement } from '@/lib/editor/types';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
+import { AnyElement, Post } from '@/lib/editor/types';
 import { ElementContent } from './ElementContent';
-import { useEditorStore } from '@/lib/editor/store';
+import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { useQA } from '@/lib/editor/qa';
 import { snapTargets, snapBox } from '@/lib/editor/snap';
 import { stripMarkers } from '@/lib/editor/markers';
-import { gesture, openKeyboardNow } from '@/lib/editor/touchUi';
+import { gesture, beginGesture, endGesture, openKeyboardNow } from '@/lib/editor/touchUi';
 import { nearestGaps } from '@/lib/editor/gaps';
 import type { CanvasGuides } from './Canvas';
 
@@ -31,25 +32,46 @@ interface Props {
   displayW: number; // displayed px in viewport
   displayH: number;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (id: string) => void;
   onGuides: (g: CanvasGuides | null) => void;
   editing: boolean;
-  setEditing: (b: boolean) => void;
+  setEditingId: (id: string | null) => void;
   palette: ReturnType<typeof useEditorStore.getState>['posts'][number]['palette'];
-  otherElements: AnyElement[]; // for snap targets
   safeSidePct: number;         // Instagram side margin, as % of canvas width
 }
 
-export const CanvasElement: React.FC<Props> = ({
+/** One drag of an element (or of the group it belongs to). While it lasts nothing is written to the store:
+ *  the moving nodes (elements + their overlay frames) are shifted with the CSS translate property once per
+ *  animation frame, and the move is written once, as one undo step, when the pointer is let go. */
+type Drag = {
+  startX: number; startY: number; moved: boolean; touch: boolean; pointerId: number;
+  pre: Post; ids: string[]; nodes: HTMLElement[];
+  start: AnyElement;                                          // the dragged element as it was at pointer-down
+  targets: { x: number[]; y: number[] }; neighbours: AnyElement[];
+  lim: { dx0: number; dx1: number; dy0: number; dy1: number }; // how far the whole group may go (centres stay on the canvas)
+  dx: number; dy: number;                                     // the current move, % of the canvas
+  last: { x: number; y: number; alt: boolean } | null; raf: number;
+};
+
+/** The DOM nodes that show these elements: the element itself and its frame / outline in the overlay. */
+export const nodesOf = (ids: string[]): HTMLElement[] => ids.flatMap((id) => [
+  ...document.querySelectorAll<HTMLElement>(`.studio-canvas [data-el-id="${CSS.escape(id)}"], [data-sel-frame="${CSS.escape(id)}"], [data-multi-frame="${CSS.escape(id)}"]`),
+]);
+
+/** Shift the nodes by a CSS translate (native px), or put them back with ''. */
+const shiftNodes = (nodes: HTMLElement[], translate: string) => { for (const n of nodes) n.style.translate = translate; };
+
+const CanvasElementImpl: React.FC<Props> = ({
   element, canvasW, canvasH, displayW, displayH,
-  selected, onSelect, onGuides, editing, setEditing, palette, otherElements, safeSidePct,
+  selected, onSelect, onGuides, editing, setEditingId, palette, safeSidePct,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [editPoint, setEditPoint] = React.useState<{ x: number; y: number } | null>(null);
-  const dragState = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean; preDrag: any; touch: boolean } | null>(null);
+  const dragState = useRef<Drag | null>(null);
   const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const cancelLongPress = () => { if (longPress.current) { clearTimeout(longPress.current.timer); longPress.current = null; } };
+  const setEditing = useCallback((b: boolean) => setEditingId(b ? element.id : null), [setEditingId, element.id]);
   const moveElement = useEditorStore((s) => s.moveElement);
   const nudgeElement = useEditorStore((s) => s.nudgeElement);
   const selectElement = useEditorStore((s) => s.selectElement);
@@ -62,21 +84,13 @@ export const CanvasElement: React.FC<Props> = ({
   const resetElementPosition = useEditorStore((s) => s.resetElementPosition);
   const toggleLock = useEditorStore((s) => s.toggleLock);
   const toggleHidden = useEditorStore((s) => s.toggleHidden);
-  const bringToFront = useEditorStore((s) => s.bringToFront);
-  const sendToBack = useEditorStore((s) => s.sendToBack);
   const setContextMenu = useEditorStore((s) => s.setContextMenu);
   const qaLevel = useQA((s) => {
     const mine = s.issues.filter((i) => i.elementId === element.id);
     return mine.some((i) => i.severity === 'error') ? 'error' : mine.length ? 'warning' : null;
   });
-
-  // Snap targets: canvas edges/centre/safe margins + edges and centres of other elements, plus the 50px margins
-  const targets = React.useMemo(() => {
-    const t = snapTargets(otherElements, safeSidePct), mx = (50 / canvasW) * 100, my = (50 / canvasH) * 100;
-    return { x: [...t.x, mx, 100 - mx], y: [...t.y, my, 100 - my] };
-  }, [otherElements, safeSidePct, canvasW, canvasH]);
-  // neighbours for the distance labels (full-page backdrops would always be "nearest")
-  const neighbours = React.useMemo(() => otherElements.filter((o) => !o.hidden && !isBackdrop(o)), [otherElements]);
+  // an element that goes away mid-press (another post opened) must not open a menu or keep a drag
+  useEffect(() => () => { cancelLongPress(); const d = dragState.current; if (d) { cancelAnimationFrame(d.raf); dragState.current = null; } }, []);
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (editing) return; // let text editing handle its own pointer events
@@ -94,51 +108,84 @@ export const CanvasElement: React.FC<Props> = ({
     }
     if (element.locked) return;
     e.stopPropagation();
-    onSelect();
+    onSelect(element.id);
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    const preDrag = JSON.parse(JSON.stringify(useEditorStore.getState().currentPost()!));
-    dragState.current = { startX: e.clientX, startY: e.clientY, origX: element.x, origY: element.y, moved: false, preDrag, touch: e.pointerType !== 'mouse' };
-  }, [editing, element.locked, element.id, element.x, element.y, onSelect, selectElement, setContextMenu]);
+    // everything the drag needs is read once here, never per move: the group, snap targets, neighbours, limits
+    const S = useEditorStore.getState(), pre = S.currentPost()!, group = selectedIds(S);
+    const ids = group.includes(element.id) ? group.filter((id) => id === element.id || !pre.elements.find((x) => x.id === id)?.locked) : [element.id];
+    const members = pre.elements.filter((x) => ids.includes(x.id)), rest = pre.elements.filter((x) => !ids.includes(x.id));
+    const t = snapTargets(rest, safeSidePct), mx = (50 / canvasW) * 100, my = (50 / canvasH) * 100;
+    dragState.current = {
+      startX: e.clientX, startY: e.clientY, moved: false, touch: e.pointerType !== 'mouse', pointerId: e.pointerId,
+      pre, ids, nodes: [], start: element,
+      targets: { x: [...t.x, mx, 100 - mx], y: [...t.y, my, 100 - my] },
+      neighbours: rest.filter((o) => !o.hidden && !isBackdrop(o)), // full-page backdrops would always be "nearest"
+      lim: { dx0: -Math.min(...members.map((m) => m.x)), dx1: 100 - Math.max(...members.map((m) => m.x)), dy0: -Math.min(...members.map((m) => m.y)), dy1: 100 - Math.max(...members.map((m) => m.y)) },
+      dx: 0, dy: 0, last: null, raf: 0,
+    };
+  }, [editing, element, onSelect, selectElement, setContextMenu, safeSidePct, canvasW, canvasH]);
+
+  // one frame of the drag: snap the dragged element, clamp the group once (it keeps its shape at the edge), shift the nodes
+  const applyDrag = useCallback((ds: Drag) => {
+    const p = ds.last;
+    if (!p) return;
+    const s = ds.start;
+    let newX = s.x + ((p.x - ds.startX) / displayW) * 100;
+    let newY = s.y + ((p.y - ds.startY) / displayH) * 100;
+    // x/y are the element CENTER (percent of canvas); snap its centre or edges to targets (Alt = no snapping)
+    const guides: CanvasGuides = { h: [], v: [] };
+    if (!p.alt) {
+      const sx = snapBox(newX, s.width, ds.targets.x), sy = snapBox(newY, s.height, ds.targets.y);
+      newX = sx.center; newY = sy.center;
+      if (sx.guide != null) guides.v.push(sx.guide);
+      if (sy.guide != null) guides.h.push(sy.guide);
+    }
+    ds.dx = Math.max(ds.lim.dx0, Math.min(ds.lim.dx1, newX - s.x));
+    ds.dy = Math.max(ds.lim.dy0, Math.min(ds.lim.dy1, newY - s.y));
+    const tr = `${(ds.dx / 100) * canvasW}px ${(ds.dy / 100) * canvasH}px`;
+    shiftNodes(ds.nodes, tr);
+    guides.gaps = nearestGaps({ x: s.x + ds.dx, y: s.y + ds.dy, width: s.width, height: s.height }, ds.neighbours, canvasW, canvasH);
+    onGuides(guides);
+  }, [displayW, displayH, canvasW, canvasH, onGuides]);
+
+  /** The drag ends: write the move once (one undo step), or put everything back when it was cancelled. */
+  const finishDrag = useCallback((keep: boolean) => {
+    const ds = dragState.current;
+    dragState.current = null;
+    if (!ds) return;
+    cancelAnimationFrame(ds.raf);
+    if (ds.moved) {
+      if (keep) applyDrag(ds); // the last pointer position may still be waiting for its frame
+      const write = keep && (ds.dx || ds.dy);
+      // the store write and the reset of the shift land in the same paint: no jump back and forth
+      if (write) flushSync(() => moveElement(ds.start.id, ds.dx, ds.dy));
+      shiftNodes(ds.nodes, '');
+      if (write) commitDrag(ds.pre);
+      onGuides(null);
+      endGesture();
+    }
+  }, [applyDrag, moveElement, commitDrag, onGuides]);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     const lp = longPress.current;
     if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > DRAG_START_TOUCH) cancelLongPress();
     const ds = dragState.current;
-    if (!ds) return;
+    if (!ds || e.pointerId !== ds.pointerId) return;
     if (gesture.pinching) { // a second finger came down: this is a pinch, not a drag — put the element back
-      if (ds.moved) moveElement(element.id, ds.origX - element.x, ds.origY - element.y);
-      dragState.current = null; cancelLongPress(); onGuides(null);
+      cancelLongPress(); finishDrag(false);
       return;
     }
-    const dxScreen = e.clientX - ds.startX;
-    const dyScreen = e.clientY - ds.startY;
-    if (!ds.moved && Math.hypot(dxScreen, dyScreen) < (ds.touch ? DRAG_START_TOUCH : DRAG_START_PX)) return;
-    ds.moved = true;
-    let dxPct = (dxScreen / displayW) * 100;
-    let dyPct = (dyScreen / displayH) * 100;
-    let newX = ds.origX + dxPct;
-    let newY = ds.origY + dyPct;
-    // x/y are the element CENTER (percent of canvas); snap its centre or edges to targets (Alt = no snapping)
-    const guides: CanvasGuides = { h: [], v: [] };
-    if (!e.altKey) {
-      const sx = snapBox(newX, element.width, targets.x), sy = snapBox(newY, element.height, targets.y);
-      newX = sx.center; newY = sy.center;
-      if (sx.guide != null) guides.v.push(sx.guide);
-      if (sy.guide != null) guides.h.push(sy.guide);
-    }
-    newX = Math.max(0, Math.min(100, newX));
-    newY = Math.max(0, Math.min(100, newY));
-    moveElement(element.id, newX - element.x, newY - element.y);
-    guides.gaps = nearestGaps({ x: newX, y: newY, width: element.width, height: element.height }, neighbours, canvasW, canvasH);
-    onGuides(guides);
-  }, [displayW, displayH, canvasW, canvasH, element.id, element.x, element.y, element.width, element.height, moveElement, onGuides, targets, neighbours]);
+    if (!ds.moved && Math.hypot(e.clientX - ds.startX, e.clientY - ds.startY) < (ds.touch ? DRAG_START_TOUCH : DRAG_START_PX)) return;
+    if (!ds.moved) { ds.moved = true; ds.nodes = nodesOf(ds.ids); beginGesture(); }
+    ds.last = { x: e.clientX, y: e.clientY, alt: e.altKey };
+    if (!ds.raf) ds.raf = requestAnimationFrame(() => { ds.raf = 0; if (dragState.current === ds) applyDrag(ds); });
+  }, [applyDrag, finishDrag]);
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {
     cancelLongPress();
     const ds = dragState.current;
-    if (ds && ds.moved && ds.preDrag) {
-      commitDrag(ds.preDrag);
-    }
+    if (ds && e.pointerId !== ds.pointerId) return;
+    finishDrag(e.type === 'pointerup');
     // touch: a second tap on the same spot = edit the text (the keyboard opens); a single tap only selects
     if (ds && !ds.moved && ds.touch && e.type === 'pointerup' && isTextType(element.type)) {
       const t = performance.now(), last = lastTap.current;
@@ -146,11 +193,9 @@ export const CanvasElement: React.FC<Props> = ({
         lastTap.current = null; openKeyboardNow(e.clientX, e.clientY); setEditPoint({ x: e.clientX, y: e.clientY }); setEditing(true);
       } else lastTap.current = { t, x: e.clientX, y: e.clientY };
     }
-    dragState.current = null;
-    onGuides(null);
     const target = e.target as HTMLElement;
     if (target.hasPointerCapture?.(e.pointerId)) target.releasePointerCapture(e.pointerId);
-  }, [commitDrag, onGuides, element.type, setEditing]);
+  }, [finishDrag, element.type, setEditing]);
 
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (editing) return;
@@ -231,3 +276,6 @@ export const CanvasElement: React.FC<Props> = ({
     </div>
   );
 };
+
+// memo: during a drag or a resize only the elements whose own props changed render again
+export const CanvasElement = React.memo(CanvasElementImpl);
