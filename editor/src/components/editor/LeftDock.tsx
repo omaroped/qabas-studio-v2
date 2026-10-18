@@ -16,7 +16,9 @@ import { STYLE_AR } from '@/lib/styles/presets';
 import { FORMAT_DIMENSIONS, Post, PostFormat } from '@/lib/editor/types';
 import { makePost } from '@/lib/editor/elements';
 import { StaticCanvas, LazyStaticCanvas } from './StaticCanvas';
-import { exportCurrentPost } from '@/lib/editor/renderPng';
+import { exportCurrentPost, exportCarousel } from '@/lib/editor/renderPng';
+import { slidesOf } from '@/lib/editor/carousel';
+import { HOSTED } from '@/lib/hosted/mode';
 import { useQA } from '@/lib/editor/qa';
 import { QAList } from './QAList';
 import { carryText, isUntouched } from '@/lib/editor/carryText';
@@ -435,6 +437,27 @@ export const RenderPanel: React.FC = () => {
     }
   };
 
+  // a carousel exports as one set: every slide, numbered 01.png, 02.png…
+  const setId = post?.carousel?.id;
+  const setSize = useEditorStore((s) => (setId ? slidesOf(s.posts, setId).length : 0));
+  const [setBlockedAt, setSetBlockedAt] = useState<number | null>(null);
+  const [setSaved, setSetSaved] = useState<string | null>(null);
+  const onRenderSet = async (force = false) => {
+    if (!post?.carousel) return;
+    setRendering(true);
+    try {
+      const r = await exportCarousel(post.carousel.id, { force });
+      setSetBlockedAt(r.ok ? null : r.slide);
+      setSetSaved(r.ok ? (r.saved ? `${r.saved}/ · ${r.zipName}` : r.zipName) : null);
+      if (r.ok) toast({ title: t('Carousel exported'), description: t('{n} slides', { n: r.files.length }) });
+    } catch (e) {
+      console.error('Carousel export failed', e);
+      toast({ title: t('Export failed'), description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
+    } finally {
+      setRendering(false);
+    }
+  };
+
   if (!post) return <div className="p-4 text-xs text-[var(--studio-muted)]">{t('No post selected.')}</div>;
 
   return (
@@ -466,6 +489,23 @@ export const RenderPanel: React.FC = () => {
               {t('Saved to data/exports on your computer and downloaded. Exports are blocked while QA finds problems.')}
             </p>
           </div>
+
+          {setSize > 0 && (
+            <div data-testid="carousel-export" className="bg-white rounded-md border border-[var(--studio-border)] p-3 space-y-2">
+              <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)]">{t('Carousel')} · {t('{n} slides', { n: setSize })}</div>
+              {setBlockedAt != null && <p data-testid="carousel-export-blocked" className="text-[11px] text-red-700">{t('Slide {n} has problems (shown above). Fix them — or choose Export anyway.', { n: setBlockedAt })}</p>}
+              <Button data-testid="export-set-btn" onClick={() => onRenderSet()} disabled={rendering} className="w-full h-8 text-xs" size="sm">
+                <Download className="h-3.5 w-3.5 me-1.5" /> {rendering ? t('Rendering…') : t('Export all {n} slides', { n: setSize })}
+              </Button>
+              {setBlockedAt != null && (
+                <Button data-testid="export-set-anyway" variant="outline" onClick={() => onRenderSet(true)} disabled={rendering} className="w-full h-8 text-xs" size="sm">{t('Export anyway')}</Button>
+              )}
+              {setSaved && <p data-testid="carousel-export-saved" className="text-[10px] text-emerald-700 break-all" dir="ltr">{setSaved}</p>}
+              <p className="text-[10px] text-[var(--studio-muted)] leading-relaxed">
+                {HOSTED ? t('Downloaded as one zip: 01.png, 02.png… in order.') : t('Saved as 01.png, 02.png… in one folder under data/exports, and downloaded as one zip.')}
+              </p>
+            </div>
+          )}
 
           {lastDataUrl && (
             <div className="bg-white rounded-md border border-[var(--studio-border)] p-3">

@@ -305,6 +305,16 @@ const AR: Record<string, string> = {
   'Contrast {r}:1 with the paper': 'التباين مع الخلفية {r}:1', 'easy to read': 'سهل القراءة', 'big text only': 'للخط الكبير فقط', 'hard to read': 'صعب القراءة',
   'Recent': 'المستخدمة مؤخرًا', 'Quick sizes': 'مقاسات سريعة', '{name}: {px}px': '{name}: {px}px',
   'Small': 'صغير', 'Medium': 'متوسط', 'Large': 'كبير', 'Extra large': 'كبير جدًا',
+  // Carousel (slide sets)
+  '{n} slides': 'الشرائح: {n}', 'Slide {n}': 'الشريحة {n}', 'Move slide earlier': 'قدّم الشريحة', 'Move slide later': 'أخّر الشريحة',
+  'Delete slide': 'احذف الشريحة', 'Add slide': 'أضف شريحة',
+  'Add a slide after this one (same style and format) — makes a carousel': 'أضف شريحة بعد هذه (بالطراز والمقاس نفسيهما) — تصنع منشورًا متعدد الشرائح',
+  'Carousel exported': 'صُدّرت الشرائح', 'Export all {n} slides': 'صدّر الشرائح كلها ({n})',
+  'Slide {n} has problems (shown above). Fix them — or choose Export anyway.': 'في الشريحة {n} مشكلات (في الأعلى). أصلحها — أو اختر «تصدير على أي حال».',
+  'Downloaded as one zip: 01.png, 02.png… in order.': 'تُنزَّل في ملف zip واحد: ‎01.png و‎02.png… بالترتيب.',
+  'Saved as 01.png, 02.png… in one folder under data/exports, and downloaded as one zip.': 'تُحفظ ‎01.png و‎02.png… في مجلد واحد داخل data/exports، وتُنزَّل في ملف zip واحد.',
+  'The slide did not open. Please export again.': 'لم تُفتح الشريحة. صدّر مرة أخرى.',
+  'This post is not part of a carousel.': 'هذا المنشور ليس ضمن مجموعة شرائح.',
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {

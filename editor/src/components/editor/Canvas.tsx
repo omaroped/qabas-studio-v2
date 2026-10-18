@@ -14,6 +14,7 @@ import { useCanvasZoom, gesture, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi
 import { Gap } from '@/lib/editor/gaps';
 import { elementsInMarquee, Marquee } from '@/lib/editor/marquee';
 import { selectedIds } from '@/lib/editor/store';
+import { CarouselStrip, STRIP_HEIGHT } from './CarouselStrip';
 
 /** Snap guides plus the distance labels shown while dragging. */
 export type CanvasGuides = Guides & { gaps?: Gap[] };
@@ -21,7 +22,7 @@ const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // a pointer-down on the paper or the grey workspace around it (not on an element)
 // Empty = not on an element, and really inside the workspace: React also bubbles events from portals
 // (the text style toolbar, menus) through here, and those are not empty space.
-const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !!t.closest('.studio-canvas-workspace');
+const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !t.closest('[data-carousel-strip]') && !!t.closest('.studio-canvas-workspace');
 
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -291,12 +292,14 @@ export const Canvas: React.FC = () => {
       className="studio-canvas-workspace min-w-0 flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex p-6"
       onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp}
       onPointerDown={onMarqueeDown}
-      onDoubleClick={onEmptyDoubleClick}>
+      onDoubleClick={onEmptyDoubleClick}
+      style={post.carousel ? { paddingBottom: STRIP_HEIGHT + 24 } : undefined}>
       {/* m-auto centres the canvas but, unlike justify-center, keeps all of it reachable by scrolling when zoomed in */}
       <div style={{ width: displayW, height: displayH }} className="relative shrink-0 m-auto">
         <div
           ref={canvasRef}
           data-format={post.format}
+          data-post-id={post.id}
           className="studio-canvas absolute top-0 left-0 shadow-[0_8px_40px_rgba(0,0,0,0.18)] ring-1 ring-black/5"
           style={{
             width: nativeW, height: nativeH,
@@ -379,6 +382,8 @@ export const Canvas: React.FC = () => {
           {Math.round(scale * 100)}% · {nativeW}×{nativeH}
         </div>
       </div>
+      {/* The slides of a carousel, under the canvas (the padding above keeps them clear of it) */}
+      {post.carousel && <CarouselStrip />}
     </div>
   );
 };
