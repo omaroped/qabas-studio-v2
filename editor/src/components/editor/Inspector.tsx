@@ -387,13 +387,13 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       <Row label="Line H">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} value={[element.lineHeight * 100]} min={80} max={300} step={5} onValueChange={([v]) => g.update({ lineHeight: v / 100 } as Partial<AnyElement>)} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.lineHeight} onChange={(v) => g.update({ lineHeight: v } as Partial<AnyElement>)} step={0.05} />
+          <ScrubNumber {...gp(g)} value={element.lineHeight} onChange={(v) => g.update({ lineHeight: v } as Partial<AnyElement>)} step={0.05} min={0.5} max={4} />
         </div>
       </Row>
       <Row label="Tracking">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} value={[element.letterSpacing]} min={-5} max={20} step={0.5} onValueChange={([v]) => g.update({ letterSpacing: v } as Partial<AnyElement>)} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.letterSpacing} onChange={(v) => g.update({ letterSpacing: v } as Partial<AnyElement>)} step={0.5} />
+          <ScrubNumber {...gp(g)} value={element.letterSpacing} onChange={(v) => g.update({ letterSpacing: v } as Partial<AnyElement>)} step={0.5} min={-20} max={60} />
         </div>
       </Row>
       <Row label="Weight">
@@ -496,7 +496,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
           <Row label="Radius">
             <div className="flex items-center gap-2 w-40">
               <Slider {...sp(g)} value={[element.boxRadius ?? 3]} min={0} max={50} step={1} onValueChange={([v]) => g.update({ boxRadius: v } as Partial<AnyElement>)} className="flex-1" />
-              <ScrubNumber {...gp(g)} value={element.boxRadius ?? 3} onChange={(v) => g.update({ boxRadius: v } as Partial<AnyElement>)} step={1} suffix="px" />
+              <ScrubNumber {...gp(g)} value={element.boxRadius ?? 3} onChange={(v) => g.update({ boxRadius: v } as Partial<AnyElement>)} step={1} min={0} max={1000} suffix="px" />
             </div>
           </Row>
         </>
@@ -595,13 +595,13 @@ const ImageSection: React.FC<{ element: any; g: Gesture; paper?: string; palette
       <Row label="Blur">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} data-testid="image-blur" value={[element.blur ?? 0]} min={0} max={40} step={1} onValueChange={([v]) => g.update({ blur: v })} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.blur ?? 0} onChange={(v) => g.update({ blur: v })} step={1} suffix="px" />
+          <ScrubNumber {...gp(g)} value={element.blur ?? 0} onChange={(v) => g.update({ blur: v })} step={1} min={0} max={100} suffix="px" />
         </div>
       </Row>
       <Row label="Darken">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} value={[element.darken ?? 0]} min={0} max={100} step={1} onValueChange={([v]) => g.update({ darken: v })} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.darken ?? 0} onChange={(v) => g.update({ darken: v })} step={1} suffix="%" />
+          <ScrubNumber {...gp(g)} value={element.darken ?? 0} onChange={(v) => g.update({ darken: v })} step={1} min={0} max={100} suffix="%" />
         </div>
       </Row>
       <Row label="Fade mask">
@@ -610,7 +610,7 @@ const ImageSection: React.FC<{ element: any; g: Gesture; paper?: string; palette
       <Row label="Radius">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} value={[element.borderRadius]} min={0} max={50} step={1} onValueChange={([v]) => g.update({ borderRadius: v })} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.borderRadius} onChange={(v) => g.update({ borderRadius: v })} step={1} suffix="%" />
+          <ScrubNumber {...gp(g)} value={element.borderRadius} onChange={(v) => g.update({ borderRadius: v })} step={1} min={0} max={50} suffix="%" />
         </div>
       </Row>
       <Row label="Halo circle">
@@ -628,13 +628,13 @@ const ImageSection: React.FC<{ element: any; g: Gesture; paper?: string; palette
           <Row label="Halo Size">
             <div className="flex items-center gap-2 w-40">
               <Slider {...sp(g)} value={[element.haloSize ?? 75]} min={20} max={150} step={1} onValueChange={([v]) => g.update({ haloSize: v })} className="flex-1" />
-              <ScrubNumber {...gp(g)} value={element.haloSize ?? 75} onChange={(v) => g.update({ haloSize: v })} step={1} suffix="%" />
+              <ScrubNumber {...gp(g)} value={element.haloSize ?? 75} onChange={(v) => g.update({ haloSize: v })} step={1} min={0} max={300} suffix="%" />
             </div>
           </Row>
           <Row label="Halo Y">
             <div className="flex items-center gap-2 w-40">
               <Slider {...sp(g)} value={[element.haloY ?? 38]} min={0} max={100} step={1} onValueChange={([v]) => g.update({ haloY: v })} className="flex-1" />
-              <ScrubNumber {...gp(g)} value={element.haloY ?? 38} onChange={(v) => g.update({ haloY: v })} step={1} suffix="%" />
+              <ScrubNumber {...gp(g)} value={element.haloY ?? 38} onChange={(v) => g.update({ haloY: v })} step={1} min={0} max={100} suffix="%" />
             </div>
           </Row>
         </div>
@@ -658,7 +658,7 @@ const RuleSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteS
     <Row label="Thickness">
       <div className="flex items-center gap-2 w-40">
         <Slider {...sp(g)} value={[element.thickness]} min={0.5} max={20} step={0.5} onValueChange={([v]) => g.update({ thickness: v })} className="flex-1" />
-        <ScrubNumber {...gp(g)} value={element.thickness} onChange={(v) => g.update({ thickness: v })} step={0.5} suffix="px" />
+        <ScrubNumber {...gp(g)} value={element.thickness} onChange={(v) => g.update({ thickness: v })} step={0.5} min={0.5} max={100} suffix="px" />
       </div>
     </Row>
   </Section>
@@ -666,8 +666,8 @@ const RuleSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteS
 
 const DotsSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Dots">
-    <ScrubNumber {...gp(g)} label="Count" value={element.count} onChange={(v) => g.update({ count: Math.round(v) })} step={1} min={1} max={20} />
-    <ScrubNumber {...gp(g)} label="Active" value={element.activeIndex} onChange={(v) => g.update({ activeIndex: Math.round(v) })} step={1} min={0} max={element.count - 1} />
+    <ScrubNumber {...gp(g)} label="Count" value={element.count} onChange={(v) => { const count = Math.round(v); g.update({ count, activeIndex: Math.min(element.activeIndex, count - 1) }); }} step={1} min={1} max={20} />
+    <ScrubNumber {...gp(g)} label="Active" value={element.activeIndex} onChange={(v) => g.update({ activeIndex: Math.round(v) })} step={1} min={0} max={Math.max(0, element.count - 1)} />
     <Row label="Color"><ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c })} swatches={paletteSwatches} /></Row>
     <Row label="Active"><ColorPicker {...gp(g)} against={paper} value={element.activeColor} onChange={(c) => g.update({ activeColor: c })} swatches={paletteSwatches} /></Row>
   </Section>
