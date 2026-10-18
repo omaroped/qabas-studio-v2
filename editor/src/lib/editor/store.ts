@@ -369,7 +369,7 @@ export const useEditorStore = create<EditorState>()(
       setFormat: (format) => {
         if (!Object.hasOwn(FORMAT_DIMENSIONS, format)) return;
         const post = get().currentPost();
-        if (!post) return;
+        if (!post || post.format === format) return;
         const prev = snapshot(post);
         const next = { ...post, format };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
@@ -385,7 +385,7 @@ export const useEditorStore = create<EditorState>()(
       },
       updatePost: (patch) => {
         const post = get().currentPost();
-        if (!post) return;
+        if (!post || Object.entries(patch).every(([k, v]) => post[k as keyof typeof patch] === v)) return;
         const prev = snapshot(post);
         const next = { ...post, ...patch };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
