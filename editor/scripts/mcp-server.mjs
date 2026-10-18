@@ -18,7 +18,7 @@ async function studio(body) {
 }
 async function actionList() {
   try { const r = await (await fetch(API)).json(); return Object.entries(r.actions).map(([k, v]) => `- ${k}: ${v}`).join('\n'); }
-  catch { return '(start the studio to see the list)'; }
+  catch (e) { console.error(`Could not read the action list from ${API}:`, e.message); return '(start the studio to see the list)'; } // stderr: stdout is the MCP channel
 }
 
 const TOOLS = [
@@ -46,7 +46,8 @@ const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
 const rl = readline.createInterface({ input: process.stdin });
 rl.on('line', async (line) => {
   if (!line.trim()) return;
-  let msg; try { msg = JSON.parse(line); } catch { return; }
+  let msg; try { msg = JSON.parse(line); } catch (e) { console.error('MCP: a line that is not JSON:', e.message); send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); return; }
+  if (!msg || typeof msg !== 'object') { send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid request' } }); return; }
   const { id, method, params } = msg;
   if (id === undefined) return; // notifications (e.g. notifications/initialized)
   try {
