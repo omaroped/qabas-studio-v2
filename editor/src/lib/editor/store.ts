@@ -205,15 +205,16 @@ function dropHidden(post: Post): Post {
 function sweepHidden(): number {
   let replaced = 0;
   useEditorStore.setState((s) => {
-    const undoStack = { ...s.undoStack };
+    const undoStack = { ...s.undoStack }, redoStack = { ...s.redoStack };
     const posts = s.posts.map((p) => {
       const next = dropHidden(p);
       if (next === p) return p;
       replaced++;
       undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)];
+      redoStack[p.id] = []; // redo would bring the hidden font back
       return next;
     });
-    return replaced ? { posts, undoStack } : {};
+    return replaced ? { posts, undoStack, redoStack } : {};
   });
   return replaced;
 }
@@ -395,15 +396,16 @@ export const useEditorStore = create<EditorState>()(
         const avail = fontsAvail();
         const pairs: { before: Post; after: Post }[] = [];
         set((s) => {
-          const undoStack = { ...s.undoStack };
+          const undoStack = { ...s.undoStack }, redoStack = { ...s.redoStack };
           const posts = s.posts.map((p) => {
             if (p.followProfile === false || styleById(p.styleId).keepsOwnLook) return p; // this post keeps its own look
             undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)];
+            redoStack[p.id] = [];
             const after = withLook(p, preset, avail);
             pairs.push({ before: p, after });
             return after;
           });
-          return { activePresetId: preset?.id ?? null, posts, undoStack };
+          return { activePresetId: preset?.id ?? null, posts, undoStack, redoStack };
         });
         guardFonts(pairs);
         fetch('/api/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activePresetId: preset?.id ?? null }) }).catch((e) => console.warn('Saving the active look failed', e));
