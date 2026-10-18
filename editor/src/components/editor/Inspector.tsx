@@ -22,7 +22,7 @@ import { TEXTURES } from '@/lib/styles/textures';
 import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
 import { tr, useLang } from '@/lib/i18n';
 import { STYLE_AR } from '@/lib/styles/presets';
-import { FORMAT_DIMENSIONS, AnyElement, TextElement, PostFormat, TextAlign, BaytLayout, Post } from '@/lib/editor/types';
+import { FORMAT_DIMENSIONS, AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, ElementRole, PostFormat, TextAlign, BaytLayout, Post } from '@/lib/editor/types';
 import { assetUrl } from '@/lib/hosted/assets';
 import { fileToImageSrc } from '@/lib/editor/imageUpload';
 import { toast } from '@/hooks/use-toast';
@@ -262,7 +262,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
         <Section title="Transform">
           <Row label="Role">
-            <Select value={element.role || 'none'} onValueChange={(v) => g.update({ role: v === 'none' ? undefined : (v as any) })}>
+            <Select value={element.role || 'none'} onValueChange={(v) => g.update({ role: v === 'none' ? undefined : (v as ElementRole) })}>
               <SelectTrigger className="h-7 text-xs w-36"><SelectValue placeholder={tr('None')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">{tr('None')}</SelectItem>
@@ -315,10 +315,10 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
         {isText && <TypographySection element={element as TextElement} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}
         {isText && <TextEffectsSection element={element as TextElement} />}
 
-        {element.type === 'image' && <ImageSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'rule' && <RuleSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'dots' && <DotsSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'seal' && <SealSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'image' && <ImageSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'rule' && <RuleSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'dots' && <DotsSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'seal' && <SealSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
 
         <Section title="Actions" defaultOpen={false}>
           <div className="grid grid-cols-2 gap-2">
@@ -469,7 +469,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       )}
       {element.type === 'verse' && (
         <Row label="Bayt">
-          <Select value={(element as any).baytLayout || 'stacked'} onValueChange={(v) => g.update({ baytLayout: v as BaytLayout } as Partial<AnyElement>)}>
+          <Select value={element.baytLayout || 'stacked'} onValueChange={(v) => g.update({ baytLayout: v as BaytLayout } as Partial<AnyElement>)}>
             <SelectTrigger data-testid="bayt-select" className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="stacked">{tr('Stacked (sadr / ajuz)')}</SelectItem>
@@ -560,7 +560,7 @@ const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }>
   );
 };
 
-const ImageSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches?: string[] }> = ({ element, g, paper, paletteSwatches = [] }) => {
+const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string; paletteSwatches?: string[] }> = ({ element, g, paper, paletteSwatches = [] }) => {
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -652,7 +652,7 @@ const ImageSection: React.FC<{ element: any; g: Gesture; paper?: string; palette
   );
 };
 
-const RuleSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
+const RuleSection: React.FC<{ element: RuleElement; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Rule">
     <Row label="Color"><ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c })} swatches={paletteSwatches} /></Row>
     <Row label="Thickness">
@@ -664,7 +664,7 @@ const RuleSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteS
   </Section>
 );
 
-const DotsSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
+const DotsSection: React.FC<{ element: DotsElement; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Dots">
     <ScrubNumber {...gp(g)} label="Count" value={element.count} onChange={(v) => { const count = Math.round(v); g.update({ count, activeIndex: Math.min(element.activeIndex, count - 1) }); }} step={1} min={1} max={20} />
     <ScrubNumber {...gp(g)} label="Active" value={element.activeIndex} onChange={(v) => g.update({ activeIndex: Math.round(v) })} step={1} min={0} max={Math.max(0, element.count - 1)} />
@@ -673,7 +673,7 @@ const DotsSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteS
   </Section>
 );
 
-const SealSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
+const SealSection: React.FC<{ element: SealElement; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Seal">
     <Row label="Text"><Input value={element.text} onChange={(e) => g.update({ text: e.target.value })} className="h-7 text-xs w-32" dir="rtl" /></Row>
     <div className="space-y-1.5"><Label className="text-[11px] text-[var(--studio-muted)]">{tr('Font')}</Label><FontPicker {...gp(g)} value={element.fontFamily} sample={element.text} onChange={(v) => g.update({ fontFamily: v })} /></div>

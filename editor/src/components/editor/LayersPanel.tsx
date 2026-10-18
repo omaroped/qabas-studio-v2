@@ -28,7 +28,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
 
 function elementLabel(el: AnyElement): string {
   if (el.name?.trim()) return el.name.trim();
-  const t = (el as any).text || '';
+  const t = 'text' in el ? el.text : '';
   const preview = t.replace(/==|\*{1,2}|\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 28);
   return preview || tr(el.type);
 }
