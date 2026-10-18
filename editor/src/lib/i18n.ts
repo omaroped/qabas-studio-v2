@@ -23,6 +23,7 @@ const AR: Record<string, string> = {
   'Keep this tab open. We will retry automatically, or you can retry now.': 'أبقِ هذه النافذة مفتوحة. سنحاول الحفظ تلقائيًا، أو يمكنك المحاولة الآن.',
   'Retry save': 'إعادة الحفظ', 'Recovery copy': 'نسخة استرداد',
   'The post changed during export. Please export again.': 'تغيّر المنشور أثناء التصدير. أعد التصدير.',
+  'The font “{f}” could not be loaded, so the PNG would use another font. Reload the page and export again.': 'تعذّر تحميل الخط «{f}»، فستُرسم الصورة بخط آخر. أعد تحميل الصفحة ثم صدّر مجددًا.',
 
   // top bar
   'Format': 'المقاس', 'Feed': 'منشور', 'Grid': 'شبكة', 'Square': 'مربع', 'Story': 'ستوري', 'Reel': 'ريلز',

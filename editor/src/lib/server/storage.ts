@@ -27,9 +27,9 @@ function checkRevision(file: string, expected?: number) {
   return current?.revision ?? 0;
 }
 
-export function listPosts(): unknown[] {
+export function listPosts(): Post[] {
   const dir = postsDir();
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => {
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f): Post | null => {
     try {
       const post = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
       // the file name is the post's id: a copied file with the same id inside (e.g. book.json made from
@@ -38,7 +38,7 @@ export function listPosts(): unknown[] {
       if (post && post.id !== id) post.id = id;
       return post;
     } catch (e) { console.error(`Could not read post ${f}:`, e); return null; }
-  }).filter(Boolean).sort((a: any, b: any) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+  }).filter((p): p is Post => p !== null).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
 }
 
 export function savePost(id: string, post: unknown, expected?: number) {

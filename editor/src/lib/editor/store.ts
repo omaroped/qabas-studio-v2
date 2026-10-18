@@ -66,7 +66,7 @@ interface EditorState {
   newPost: (styleId?: string, format?: PostFormat) => string;
   deletePost: (id: string) => void;
   duplicatePost: (id: string) => void;
-  /** Add posts from a backup file; ids that already exist get a fresh id. Returns how many were added. */
+  /** Add posts from a backup file, each with a fresh id. Returns how many were added. */
   importPosts: (posts: Post[]) => number;
   selectPost: (id: string) => void;
   setLeftDock: (d: LeftDock) => void;
@@ -132,29 +132,38 @@ function snapshot(post: Post): Post {
 
 /** After a look changed fonts: any element whose new font cannot draw its text goes back to its previous font. */
 async function guardFonts(pairs: { before: Post; after: Post }[]) {
-  const items: { id: string; family: string; text: string; postId: string; prev: string }[] = [];
+  const items: { id: string; family: string; text: string; postId: string; prev: string; checked: string }[] = [];
   for (const { before, after } of pairs) {
     for (const el of after.elements) {
       const old = before.elements.find((e) => e.id === el.id) as { fontFamily?: string } | undefined;
       const now = el as { fontFamily?: string; text?: string };
       if (!now.fontFamily || !old?.fontFamily || now.fontFamily === old.fontFamily || !now.text) continue;
-      items.push({ id: `${after.id}:${el.id}`, family: familyName(now.fontFamily), text: stripMarkers(now.text), postId: after.id, prev: old.fontFamily });
+      items.push({ id: `${after.id}:${el.id}`, family: familyName(now.fontFamily), text: stripMarkers(now.text), postId: after.id, prev: old.fontFamily, checked: now.fontFamily });
     }
   }
   if (!items.length) return;
   try {
     const res = await fetch('/api/fonts/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: items.map(({ id, family, text }) => ({ id, family, text })) }) });
+    if (!res.ok) throw new Error(`font check failed (${res.status})`);
     const { results } = await res.json();
-    const bad = items.filter((i) => (results[i.id] ?? []).length > 0);
+    const bad = items.filter((i) => (results?.[i.id] ?? []).length > 0);
     if (!bad.length) return;
     useEditorStore.setState((s) => ({
       posts: s.posts.map((p) => {
         const mine = bad.filter((b) => b.postId === p.id);
         if (!mine.length) return p;
-        return { ...p, elements: p.elements.map((e) => { const b = mine.find((m) => m.id === `${p.id}:${e.id}`); return b ? ({ ...e, fontFamily: b.prev } as AnyElement) : e; }) };
+        let changed = false;
+        const elements = p.elements.map((e) => {
+          const b = mine.find((m) => m.id === `${p.id}:${e.id}`);
+          // only undo the look's font: a font picked by hand while the check ran stays
+          if (!b || (e as { fontFamily?: string }).fontFamily !== b.checked) return e;
+          changed = true;
+          return { ...e, fontFamily: b.prev } as AnyElement;
+        });
+        return changed ? { ...p, elements } : p;
       }),
     }));
-  } catch { /* offline: QA will still flag it */ }
+  } catch (e) { console.warn('Checking the new fonts failed; QA will still flag missing letters', e); }
 }
 
 /** Fonts available on this computer (null until the list is loaded: then fonts are not checked). */
@@ -199,15 +208,16 @@ function dropHidden(post: Post): Post {
 function sweepHidden(): number {
   let replaced = 0;
   useEditorStore.setState((s) => {
-    const undoStack = { ...s.undoStack };
+    const undoStack = { ...s.undoStack }, redoStack = { ...s.redoStack };
     const posts = s.posts.map((p) => {
       const next = dropHidden(p);
       if (next === p) return p;
       replaced++;
       undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)];
+      redoStack[p.id] = []; // redo would bring the hidden font back
       return next;
     });
-    return replaced ? { posts, undoStack } : {};
+    return replaced ? { posts, undoStack, redoStack } : {};
   });
   return replaced;
 }
@@ -279,13 +289,9 @@ export const useEditorStore = create<EditorState>()(
       },
       importPosts: (incoming) => {
         if (!incoming.length) return 0;
-        const taken = new Set(get().posts.map((p) => p.id));
-        const added = incoming.map((p) => {
-          const copy: Post = { ...JSON.parse(JSON.stringify(p)), revision: 0 };
-          if (taken.has(copy.id)) copy.id = uid();
-          taken.add(copy.id);
-          return copy;
-        });
+        // Always a fresh id: an old id may belong to a post deleted earlier (its tombstone would refuse every save
+        // as "deleted in another tab") or to a post on disk with a newer revision.
+        const added = incoming.map((p): Post => ({ ...JSON.parse(JSON.stringify(p)), id: uid(), revision: 0 }));
         set((s) => ({
           posts: [...s.posts, ...added], currentPostId: added[0].id, selectedElementId: null,
           undoStack: { ...s.undoStack, ...Object.fromEntries(added.map((p) => [p.id, []])) },
@@ -375,7 +381,7 @@ export const useEditorStore = create<EditorState>()(
       setFormat: (format) => {
         if (!Object.hasOwn(FORMAT_DIMENSIONS, format)) return;
         const post = get().currentPost();
-        if (!post) return;
+        if (!post || post.format === format) return;
         const prev = snapshot(post);
         const next = { ...post, format };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
@@ -391,7 +397,7 @@ export const useEditorStore = create<EditorState>()(
       },
       updatePost: (patch) => {
         const post = get().currentPost();
-        if (!post) return;
+        if (!post || Object.entries(patch).every(([k, v]) => post[k as keyof typeof patch] === v)) return;
         const prev = snapshot(post);
         const next = { ...post, ...patch };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
@@ -402,15 +408,16 @@ export const useEditorStore = create<EditorState>()(
         const avail = fontsAvail();
         const pairs: { before: Post; after: Post }[] = [];
         set((s) => {
-          const undoStack = { ...s.undoStack };
+          const undoStack = { ...s.undoStack }, redoStack = { ...s.redoStack };
           const posts = s.posts.map((p) => {
             if (p.followProfile === false || styleById(p.styleId).keepsOwnLook) return p; // this post keeps its own look
             undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)];
+            redoStack[p.id] = [];
             const after = withLook(p, preset, avail);
             pairs.push({ before: p, after });
             return after;
           });
-          return { activePresetId: preset?.id ?? null, posts, undoStack };
+          return { activePresetId: preset?.id ?? null, posts, undoStack, redoStack };
         });
         guardFonts(pairs);
         fetch('/api/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activePresetId: preset?.id ?? null }) }).catch((e) => console.warn('Saving the active look failed', e));
@@ -465,6 +472,9 @@ export const useEditorStore = create<EditorState>()(
       },
       commitDrag: (preDragPost) => {
         // Push the pre-drag snapshot as a single undo entry (drag itself used skipHistory).
+        // Nothing to record when the gesture changed nothing or the post is gone.
+        const now = get().posts.find((p) => p.id === preDragPost.id);
+        if (!now || now === preDragPost) return;
         set((s) => ({
           undoStack: { ...s.undoStack, [preDragPost.id]: [...(s.undoStack[preDragPost.id] || []).slice(-MAX_HISTORY + 1), preDragPost] },
           redoStack: { ...s.redoStack, [preDragPost.id]: [] },

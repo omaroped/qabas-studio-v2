@@ -20,6 +20,9 @@ import { AGENT_ACTIONS } from './agentActions';
 import { toast } from '@/hooks/use-toast';
 import { useAssistant } from './assistant';
 import { useTaste, sendFeedback, isFavorite, orderFavorites } from './taste';
+import type { QuoteItem, ScholarInfo } from './quotes';
+
+interface QuotesReply { quotes?: QuoteItem[]; scholars?: ScholarInfo[] }
 
 // Runs agent commands (sent by /api/agent over Server-Sent Events) on the live editor.
 
@@ -228,13 +231,13 @@ async function run(action: string, a: Args): Promise<unknown> {
       return r.ok ? { fileName: r.fileName, saved: `data/exports/${r.fileName}` } : { blocked: true, issues: r.issues };
     }
     case 'list_quotes': {
-      const res = await (await fetch('/api/quotes')).json();
+      const res: QuotesReply = await (await fetch('/api/quotes')).json();
       let list = res.quotes || [];
-      if (a.scholar) list = list.filter((q: any) => (q.scholarId || 'al-tarefe') === a.scholar);
-      if (a.category) list = list.filter((q: any) => q.category === a.category);
+      if (a.scholar) list = list.filter((q) => (q.scholarId || 'al-tarefe') === a.scholar);
+      if (a.category) list = list.filter((q) => q.category === a.category);
       if (a.search) {
         const str = String(a.search).toLowerCase();
-        list = list.filter((q: any) => q.arabic.toLowerCase().includes(str) || q.english.toLowerCase().includes(str));
+        list = list.filter((q) => (q.arabic ?? '').toLowerCase().includes(str) || (q.english ?? '').toLowerCase().includes(str));
       }
       return { count: list.length, quotes: list.slice(0, 50) };
     }
@@ -256,13 +259,13 @@ async function run(action: string, a: Args): Promise<unknown> {
       return r;
     }
     case 'use_quote': {
-      const qRes = await (await fetch('/api/quotes')).json();
+      const qRes: QuotesReply = await (await fetch('/api/quotes')).json();
       const all = qRes.quotes || [];
       const scholarId = (a.scholar as string) || 'al-tarefe';
       const quoteId = Number(a.id);
-      const targetQuote = all.find((q: any) => q.id === quoteId && (q.scholarId || 'al-tarefe') === scholarId) || all.find((q: any) => q.id === quoteId);
+      const targetQuote = all.find((q) => q.id === quoteId && (q.scholarId || 'al-tarefe') === scholarId) || all.find((q) => q.id === quoteId);
       if (!targetQuote) throw new Error(`Quote #${quoteId} not found.`);
-      const scholar = (qRes.scholars || []).find((s: any) => s.id === (targetQuote.scholarId || scholarId));
+      const scholar = (qRes.scholars || []).find((sc) => sc.id === (targetQuote.scholarId || scholarId));
       s.useQuote(targetQuote, scholar);
       return { ok: true, quote: targetQuote };
     }
@@ -313,7 +316,7 @@ export function startAgentBridge() {
     const es = new EventSource(`/api/agent/stream?page=${PAGE_ID}${bot ? '&role=bot' : ''}`);
     es.onmessage = (ev) => {
       let cmd: { id: string; action: string; args: Args };
-      try { cmd = JSON.parse(ev.data); } catch { return; }
+      try { cmd = JSON.parse(ev.data); } catch (e) { console.warn('Ignored an agent message that is not JSON', e); return; }
       commandQueue = commandQueue.then(async () => {
       let reply: Record<string, unknown>;
       try {

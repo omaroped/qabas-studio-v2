@@ -67,7 +67,7 @@ async function glyphIssues(post: Post): Promise<Issue[]> {
       const res = await fetch('/api/fonts/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: todo }) });
       const { results } = await res.json();
       for (const i of todo) glyphCache.set(`${i.family}\u0000${i.text}`, results[i.id] ?? []);
-    } catch { /* server unreachable: skip glyph check this round */ }
+    } catch (e) { console.warn('Glyph check skipped this round (font server unreachable)', e); }
   }
   const out: Issue[] = [];
   for (const i of items) {

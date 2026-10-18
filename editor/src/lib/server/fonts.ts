@@ -74,8 +74,9 @@ function inspect(file: string): Omit<FontFile, 'favorite'> | null {
       script,
       format: EXT_FORMAT[path.extname(file).toLowerCase()],
     };
-  } catch {
-    return null; // unreadable / broken font file
+  } catch (e) {
+    console.warn(`Skipped font file that cannot be read: ${file}`, e); // logged once: the result is cached by mtime
+    return null;
   }
 }
 
@@ -90,7 +91,7 @@ function loadFavorites(file?: string): Set<string> {
       else if (v && typeof v === 'object') Object.values(v as Record<string, unknown>).forEach(collect);
     };
     collect(raw);
-  } catch { /* no favorites */ }
+  } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`Could not read the favorites file ${file}`, e); }
   return out;
 }
 

@@ -52,7 +52,6 @@ export const STYLE_ROTATION: Record<string, string[]> = {
   sual: ['reflection-question', 'panel-card'],
   story_quiz: ['reflection-question'], story_ayah: ['calligraphic-watermark', 'cinematic-midnight'], story: ['calligraphic-watermark', 'reflection-question', 'cinematic-midnight'],
 };
-export const DEFAULT_STYLE: Record<string, string> = Object.fromEntries(Object.entries(STYLE_ROTATION).map(([k, v]) => [k, v[0]]));
 
 const TASHKEEL = /[ؐ-ًؚ-ٰٟۖ-ۭ]/g;
 export const plainArabic = (s: string) => s.replace(TASHKEEL, '').replace(/[أإآ]/g, 'ا').replace(/ـ/g, '').trim();

@@ -37,7 +37,10 @@ function rememberRecovery() {
   try {
     if (pending.size) sessionStorage.setItem(RECOVERY_KEY, JSON.stringify(recoveryData()));
     else sessionStorage.removeItem(RECOVERY_KEY);
-  } catch { /* beforeunload warning + explicit download still protect the work */ }
+  } catch (e) {
+    // beforeunload warning + explicit download still protect the work
+    console.warn('Could not keep the reload recovery copy (browser storage full?)', e);
+  }
 }
 
 function arm(id: string, entry: Pending, delay: number) {
@@ -119,7 +122,7 @@ export function hydrateFromDisk(): Promise<void> {
     let posts: Post[] = data.posts;
     for (const post of posts) revisions.set(post.id, post.revision ?? 0);
     let recovery: { id: string; post: Post | null; revision: number }[] = [];
-    try { recovery = JSON.parse(sessionStorage.getItem(RECOVERY_KEY) || '[]'); } catch { /* no recovery */ }
+    try { recovery = JSON.parse(sessionStorage.getItem(RECOVERY_KEY) || '[]'); } catch (e) { console.warn('The reload recovery copy could not be read', e); }
     if (!Array.isArray(recovery)) recovery = [];
     for (const entry of recovery) {
       if (!entry || typeof entry.id !== 'string' || !Number.isSafeInteger(entry.revision)) continue;

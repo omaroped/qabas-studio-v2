@@ -205,14 +205,6 @@ export interface TexturePreset {
   defaultBlend: string;
 }
 
-export interface FontDef {
-  family: string;       // CSS font-family value
-  label: string;        // human label
-  role: 'naskh' | 'kufi' | 'display' | 'sans' | 'mono' | 'nastaliq';
-  hasTashkeel: boolean;
-  weights: number[];
-}
-
 export const FORMAT_DIMENSIONS: Record<PostFormat, { w: number; h: number; label: string }> = {
   feed:   { w: 1080, h: 1350, label: 'Feed 4:5' },
   grid:   { w: 1080, h: 1440, label: 'Grid 3:4' },
