@@ -458,6 +458,9 @@ export const useEditorStore = create<EditorState>()(
       },
       commitDrag: (preDragPost) => {
         // Push the pre-drag snapshot as a single undo entry (drag itself used skipHistory).
+        // Nothing to record when the gesture changed nothing or the post is gone.
+        const now = get().posts.find((p) => p.id === preDragPost.id);
+        if (!now || now === preDragPost) return;
         set((s) => ({
           undoStack: { ...s.undoStack, [preDragPost.id]: [...(s.undoStack[preDragPost.id] || []).slice(-MAX_HISTORY + 1), preDragPost] },
           redoStack: { ...s.redoStack, [preDragPost.id]: [] },
