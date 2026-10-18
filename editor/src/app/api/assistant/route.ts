@@ -24,8 +24,12 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const { message, conversationId, stub, page } = (await req.json()) as { message?: string; conversationId?: string | null; stub?: boolean; page?: string };
-  if (!message?.trim()) return Response.json({ error: 'Empty message.' }, { status: 400 });
+  let body: { message?: unknown; conversationId?: unknown; stub?: unknown; page?: unknown };
+  try { body = await req.json(); } catch { return Response.json({ error: 'Invalid JSON.' }, { status: 400 }); }
+  const { message, conversationId, page } = body ?? {}, stub = body?.stub === true;
+  if (typeof message !== 'string' || !message.trim()) return Response.json({ error: 'Empty message.' }, { status: 400 });
+  // the id goes to agy as a command-line value: only an id shape, never something that reads as an option
+  if (conversationId != null && (typeof conversationId !== 'string' || !/^[^\s-]\S{0,199}$/.test(conversationId))) return Response.json({ error: 'Invalid conversation id.' }, { status: 400 });
   if (g.__qabasAgy) return Response.json({ error: 'The assistant is still working on the last message.' }, { status: 409 });
 
   const cfg = loadConfig();
