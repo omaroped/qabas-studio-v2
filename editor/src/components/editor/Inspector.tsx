@@ -16,6 +16,7 @@ import { ChevronDown, RotateCcw, Copy, Trash2, ArrowUp, ArrowDown, ChevronsUpDow
 import { useEditorStore } from '@/lib/editor/store';
 import { FontPicker } from './FontPicker';
 import { QAList } from './QAList';
+import { TextEffectsSection } from './TextEffectsSection';
 import { styleById, STYLE_PRESETS } from '@/lib/styles/presets';
 import { TEXTURES } from '@/lib/styles/textures';
 import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
@@ -320,6 +321,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
         </Section>
 
         {isText && <TypographySection element={element as TextElement} updateElement={updateElement} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}
+        {isText && <TextEffectsSection element={element as TextElement} />}
 
         {element.type === 'image' && <ImageSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}
         {element.type === 'rule' && <RuleSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}

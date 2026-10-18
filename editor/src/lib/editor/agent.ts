@@ -1,7 +1,8 @@
 'use client';
 
 import { tr } from '@/lib/i18n';
-import { useEditorStore, finishHistoryGroup } from './store';
+import { useEditorStore, finishHistoryGroup, selectedIds } from './store';
+import type { AlignMode, DistributeAxis } from './arrange';
 import { validatePost } from './validate';
 import { useQA, runQA } from './qa';
 import { useFonts } from './fonts';
@@ -52,10 +53,12 @@ function summary() {
         const t = e as Partial<TextElement>;
         return { id: e.id, type: e.type, ...(t.text !== undefined ? { text: t.text } : {}), ...(t.fontFamily ? { font: t.fontFamily, size: t.fontSize, autoFit: t.fontSizeAuto, weight: t.fontWeight } : {}),
           ...('color' in e ? { color: (e as { color: string }).color } : {}), x: e.x, y: e.y, width: e.width, height: e.height, rotation: e.rotation,
-          ...(t.baytLayout ? { baytLayout: t.baytLayout } : {}), ...(t.hideTashkeel ? { hideTashkeel: true } : {}), ...(e.hidden ? { hidden: true } : {}) };
+          ...(t.baytLayout ? { baytLayout: t.baytLayout } : {}), ...(t.hideTashkeel ? { hideTashkeel: true } : {}), ...(e.hidden ? { hidden: true } : {}),
+          ...(e.name ? { name: e.name } : {}), ...(e.locked ? { locked: true } : {}), z: e.zIndex,
+          ...Object.fromEntries((['tashkeelColor', 'strokeWidth', 'strokeColor', 'shadow', 'shadowBlur', 'shadowX', 'shadowY', 'shadowColor', 'arc'] as const).filter((k) => t[k] !== undefined && t[k] !== false).map((k) => [k, t[k]])) };
       }),
     },
-    selected: s.selectedElementId,
+    selected: s.selectedElementId, selectedGroup: selectedIds(s),
     qa: useQA.getState().issues,
     posts: s.posts.map((p) => ({ id: p.id, title: p.title, style: p.styleId, format: p.format, open: p.id === s.currentPostId })),
   };
@@ -155,6 +158,30 @@ async function run(action: string, a: Args): Promise<unknown> {
     case 'add_element': { const el = makeElement(a); validatePost({ ...s.currentPost()!, elements: [...s.currentPost()!.elements, el] }); s.addElement(el); return { id: el.id }; }
     case 'remove_element': { const el = target(a); s.removeElement(el.id); return { id: el.id }; }
     case 'select_element': { if (a.id === null) { s.selectElement(null); return {}; } const el = target(a); s.selectElement(el.id); return { id: el.id }; }
+    case 'select_elements': {
+      const ids = (Array.isArray(a.ids) ? a.ids : []).map((id) => target({ id }).id);
+      if (!ids.length) throw new Error('Give ids: ["…", "…"].');
+      s.setSelection(ids, ids[0]); return { selected: ids };
+    }
+    case 'align': {
+      if (!['left', 'center', 'right', 'top', 'middle', 'bottom'].includes(String(a.mode))) throw new Error('mode: left | center | right | top | middle | bottom.');
+      if (Array.isArray(a.ids)) s.setSelection(a.ids.map((id) => target({ id }).id));
+      s.alignSelected(a.mode as AlignMode); return { selected: selectedIds(S()) };
+    }
+    case 'distribute': {
+      if (!['horizontal', 'vertical'].includes(String(a.axis))) throw new Error('axis: horizontal | vertical.');
+      if (Array.isArray(a.ids)) s.setSelection(a.ids.map((id) => target({ id }).id));
+      if (selectedIds(S()).length < 3) throw new Error('Distribute needs 3 or more elements.');
+      s.distributeSelected(a.axis as DistributeAxis); return { selected: selectedIds(S()) };
+    }
+    case 'copy_style': { const el = target(a); s.copyStyle(el.id); return { from: el.id }; }
+    case 'paste_style': {
+      if (!S().styleClipboard) throw new Error('Copy a style first (copy_style).');
+      if (Array.isArray(a.ids)) s.setSelection(a.ids.map((id) => target({ id }).id));
+      else if (a.id || a.type) { const el = target(a); s.setSelection([el.id]); }
+      s.pasteStyle(); return { to: selectedIds(S()) };
+    }
+    case 'reorder_layer': { const el = target(a); s.reorderLayer(el.id, Number(a.index)); return { id: el.id }; }
     case 'set_tashkeel': {
       if (a.id || a.type) { const el = target(a); s.updateElement(el.id, { hideTashkeel: !!a.hide } as Partial<AnyElement>); return { id: el.id }; }
       s.setAllTashkeel(!!a.hide); return {};
