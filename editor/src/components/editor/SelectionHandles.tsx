@@ -53,7 +53,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     e.stopPropagation(); e.preventDefault();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     // element centre on screen (for rotation)
-    const node = (e.target as HTMLElement).closest('[data-el-id]') as HTMLElement;
+    const node = (e.target as HTMLElement).closest('[data-handles-for]') as HTMLElement;
     const r = node.getBoundingClientRect();
     drag.current = {
       kind, sx, sy, startX: e.clientX, startY: e.clientY, start: { ...element },

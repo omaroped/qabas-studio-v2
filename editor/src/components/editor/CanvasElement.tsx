@@ -7,7 +7,6 @@ import { ElementContent } from './ElementContent';
 import { useEditorStore } from '@/lib/editor/store';
 import { useQA } from '@/lib/editor/qa';
 import { snapTargets, snapBox } from '@/lib/editor/snap';
-import { SelectionHandles } from './SelectionHandles';
 import { stripMarkers } from '@/lib/editor/markers';
 import { gesture, openKeyboardNow } from '@/lib/editor/touchUi';
 import { nearestGaps } from '@/lib/editor/gaps';
@@ -251,9 +250,7 @@ export const CanvasElement = React.memo(function CanvasElement({
         onTextApply={(id, text) => updateElement(id, { text } as Partial<AnyElement>)}
         onTextChange={(id, text) => { if (text !== (element as { text?: string }).text) updateElement(id, { text } as Partial<AnyElement>); setEditing(false); }}
       />
-      {selected && !editing && !element.locked && (
-        <SelectionHandles element={element} canvasW={canvasW} canvasH={canvasH} displayW={displayW} displayH={displayH} others={otherElements} safeSidePct={safeSidePct} onGuides={onGuides} />
-      )}
+      {/* resize / rotate handles live in Canvas, in a layer above every element, so nothing stacked higher covers them */}
       {selected && !editing && (
         <div data-editor-only className="absolute left-0 font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5" style={{ fontSize: 10 * canvasW / displayW, top: -16 * canvasW / displayW }}>
           <span>{tr(element.role && ROLE_LABEL[element.role] ? ROLE_LABEL[element.role] : element.type)}</span>

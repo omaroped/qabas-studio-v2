@@ -252,6 +252,27 @@ check('Ctrl+Z after a Shift-scale puts back both the box and the text size', vEl
 await p.getByTestId('autofit-toggle').click(); await settle(800);
 await waitFor(() => vEl().fontSizeAuto === true);
 
+// 16c. The handles sit above every element: with the poet line stacked over the bayt's bottom-right corner,
+// the "se" handle still resizes the bayt and the poet line does not move
+const poetEl = () => disk(created.id).elements.find((e) => e.role === 'poet');
+const poet0 = poetEl(), bay0 = vEl();
+await p.evaluate(([pid, b]) => window.__studio.getState().updateElement(pid, { x: b.x + b.width / 2, y: b.y + b.height / 2, zIndex: b.zIndex + 5 }), [poet0.id, bay0]);
+await p.evaluate((id) => window.__studio.getState().selectElement(id), vid); await settle(800);
+await waitFor(() => { const q = poetEl(); return Math.abs(q.x - (bay0.x + bay0.width / 2)) < 0.1 && Math.abs(q.y - (bay0.y + bay0.height / 2)) < 0.1; });
+const poetCover = poetEl(), seAt = await center(p.locator('[data-handle="se"]'));
+const under = await p.evaluate(([x, y, pid]) => { const st = document.elementsFromPoint(x, y); return { top: st[0]?.closest('[data-handle]')?.getAttribute('data-handle') ?? null, poetBelow: st.some((n) => n.closest(`[data-el-id="${pid}"]`)) }; }, [seAt.x, seAt.y, poetCover.id]);
+await dragFrom(p.locator('[data-handle="se"]'), 50, 40);
+await waitFor(() => vEl().width > bay0.width + 3);
+const bay1 = vEl(), poet1 = poetEl();
+await snap('13c-se-over-poet');
+check('The "se" handle stays on top of the poet line over the bayt corner: it resizes the bayt, the poet line stays put',
+  under.top === 'se' && under.poetBelow && bay1.width > bay0.width + 3 && bay1.height > bay0.height + 2 && poet1.x === poetCover.x && poet1.y === poetCover.y,
+  `on top: ${under.top}, poet underneath: ${under.poetBelow}; bayt ${bay0.width.toFixed(1)}×${bay0.height.toFixed(1)} -> ${bay1.width.toFixed(1)}×${bay1.height.toFixed(1)}; poet ${poetCover.x},${poetCover.y} -> ${poet1.x},${poet1.y}`);
+await p.keyboard.press('Control+z'); await settle();
+await waitFor(() => vEl().width === bay0.width && vEl().height === bay0.height);
+await p.evaluate(([pid, q]) => window.__studio.getState().updateElement(pid, { x: q.x, y: q.y, zIndex: q.zIndex }), [poet0.id, poet0]); await settle(800);
+await waitFor(() => { const q = poetEl(); return q.x === poet0.x && q.y === poet0.y && q.zIndex === poet0.zIndex; });
+
 // 17. Arrow keys nudge 2px (Shift 20px)
 const n0 = vEl().x;
 await verse.focus();
