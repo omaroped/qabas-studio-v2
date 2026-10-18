@@ -174,6 +174,9 @@ export const Canvas: React.FC = () => {
   const pinch = useRef<null | { d0: number; s0: number; ax: number; ay: number }>(null);
   // two fingers that both land on the selected element scale and turn it (around the fingers' midpoint), one undo step
   const elPinch = useRef<null | { start: AnyElement; pre: Post; d0: number; a0: number; m0: { x: number; y: number }; raf: number }>(null);
+  // the element that was selected when the first finger came down: the first finger's own tap selects what it lands on,
+  // and two fingers landing together on an element that was not selected yet should zoom the view, not scale it
+  const selAtFirstTouch = useRef<string | null>(null);
   const pan = useRef<null | { x: number; y: number; sl: number; st: number; moved: boolean }>(null);
   const lastEmptyTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const two = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
@@ -199,12 +202,13 @@ export const Canvas: React.FC = () => {
     if (e.isPrimary) { touches.current.clear(); pinch.current = null; pan.current = null; gesture.pinching = false; }
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const c = containerRef.current!;
+    if (touches.current.size === 1) selAtFirstTouch.current = useEditorStore.getState().selectedElementId; // capture phase: before the element selects itself
     if (touches.current.size === 2) {
       gesture.pinching = true; pan.current = null;
       const m = two(), a = canvasPoint(m.x, m.y);
       const S = useEditorStore.getState(), sel = S.selectedElement(), r = canvasRef.current.getBoundingClientRect();
       const onSel = (q: { x: number; y: number }) => !!sel && pointInElement(sel, ((q.x - r.left) / r.width) * 100, ((q.y - r.top) / r.height) * 100, nativeW, nativeH);
-      if (sel && !sel.locked && selectedIds(S).length === 1 && [...touches.current.values()].every(onSel)) {
+      if (sel && sel.id === selAtFirstTouch.current && !sel.locked && selectedIds(S).length === 1 && [...touches.current.values()].every(onSel)) {
         const [p, q] = [...touches.current.values()];
         elPinch.current = { start: sel, pre: S.currentPost()!, d0: m.d, a0: Math.atan2(q.y - p.y, q.x - p.x), m0: { x: m.x, y: m.y }, raf: 0 };
         beginGesture();
@@ -256,6 +260,9 @@ export const Canvas: React.FC = () => {
     if (last && t - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) { lastEmptyTap.current = null; fit(); }
     else lastEmptyTap.current = { t, x: e.clientX, y: e.clientY };
   }, [fit, applyElPinch]);
+  // only the scrolling container's own capture ending is a lost finger: an element giving its capture back
+  // (its drag stopping when the second finger lands) bubbles up here too and must not end the pinch
+  const onLostTouch = useCallback((e: React.PointerEvent) => { if (e.target === containerRef.current) onTouchUp(e); }, [onTouchUp]);
   const onEmptyDoubleClick = useCallback((e: React.MouseEvent) => { if (isEmptyTarget(e.target)) fit(); }, [fit]);
 
   // every canvas key (undo/redo, Escape, ?, PageUp/Down, and the selected element's keys): one window listener
@@ -386,7 +393,7 @@ export const Canvas: React.FC = () => {
   return (
     <div dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
       className="studio-canvas-workspace min-w-0 flex-1 relative overflow-hidden bg-[var(--studio-canvas-bg)] flex"
-      onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp} onLostPointerCapture={onTouchUp}
+      onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp} onLostPointerCapture={onLostTouch}
       onPointerDown={onMarqueeDown}
       onDoubleClick={onEmptyDoubleClick}>
     {/* the scrolling area sits inside a fixed frame, so the carousel strip stays pinned to the bottom at any zoom or scroll */}

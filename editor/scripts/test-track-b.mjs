@@ -132,7 +132,8 @@ const centre = async (loc) => { const r = await loc.boundingBox(); return { x: r
   check('Double-tap opens the text for editing (editor focused, so the keyboard opens) with its own outline', editing && outline === 'rgb(245, 158, 11)' && await p.getByTestId('editing-label').isVisible(), outline);
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
 
-  // pinch zoom
+  // pinch zoom — with nothing selected: two fingers on the selected element scale and turn it instead (canvas-interaction checks that)
+  await p.evaluate(() => window.__studio.getState().selectElement(null)); await p.waitForTimeout(200);
   const z0 = await scaleOf(p);
   const ws = await p.locator('.studio-canvas-workspace').boundingBox();
   // fingers off the selected bayt: two fingers on the selected element scale it instead of zooming

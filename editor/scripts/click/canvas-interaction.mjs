@@ -336,6 +336,13 @@ export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
     const z2 = await scaleNow(), e1 = await el(vid);
     check('Two fingers elsewhere still zoom the view and leave the bayt alone', z2 > z0 * 1.2 && e1.width === e0.width && e1.rotation === e0.rotation, `zoom ${z0} → ${z2}`);
     await p.getByRole('button', { name: 'Fit', exact: true }).click().catch(() => S(() => window.__studio.getState().selectElement(null))); await wait(400);
+    // two fingers landing together on the bayt while nothing is selected: the first finger selects it, but the view zooms
+    await S(() => window.__studio.getState().selectElement(null)); await wait(300);
+    const zf = await scaleNow(), cf = await centre(verse), f0 = await el(vid);
+    await twoFingers([{ x: cf.x - 40, y: cf.y }, { x: cf.x + 40, y: cf.y }], [{ x: cf.x - 120, y: cf.y }, { x: cf.x + 120, y: cf.y }]);
+    const zg = await scaleNow(), f1 = await el(vid);
+    check('Two fingers landing on a bayt that was not selected zoom the view and leave the bayt alone', zg > zf * 1.5 && f1.width === f0.width && f1.rotation === f0.rotation && f1.x === f0.x, `zoom ${zf} → ${zg}, width ${f0.width} → ${f1.width}`);
+    await p.getByRole('button', { name: 'Fit', exact: true }).click().catch(() => S(() => window.__studio.getState().selectElement(null))); await wait(400);
     // the knob with the mouse: the angle shows next to the bayt while turning
     await S((i) => window.__studio.getState().selectElement(i), vid); await wait(300);
     const knob = await centre(p.locator('[data-handle="rotate"]')), vc = await centre(verse);
