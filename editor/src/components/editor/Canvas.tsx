@@ -248,6 +248,7 @@ export const Canvas: React.FC = () => {
   // Box-select (mouse): drag from an empty spot on the paper or the workspace around it to select every
   // element the box touches; Shift adds to the current selection. A plain click there (no drag) clears the
   // selection, like a click on the empty paper. On touch a drag there pans instead.
+  const stopMarquee = useRef<(() => void) | null>(null);
   const onMarqueeDown = useCallback((e: React.PointerEvent) => {
     const c = containerRef.current, cv = canvasRef.current;
     if (e.pointerType !== 'mouse' || e.button !== 0 || e.ctrlKey || e.metaKey || !c || !cv || !isEmptyTarget(e.target)) return;
@@ -256,27 +257,37 @@ export const Canvas: React.FC = () => {
     const base = e.shiftKey ? selectedIds(useEditorStore.getState()) : [];
     const pct = (x: number, y: number) => { const r = cv.getBoundingClientRect(); return { x: ((x - r.left) / r.width) * 100, y: ((y - r.top) / r.height) * 100 }; };
     const start = pct(e.clientX, e.clientY), sx = e.clientX, sy = e.clientY;
-    let box: Marquee | null = null;
+    let box: Marquee | null = null, lastHit: string | null = null;
     const move = (ev: PointerEvent) => {
+      if (!(ev.buttons & 1)) { end(ev); return; } // released outside the window: no pointerup came
       if (!box && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
       const p = pct(ev.clientX, ev.clientY);
       box = { x0: start.x, y0: start.y, x1: p.x, y1: p.y };
       setMarquee(box);
       const post = useEditorStore.getState().currentPost();
       if (!post) return;
-      const hit = elementsInMarquee(post.elements, box);
+      const hit = elementsInMarquee(post.elements, box), key = hit.join(' ');
+      if (key === lastHit) return; // same elements as the last move: the selection is already right
+      lastHit = key;
       const ids = [...base.filter((id) => !hit.includes(id)), ...hit];
       useEditorStore.getState().setSelection(ids, hit[hit.length - 1] ?? base[base.length - 1]);
     };
-    const end = (ev: PointerEvent) => {
+    const stop = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      stopMarquee.current = null;
+    };
+    const end = (ev: PointerEvent) => {
+      stop();
       setMarquee(null);
       if (!box && ev.type === 'pointerup' && !e.shiftKey) { useEditorStore.getState().selectElement(null); setEditingId(null); }
     };
+    stopMarquee.current?.();
+    stopMarquee.current = stop;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
   }, []);
+  useEffect(() => () => stopMarquee.current?.(), []); // unmounted mid-drag: drop the window listeners
 
   // Stable props for the memoised elements: a drag re-renders only the element that moves.
   const elements = post?.elements ?? NO_ELEMENTS;
