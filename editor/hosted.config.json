@@ -1,0 +1,25 @@
+{
+  "$comment": "The public web edition (npm run build:web). Only open-licence fonts (SIL OFL) and photos that are not people go online. Fonts used by the built-in looks that are not published here are drawn with the open font named in fontAliases.",
+  "fonts": [
+    "ArefRuqaa-Regular.ttf", "ArefRuqaa-Bold.ttf", "Cairo[slnt,wght].ttf", "DejaVuSans.ttf", "DejaVuSansMono.ttf",
+    "ElMessiri[wght].ttf", "Geist[wght].ttf", "Inter[opsz,wght].ttf", "Lateef-Regular.ttf", "MarkaziText[wght].ttf",
+    "NotoNaskhArabic[wght].ttf", "ReemKufi[wght].ttf", "ScheherazadeNew-Regular.ttf", "ScheherazadeNew-Bold.ttf"
+  ],
+  "fontAliases": {
+    "thmanyah serif display": "Markazi Text",
+    "thmanyah serif text": "Noto Naskh Arabic",
+    "thmanyah sans": "Cairo",
+    "Asal Arabic ITF": "Noto Naskh Arabic",
+    "NT Panorama Naskh": "Noto Naskh Arabic",
+    "PanoramaNaskh": "Noto Naskh Arabic",
+    "Arsenica Arabic Antiqua Trial": "Markazi Text",
+    "Milan Display": "Reem Kufi",
+    "Georgia": "Markazi Text",
+    "Amiri": "Noto Naskh Arabic"
+  },
+  "photos": [
+    { "id": "study-night", "file": "templates/backgrounds/poetry_bg_scholar_study.jpg", "label": "Study at night", "category": "backgrounds" },
+    { "id": "paper-canvas", "file": "templates/user_prepared_photos/user_paper_canvas_1080.png", "label": "Paper canvas", "category": "textures" },
+    { "id": "paper-patch", "file": "templates/user_prepared_photos/user_paper_texture_patch.png", "label": "Paper texture", "category": "textures" }
+  ]
+}

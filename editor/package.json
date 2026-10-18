@@ -6,6 +6,8 @@
     "studio": "node scripts/studio.mjs",
     "dev": "next dev -H 127.0.0.1 -p 8765",
     "build": "next build",
+    "build:web": "node scripts/build-web.mjs",
+    "preview:web": "node scripts/serve-web.mjs",
     "start": "next start -H 127.0.0.1 -p 8765",
     "lint": "eslint .",
     "test:click": "node scripts/click-test.mjs",

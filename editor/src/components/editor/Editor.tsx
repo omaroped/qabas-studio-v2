@@ -16,7 +16,12 @@ import { Inspector } from './Inspector';
 import { ContextMenu } from './ContextMenu';
 import { ShortcutsOverlay } from './ShortcutsOverlay';
 import { SaveRecovery } from './SaveIndicator';
+import { HOSTED } from '@/lib/hosted/mode';
+import { installBrowserApi } from '@/lib/hosted/browserApi';
 import { LayoutTemplate, SlidersHorizontal, Frame, Loader2, RotateCcw } from 'lucide-react';
+
+// Web edition: answer the studio's /api calls from browser storage before anything loads.
+if (HOSTED && typeof window !== 'undefined') installBrowserApi();
 
 const CommandPalette = dynamic(() => import('./CommandPalette').then((m) => m.CommandPalette));
 const ContentPanel = dynamic(() => import('./ContentPanel').then((m) => m.ContentPanel));
@@ -40,8 +45,9 @@ export const Editor: React.FC = () => {
   const boot = async () => {
     try {
       await ensureBootstrap();
-      const { startAgentBridge } = await import('@/lib/editor/agent');
-      startAgentBridge(); setStartup('ready');
+      // the AI-agent bridge talks to the local studio server; the web edition has none
+      if (!HOSTED) { const { startAgentBridge } = await import('@/lib/editor/agent'); startAgentBridge(); }
+      setStartup('ready');
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); setStartup('error'); }
   };
   useEffect(() => { void Promise.resolve().then(boot); }, []);
@@ -63,7 +69,7 @@ export const Editor: React.FC = () => {
         <h1 className="text-xl font-medium">{t(startup === 'loading' ? 'Opening your studio…' : 'Could not open your library')}</h1>
         {startup === 'loading' ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : <>
           <p role="alert" className="text-sm text-[var(--studio-muted)]">{error}</p>
-          <p className="text-sm">{t('Your saved files are safe. Check the studio server and try again.')}</p>
+          <p className="text-sm">{t(HOSTED ? 'Your designs are saved in this browser. Reload the page and try again; if it keeps failing, allow site storage for this page.' : 'Your saved files are safe. Check the studio server and try again.')}</p>
           <button data-testid="startup-retry" className="inline-flex items-center gap-2 rounded-md bg-black px-4 py-2 text-white" onClick={() => { setStartup('loading'); void boot(); }}><RotateCcw className="h-4 w-4" />{t('Try again')}</button>
         </>}
       </div>

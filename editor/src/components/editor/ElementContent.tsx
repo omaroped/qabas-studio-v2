@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cssFamily } from '@/lib/editor/fonts';
+import { assetUrl } from '@/lib/hosted/assets';
 import {
   AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, Palette,
 } from '@/lib/editor/types';
@@ -247,10 +248,11 @@ function renderBayt(el: TextElement, palette: Palette) {
 }
 
 const ImageContent: React.FC<{ el: ImageElement; canvasW: number; canvasH: number }> = ({ el, canvasW, canvasH }) => {
+  const src = assetUrl(el.src);
   const w = (el.width / 100) * canvasW;
   const h = (el.height / 100) * canvasH;
   const radius = (el.borderRadius / 100) * Math.min(w, h);
-  if (!el.src) {
+  if (!src) {
     return (
       <div style={{
         width: '100%', height: '100%',
@@ -293,7 +295,7 @@ const ImageContent: React.FC<{ el: ImageElement; canvasW: number; canvasH: numbe
         zIndex: 1,
         filter: el.shadow ? 'drop-shadow(0 16px 24px rgba(0,0,0,0.22))' : undefined,
       }}>
-        <img src={el.src} alt="" style={{ width: '100%', height: '100%', objectFit: el.fit, objectPosition: el.objectPosition, borderRadius: `${radius}px`, filter: el.blur ? `blur(${el.blur * (canvasW / 1080)}px)` : undefined, transform: el.blur ? 'scale(1.06)' : undefined }} crossOrigin="anonymous" />
+        <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: el.fit, objectPosition: el.objectPosition, borderRadius: `${radius}px`, filter: el.blur ? `blur(${el.blur * (canvasW / 1080)}px)` : undefined, transform: el.blur ? 'scale(1.06)' : undefined }} crossOrigin="anonymous" />
         {!!el.darken && (
           <div data-testid="image-darken" style={{ position: 'absolute', inset: 0, borderRadius: `${radius}px`, background: el.darkenColor || '#0C0E13', opacity: el.darken / 100 }} />
         )}

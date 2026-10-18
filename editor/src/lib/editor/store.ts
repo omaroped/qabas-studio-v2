@@ -1,6 +1,8 @@
 'use client';
 
 import { create } from 'zustand';
+import { HOSTED } from '../hosted/mode';
+import { FONT_ALIASES } from '../hosted/assets';
 import { persist } from 'zustand/middleware';
 import { AnyElement, Post, PostFormat, Palette, TextureConfig, FORMAT_DIMENSIONS } from './types';
 import { styleById, STYLE_PRESETS } from '../styles/presets';
@@ -155,15 +157,21 @@ export function preferredFont(forArabic = true): string | null {
   return (orderFavorites(fams)[0] ?? fams[0])?.family ?? null;
 }
 
-/** Elements that use a font you hid get the preferred font instead (returns the same post if nothing changed). */
+/** Elements that use a font you hid get the preferred font instead (returns the same post if nothing changed).
+ *  Web edition: a font that is not published there (e.g. a look's commercial font) gets its open-licence stand-in. */
 function dropHidden(post: Post): Post {
   const banned = new Set(useTaste.getState().bannedFonts);
-  if (!banned.size) return post;
+  const have = HOSTED ? new Set(useFonts.getState().families.map((f) => f.family)) : null;
+  const missing = (name: string) => !!have?.size && !have.has(name);
+  if (!banned.size && !have?.size) return post;
   let changed = false;
   const elements = post.elements.map((e) => {
     const t = e as { fontFamily?: string; text?: string };
-    if (!t.fontFamily || !banned.has(familyName(t.fontFamily))) return e;
-    const sub = preferredFont(t.text == null || ARABIC_RE.test(t.text));
+    if (!t.fontFamily) return e;
+    const name = familyName(t.fontFamily);
+    if (!banned.has(name) && !missing(name)) return e;
+    const alias = FONT_ALIASES[name];
+    const sub = alias && !banned.has(alias) && !missing(alias) ? alias : preferredFont(t.text == null || ARABIC_RE.test(t.text));
     if (!sub) return e;
     changed = true;
     return { ...e, fontFamily: sub } as AnyElement;

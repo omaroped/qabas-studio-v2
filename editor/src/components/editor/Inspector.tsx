@@ -22,6 +22,7 @@ import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
 import { tr, useLang } from '@/lib/i18n';
 import { STYLE_AR } from '@/lib/styles/presets';
 import { FORMAT_DIMENSIONS, AnyElement, TextElement, PostFormat, TextAlign, BaytLayout, Post } from '@/lib/editor/types';
+import { assetUrl } from '@/lib/hosted/assets';
 
 function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -568,7 +569,7 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
       </div>
       {element.src && (
         <div className="relative w-full h-24 rounded border border-[var(--studio-border)] overflow-hidden bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:8px_8px] flex items-center justify-center">
-          <img src={element.src} alt="" className="max-w-full max-h-full object-contain" />
+          <img src={assetUrl(element.src)} alt="" className="max-w-full max-h-full object-contain" />
         </div>
       )}
       <Row label="Fit">

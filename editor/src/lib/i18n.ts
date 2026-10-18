@@ -17,6 +17,7 @@ const AR: Record<string, string> = {
   'Focus on canvas': 'التركيز على اللوحة', 'Opening your studio…': 'جارٍ فتح الاستوديو…',
   'Could not open your library': 'تعذر فتح المكتبة', 'Try again': 'حاول مجددًا',
   'Your saved files are safe. Check the studio server and try again.': 'ملفاتك المحفوظة آمنة. تحقق من تشغيل الاستوديو وحاول مجددًا.',
+  'Your designs are saved in this browser. Reload the page and try again; if it keeps failing, allow site storage for this page.': 'تصاميمك محفوظة في هذا المتصفح. أعد تحميل الصفحة وحاول مجددًا؛ وإن تكرر الخطأ فاسمح لهذه الصفحة بحفظ البيانات.',
   'This post changed elsewhere': 'تغيّر هذا المنشور في نافذة أخرى', 'Your changes are waiting to save': 'تعديلاتك تنتظر الحفظ',
   'Download a recovery copy before reloading. The newer saved post has been kept.': 'نزّل نسخة استرداد قبل إعادة التحميل. احتُفظ بالنسخة الأحدث من المنشور.',
   'Keep this tab open. We will retry automatically, or you can retry now.': 'أبقِ هذه النافذة مفتوحة. سنحاول الحفظ تلقائيًا، أو يمكنك المحاولة الآن.',
