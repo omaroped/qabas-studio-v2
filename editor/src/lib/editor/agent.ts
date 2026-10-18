@@ -312,7 +312,9 @@ export function startAgentBridge() {
   let commandQueue: Promise<void> = Promise.resolve();
   const connect = () => {
     const q = new URLSearchParams(location.search);
-    const bot = q.get('agentTab') === 'bot'; // a hidden page opened by the Telegram bot
+    // a hidden page opened by the Telegram bot, or any page a script drives (the click test's Chrome): it only
+    // gets commands that name it, so an AI agent's commands never land in a test page's post while it runs
+    const bot = q.get('agentTab') === 'bot' || navigator.webdriver;
     const es = new EventSource(`/api/agent/stream?page=${PAGE_ID}${bot ? '&role=bot' : ''}`);
     es.onmessage = (ev) => {
       let cmd: { id: string; action: string; args: Args };

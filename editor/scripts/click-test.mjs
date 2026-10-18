@@ -34,9 +34,37 @@ for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, asy
   process.exit(1);
 });
 const TEST_PAGE = await (async () => { await waitFor(() => p.evaluate(() => !!window.__agentPage)); return p.evaluate(() => window.__agentPage); })();
-// this test tab is the active one: agent commands come here (not to another open studio tab)
-await waitFor(() => p.evaluate(() => !!window.__agentPage));
-await p.evaluate(() => fetch('/api/agent/focus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: window.__agentPage }) }));
+
+// AI agent commands that name no page go to the studio tab, never to this script-driven test page — even after it
+// clicks (a click sends a focus ping). Seen: new_post opened a post in the tab, then state/set_text hit the post this
+// test had open. Checked with a stand-in studio tab; it runs only when no real studio tab is open on this server,
+// so the test never sends a command to Omar's tab.
+const agentInfo = () => fetch(`${STUDIO_URL}/api/agent`).then((r) => r.json());
+await waitFor(async () => (await agentInfo()).botPages.includes(TEST_PAGE));
+{
+  const info = await agentInfo();
+  let ok = info.botPages.includes(TEST_PAGE);
+  let detail = ok ? 'a real studio tab is open: only the page check ran' : 'the test page is taken as a studio tab: agent commands can land in it';
+  if (ok && !info.tabConnected) {
+    const tabCtx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    await tabCtx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })); // looks like a person's browser
+    const tab = await tabCtx.newPage();
+    await tab.goto(STUDIO_URL, { waitUntil: 'load' });
+    await waitFor(async () => (await tab.evaluate(() => window.__studio?.getState().posts.length > 0)) && (await agentInfo()).tabConnected, 20000);
+    const untargeted = (action, args) => fetch(`${STUDIO_URL}/api/agent`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, args }) }).then((r) => r.json());
+    await p.evaluate((page) => fetch('/api/agent/focus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page }) }), TEST_PAGE);
+    const made = await untargeted('new_post', {});
+    await p.evaluate(() => window.__studio.getState().newPost()); // the test page keeps working on its own post meanwhile
+    await tab.waitForTimeout(3000);
+    const st = await untargeted('state', {});
+    const tabOpen = await tab.evaluate(() => window.__studio.getState().currentPostId);
+    ok = made.ok && st.ok && st.result.post.id === made.result.id && tabOpen === made.result.id;
+    detail = `made ${made.result?.id}; state says ${st.result?.post?.id}; tab shows ${tabOpen}; test page shows ${await p.evaluate(() => window.__studio.getState().currentPostId)}`;
+    if (made.result?.id) { await tab.evaluate((id) => window.__studio.getState().deletePost(id), made.result.id); await tab.waitForTimeout(1500); } // moved to data/_to_delete/
+    await tabCtx.close();
+  }
+  check('AI agent: a new post stays the open post in the studio tab after waiting and a state call (commands never go to the test page)', ok, detail);
+}
 
 const canvas = () => p.locator('.studio-canvas');
 const snap = async (name) => { const buf = await canvas().screenshot({ path: `${SHOTS}/${name}.png` }); return buf.toString('base64'); };
