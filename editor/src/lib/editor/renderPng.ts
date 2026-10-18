@@ -98,7 +98,7 @@ async function captureCurrentPost(force: boolean): Promise<ExportResult> {
   assertUnchanged();
   let fileName = exportFileName(post, k);
   const res = await fetch('/api/exports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileName, dataUrl }) });
-  const saved = await res.json();
+  const saved = await res.json().catch((e) => { console.warn('Export reply was not JSON', e); return {}; });
   if (!res.ok || !saved.ok) throw new Error(saved.error || `Export could not be saved (${res.status}).`);
   const { url } = saved;
   fileName = saved.fileName || fileName;
