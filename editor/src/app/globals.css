@@ -299,6 +299,13 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 .studio-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 16px; }
 .studio-sheet-body > :is(aside, div) { max-width: 100%; }
 .studio-sheet-inspector > aside { width: 100% !important; border: 0; }
+/* the desktop inspector and layers list are built for a mouse; inside a phone sheet their buttons and fields get finger-sized (44px Apple guideline) */
+.studio-sheet-inspector :is([data-slot="button"], [data-slot="select-trigger"], [data-slot="input"], button[aria-pressed]) { min-height: 44px; }
+.studio-sheet-inspector :is([data-slot="button"], button[aria-pressed]) { min-width: 44px; }
+.studio-sheet-body [data-testid="layer-row"] { min-height: 48px; }
+/* six buttons show on the chosen row: 36px each still leaves room for its name at 375px */
+.studio-sheet-body [data-testid="layer-row"] button { padding: 10px; }
+.studio-sheet-body [data-testid="layer-row"] button svg { width: 16px; height: 16px; }
 .studio-sheet-row { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .studio-sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .studio-sheet-value { min-width: 44px; text-align: end; font-variant-numeric: tabular-nums; font-size: 13px; }
