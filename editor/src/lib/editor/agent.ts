@@ -12,7 +12,8 @@ import { PROFILE_PRESETS } from '../styles/profilePresets';
 import { TEXTURES } from '../styles/textures';
 import { applyMark, stripMarkers, MarkerKind } from './markers';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot } from './elements';
-import { exportCurrentPost } from './renderPng';
+import { exportCurrentPost, exportCarousel } from './renderPng';
+import { slidesOf, splitIntoSlides } from './carousel';
 import { measureLayout } from './layoutReport';
 import { useContent } from '../content/store';
 import { fullCaption } from '../content/content';
@@ -63,7 +64,8 @@ function summary() {
     },
     selected: s.selectedElementId, selectedGroup: selectedIds(s),
     qa: useQA.getState().issues,
-    posts: s.posts.map((p) => ({ id: p.id, title: p.title, style: p.styleId, format: p.format, open: p.id === s.currentPostId })),
+    carousel: post?.carousel ? { set: post.carousel.id, slide: post.carousel.index + 1, slides: slidesOf(s.posts, post.carousel.id).map((p) => p.id) } : null,
+    posts: s.posts.map((p) => ({ id: p.id, title: p.title, style: p.styleId, format: p.format, open: p.id === s.currentPostId, ...(p.carousel ? { carousel: p.carousel.id, slide: p.carousel.index + 1 } : {}) })),
   };
 }
 
@@ -229,6 +231,49 @@ async function run(action: string, a: Args): Promise<unknown> {
       await wait(600); // let the canvas settle (fonts, auto-fit)
       const r = await exportCurrentPost();
       return r.ok ? { fileName: r.fileName, saved: `data/exports/${r.fileName}` } : { blocked: true, issues: r.issues };
+    }
+    case 'make_carousel': {
+      if (a.format && !Object.hasOwn(FORMAT_DIMENSIONS, String(a.format))) throw new Error('Unknown post format.');
+      if (a.style && !STYLE_PRESETS.some((x) => x.id === a.style)) throw new Error(`Unknown style ${a.style}. See catalog.styles.`);
+      let parts: { text: string; title?: string }[];
+      if (Array.isArray(a.parts)) {
+        parts = a.parts.map((x) => typeof x === 'string' ? { text: x } : { text: String((x as Args).text ?? ''), ...((x as Args).title ? { title: String((x as Args).title) } : {}) });
+      } else if (typeof a.text === 'string' && a.text.trim()) {
+        parts = splitIntoSlides(a.text, { slides: a.slides ? Number(a.slides) : undefined, maxChars: a.maxChars ? Number(a.maxChars) : undefined }).map((text) => ({ text }));
+      } else throw new Error('Give { text } (it is split into slides) or { parts: [...] } (one slide each).');
+      if (a.title && parts.length) parts[0] = { ...parts[0], title: String(a.title) };
+      if (!parts.length || parts.length > 20) throw new Error('A carousel has 1 to 20 slides.');
+      const ids = s.makeCarousel(parts, { styleId: (a.style as string) || undefined, format: (a.format as PostFormat) || undefined });
+      await wait(300);
+      const first = S().posts.find((p) => p.id === ids[0]);
+      return { set: first?.carousel?.id, slides: ids, open: ids[0] };
+    }
+    case 'add_slide': {
+      const id = s.addSlide(typeof a.text === 'string' ? a.text : '', typeof a.title === 'string' ? a.title : undefined);
+      if (!id) throw new Error('No post is open.');
+      const p = S().currentPost();
+      return { id, set: p?.carousel?.id, slide: (p?.carousel?.index ?? 0) + 1 };
+    }
+    case 'move_slide': {
+      const p = a.id ? s.posts.find((x) => x.id === a.id) : s.currentPost();
+      if (!p?.carousel) throw new Error('That post is not a carousel slide.');
+      const n = slidesOf(s.posts, p.carousel.id).length, to = Number(a.slide) - 1;
+      if (!Number.isInteger(to) || to < 0 || to >= n) throw new Error(`slide must be 1 to ${n}.`);
+      s.moveSlide(p.id, to);
+      return { id: p.id, slides: slidesOf(S().posts, p.carousel.id).map((x) => x.id) };
+    }
+    case 'remove_slide': {
+      const p = a.id ? s.posts.find((x) => x.id === a.id) : s.currentPost();
+      if (!p?.carousel) throw new Error('That post is not a carousel slide.');
+      s.deletePost(p.id); // moved to data/_to_delete, the other slides renumber
+      return { removed: p.id, slides: slidesOf(S().posts, p.carousel.id).map((x) => x.id) };
+    }
+    case 'export_carousel': {
+      const p = a.id ? s.posts.find((x) => x.id === a.id) : s.currentPost();
+      if (!p?.carousel) throw new Error('That post is not a carousel slide.');
+      if (a.scale === 1 || a.scale === 2) S().setExportScale(a.scale);
+      const r = await exportCarousel(p.carousel.id);
+      return r.ok ? { folder: r.folder, files: r.files, saved: r.saved, zip: r.zipName } : { blocked: true, slide: r.slide, postId: r.postId, issues: r.issues };
     }
     case 'list_quotes': {
       const res: QuotesReply = await (await fetch('/api/quotes')).json();

@@ -5,6 +5,9 @@ import { useEditorStore } from './store';
 import { useQA, runQA, Issue } from './qa';
 import { FORMAT_DIMENSIONS, Post } from './types';
 import { stripMarkers } from './markers';
+import { slidesOf } from './carousel';
+import { makeZip, dataUrlBytes } from './zip';
+import { HOSTED } from '../hosted/mode';
 
 // Render the canvas DOM to a PNG at native resolution. Editor-only overlays
 // (selection outlines, QA outlines, guides, safe-area) are switched off for the capture.
@@ -104,4 +107,67 @@ async function captureCurrentPost(force: boolean): Promise<ExportResult> {
   fileName = saved.fileName || fileName;
   downloadDataUrl(dataUrl, fileName);
   return { ok: true, fileName, url, dataUrl };
+}
+
+export type SetExportResult =
+  | { ok: true; folder: string; files: string[]; saved: string | null; zipName: string }
+  | { ok: false; slide: number; postId: string; issues: Issue[] };
+
+/** Wait until the canvas shows post `id` and its fonts and auto-fit have settled. */
+async function canvasFor(id: string): Promise<HTMLElement> {
+  for (let t = 0; t < 100; t++) {
+    const el = document.querySelector(`.studio-canvas[data-post-id="${id}"]`) as HTMLElement | null;
+    if (el) { await document.fonts?.ready; await new Promise((r) => setTimeout(r, 700)); return el; }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(tr('The slide did not open. Please export again.'));
+}
+
+/** Export every slide of a carousel set in order: 01.png, 02.png … into one folder data/exports/<date_words_set_time>/
+ *  (local studio) and one .zip download. Each slide is checked like a single export: the first slide with QA errors
+ *  stops the whole export (it stays open so you see the problems) unless `force` (a person pressed "Export anyway"). */
+export async function exportCarousel(setId: string, opts: { force?: boolean } = {}): Promise<SetExportResult> {
+  if (exporting) throw new Error('An export is already running. Wait for it to finish.');
+  exporting = true;
+  const store = useEditorStore.getState();
+  const openBefore = store.currentPostId;
+  let blockedAt: string | null = null;
+  try {
+    const slides = slidesOf(store.posts, setId);
+    if (!slides.length) throw new Error(tr('This post is not part of a carousel.'));
+    const k = store.exportScale === 2 ? 2 : 1;
+    const shots: { name: string; dataUrl: string }[] = [];
+    for (const [i, slide] of slides.entries()) {
+      useEditorStore.getState().selectPost(slide.id);
+      const canvas = await canvasFor(slide.id);
+      const post = useEditorStore.getState().currentPost();
+      if (!post || post.id !== slide.id) throw new Error(tr('The post changed during export. Please export again.'));
+      const issues = await runQA(post, canvas);
+      useQA.getState().set(issues);
+      const blocking = issues.filter((x) => x.severity === 'error');
+      if (blocking.length && !opts.force) { blockedAt = slide.id; return { ok: false, slide: i + 1, postId: slide.id, issues: blocking }; }
+      const { w, h } = FORMAT_DIMENSIONS[post.format];
+      const dataUrl = await renderNodeToPng(canvas, w, h, k);
+      if (useEditorStore.getState().currentPost() !== post || !canvas.isConnected) throw new Error(tr('The post changed during export. Please export again.'));
+      shots.push({ name: `${String(i + 1).padStart(slides.length > 99 ? 3 : 2, '0')}.png`, dataUrl });
+    }
+    const folder = exportFileName(slides[0], k).replace(/\.png$/, '').replace(new RegExp(`_${slides[0].format}`), `_${slides[0].format}_set`);
+    // the local studio keeps the set in one folder; the web edition has no exports folder (the zip is the export)
+    if (!HOSTED) {
+      for (const shot of shots) {
+        const res = await fetch('/api/exports/set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, fileName: shot.name, dataUrl: shot.dataUrl }) });
+        const saved = await res.json();
+        if (!res.ok || !saved.ok) throw new Error(saved.error || `Export could not be saved (${res.status}).`);
+      }
+    }
+    const zip = makeZip(shots.map((s) => ({ name: `${folder}/${s.name}`, data: dataUrlBytes(s.dataUrl) })));
+    const url = URL.createObjectURL(zip);
+    downloadDataUrl(url, `${folder}.zip`);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return { ok: true, folder, files: shots.map((s) => s.name), saved: HOSTED ? null : `data/exports/${folder}`, zipName: `${folder}.zip` };
+  } finally {
+    exporting = false;
+    // back to the slide that was open (a blocked export leaves the slide with the problems open)
+    if (!blockedAt && openBefore) useEditorStore.getState().selectPost(openBefore);
+  }
 }

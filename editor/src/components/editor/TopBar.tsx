@@ -8,7 +8,7 @@ import {
   Undo2, Redo2, ZoomIn, ZoomOut, Square, Maximize, RectangleHorizontal, RectangleVertical,
   Download, Plus, LayoutGrid, Eye, AlertTriangle, Keyboard,
   CircleUser, Smartphone, Film, Search, PanelLeftClose, MoreHorizontal,
-  LayoutTemplate, Palette, Type, Layers, BookmarkCheck, ShieldCheck,
+  LayoutTemplate, Palette, Type, Layers, BookmarkCheck, ShieldCheck, GalleryHorizontalEnd,
 } from 'lucide-react';
 import { usePalette } from '@/lib/editor/palette';
 import { useEditorStore, ZoomMode } from '@/lib/editor/store';
@@ -249,6 +249,10 @@ const DesktopTopBar: React.FC = () => {
               ))}
             </SelectContent>
           </Select>
+          <Button data-testid="add-slide" variant="ghost" size="sm" className="h-7 px-2 gap-1 text-xs whitespace-nowrap" title={t('Add a slide after this one (same style and format) — makes a carousel')}
+            disabled={!post} onClick={() => useEditorStore.getState().addSlide()}>
+            <GalleryHorizontalEnd className="h-3.5 w-3.5" />{t('Add slide')}
+          </Button>
         </div>
 
         {/* Right: quick switcher, undo/redo, zoom, safe-area, render */}
