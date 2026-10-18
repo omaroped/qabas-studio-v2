@@ -139,6 +139,69 @@ export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
     await S(() => { const s = window.__studio.getState(); s.undo(); s.selectElement(null); }); await wait(300);
   }
 
+  // ── 3. lost pointer capture / pointercancel: no gesture is left stuck ──
+  {
+    // the node holding the mouse's capture (Playwright's mouse is pointer 1)
+    // (the browser sends lostpointercapture with the next pointer event, so one small move follows)
+    const loseCapture = async () => {
+      const ok = await S(() => { const n = [...document.querySelectorAll('*')].find((x) => x.hasPointerCapture?.(1)); if (!n) return false; n.releasePointerCapture(1); return true; });
+      const at = await S(() => window.__lastMouse); await p.mouse.move(at.x + 1, at.y); return ok;
+    };
+    await S(() => { window.addEventListener('pointermove', (e) => { window.__lastMouse = { x: e.clientX, y: e.clientY }; }, true); });
+    const cancelPointer = () => S(() => { const n = [...document.querySelectorAll('*')].find((x) => x.hasPointerCapture?.(1)); if (!n) return false; n.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', bubbles: true })); return true; });
+    const translateOf = (i) => S((i) => document.querySelector(`.studio-canvas [data-el-id="${i}"]`).style.translate, i);
+    // element drag, capture lost: it stays where it was dragged (one undo step), later moves do nothing
+    let v0 = await el(vid), u0 = await undoLen(), vc = await centre(verse);
+    await p.mouse.move(vc.x, vc.y); await p.mouse.down(); await p.mouse.move(vc.x + 50, vc.y + 40, { steps: 10 }); await wait(100);
+    const lost = await loseCapture(); await wait(100);
+    const vLost = await el(vid);
+    await p.mouse.move(vc.x + 150, vc.y + 120, { steps: 5 }); await wait(100);
+    const vAfter = await el(vid), tr1 = await translateOf(vid);
+    await p.mouse.up(); await wait(200);
+    check('Element drag, pointer capture lost: the move is kept as one undo step and the drag ends (later moves do nothing)',
+      lost && vLost.x > v0.x + 1 && vAfter.x === vLost.x && !tr1 && (await undoLen()) === u0 + 1 && !(await p.locator('.guide-line').count()), `captured ${lost}, x ${v0.x.toFixed(1)} → ${vLost.x.toFixed(1)} → ${vAfter.x.toFixed(1)}, translate "${tr1}"`);
+    await S(() => window.__studio.getState().undo()); await wait(300);
+    // element drag, pointercancel: it goes back, no undo step
+    v0 = await el(vid); u0 = await undoLen(); vc = await centre(verse);
+    await p.mouse.move(vc.x, vc.y); await p.mouse.down(); await p.mouse.move(vc.x + 50, vc.y + 40, { steps: 10 }); await wait(100);
+    const cancelled = await cancelPointer(); await wait(100);
+    const vc1 = await el(vid), tr2 = await translateOf(vid);
+    await p.mouse.up(); await wait(200);
+    check('Element drag, pointercancel: the bayt goes back, no undo step, nothing left shifted',
+      cancelled && vc1.x === v0.x && vc1.y === v0.y && !tr2 && (await undoLen()) === u0, `x ${v0.x} → ${vc1.x}, translate "${tr2}", undo +${(await undoLen()) - u0}`);
+    // resize handle: capture lost keeps the resize; pointercancel puts it back
+    await S((i) => window.__studio.getState().selectElement(i), vid); await wait(300);
+    const w0 = (await el(vid)).width; u0 = await undoLen();
+    let h = await centre(p.locator('[data-handle="e"]'));
+    await p.mouse.move(h.x, h.y); await p.mouse.down(); await p.mouse.move(h.x - 50, h.y, { steps: 8 }); await wait(100);
+    const lostH = await loseCapture(); await wait(100);
+    const wLost = (await el(vid)).width;
+    await p.mouse.move(h.x - 150, h.y, { steps: 4 }); await wait(100);
+    const wAfter = (await el(vid)).width;
+    await p.mouse.up(); await wait(200);
+    check('Resize, pointer capture lost: the resize is kept as one undo step and later moves do nothing',
+      lostH && wLost < w0 - 1 && wAfter === wLost && (await undoLen()) === u0 + 1, `width ${w0.toFixed(1)} → ${wLost.toFixed(1)} → ${wAfter.toFixed(1)}`);
+    await S(() => window.__studio.getState().undo()); await wait(300);
+    u0 = await undoLen(); h = await centre(p.locator('[data-handle="e"]'));
+    await p.mouse.move(h.x, h.y); await p.mouse.down(); await p.mouse.move(h.x - 50, h.y, { steps: 8 }); await wait(100);
+    const cancelH = await cancelPointer(); await wait(100);
+    const wCancel = (await el(vid)).width;
+    await p.mouse.up(); await wait(200);
+    check('Resize, pointercancel: the bayt gets its width back, no undo step', cancelH && wCancel === w0 && (await undoLen()) === u0, `width ${w0} → ${wCancel}`);
+    await S(() => window.__studio.getState().selectElement(null)); await wait(200);
+    // box-select, capture lost: the rectangle goes away
+    const b = await cv();
+    await p.mouse.move(b.x - 12, b.y + 6); await p.mouse.down(); await p.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.2, { steps: 6 });
+    const had = await p.getByTestId('marquee').count();
+    const lostM = await loseCapture(); await wait(150);
+    const left = await p.getByTestId('marquee').count();
+    await p.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.6, { steps: 3 }); await wait(100);
+    const back = await p.getByTestId('marquee').count();
+    await p.mouse.up(); await wait(200);
+    check('Box-select, pointer capture lost: the rectangle goes away and does not come back on later moves', lostM && had === 1 && left === 0 && back === 0, `captured ${lostM}, rectangles ${had} → ${left} → ${back}`);
+    await S(() => window.__studio.getState().selectElement(null)); await wait(200);
+  }
+
   // ── speed: a 120-step mouse drag of the bayt, Chrome script time ──
   await cdp.send('Performance.enable');
   const scriptTime = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration').value * 1000;

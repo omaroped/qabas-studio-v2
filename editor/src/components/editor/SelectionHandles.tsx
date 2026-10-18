@@ -137,7 +137,10 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     if (!d) return;
     e.stopPropagation();
     cancelAnimationFrame(d.raf);
-    apply(d); // the last pointer position may still be waiting for its frame
+    if (e.type === 'pointercancel') { // the browser took the pointer (scroll, system gesture): put the element back
+      const s = d.start;
+      updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, ...scaledContent(s, 1) }, { skipHistory: true });
+    } else apply(d); // the last pointer position may still be waiting for its frame (lost capture keeps it too)
     drag.current = null;
     onGuides(null);
     endGesture();
@@ -169,7 +172,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
       <div
         data-handle="rotate"
         title={tr('Drag to rotate (Shift = 15° steps)')}
-        onPointerDown={(e) => begin(e, 'rotate')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+        onPointerDown={(e) => begin(e, 'rotate')} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
         style={{ ...hitBox, left: '50%', top: -stem, cursor: 'grab' }}
       ><span style={{ ...dot, borderRadius: '50%' }} /></div>
       {shown.map((h) => (
@@ -177,7 +180,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
           key={h.id}
           data-handle={h.id}
           title={h.sx && h.sy ? tr('Drag to resize the box (Shift = scale the text with it)') : undefined}
-          onPointerDown={(e) => begin(e, 'resize', h.sx, h.sy)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+          onPointerDown={(e) => begin(e, 'resize', h.sx, h.sy)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
           style={{ ...hitBox, left: `${50 + h.sx * 50}%`, top: `${50 + h.sy * 50}%`, cursor: h.cursor }}
         ><span style={dot} /></div>
       ))}

@@ -1,5 +1,6 @@
 'use client';
 
+import { create } from 'zustand';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useEditorStore } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
@@ -29,13 +30,38 @@ const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // (the text style toolbar, menus) through here, and those are not empty space.
 const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !!t.closest('.studio-canvas-workspace');
 
+/** The guides shown during a drag live in their own little store: a drag frame re-renders only GuideLayer, not the canvas. */
+const useGuides = create<{ g: CanvasGuides | null }>(() => ({ g: null }));
+const setGuides = (g: CanvasGuides | null) => useGuides.setState({ g });
+
+function GuideLayer() {
+  const guides = useGuides((s) => s.g);
+  return (
+    <>
+      {/* Alignment guides */}
+      {guides?.h.map((y, i) => (
+        <div key={`h${i}`} className="guide-line h" style={{ top: `${y}%` }} />
+      ))}
+      {guides?.v.map((x, i) => (
+        <div key={`v${i}`} className="guide-line v" style={{ left: `${x}%` }} />
+      ))}
+      {/* Distance to the nearest neighbour / canvas edge, in canvas px */}
+      {guides?.gaps?.map((g, i) => (
+        <div key={`g${i}`} data-testid="guide-gap" className={`guide-gap ${g.axis}`}
+          style={g.axis === 'x' ? { left: `${g.from}%`, width: `${g.to - g.from}%`, top: `${g.at}%` } : { top: `${g.from}%`, height: `${g.to - g.from}%`, left: `${g.at}%` }}>
+          <span>{g.px}</span>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const qaInFlight = useRef<Promise<unknown> | null>(null);
   const setIssues = useQA((s) => s.set);
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
-  const [guides, setGuides] = useState<CanvasGuides | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const gestureEnd = useGestureEnd((s) => s.n);
   const [marquee, setMarquee] = useState<Marquee | null>(null);
@@ -276,9 +302,14 @@ export const Canvas: React.FC = () => {
     };
     const end = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      c.removeEventListener('lostpointercapture', end);
+      if (c.hasPointerCapture(e.pointerId)) c.releasePointerCapture(e.pointerId);
       setMarquee(null);
       if (!box && ev.type === 'pointerup' && !e.shiftKey) { useEditorStore.getState().selectElement(null); setEditingId(null); }
     };
+    // capture: a release outside the browser window still ends the box; a lost capture ends it too
+    c.setPointerCapture(e.pointerId);
+    c.addEventListener('lostpointercapture', end);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
@@ -296,7 +327,7 @@ export const Canvas: React.FC = () => {
   return (
     <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
       className="studio-canvas-workspace min-w-0 flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex p-6"
-      onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp}
+      onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp} onLostPointerCapture={onTouchUp}
       onPointerDown={onMarqueeDown}
       onDoubleClick={onEmptyDoubleClick}>
       {/* m-auto centres the canvas but, unlike justify-center, keeps all of it reachable by scrolling when zoomed in */}
@@ -360,20 +391,7 @@ export const Canvas: React.FC = () => {
             )}
             <SelectionOverlay canvasW={nativeW} canvasH={nativeH} displayW={displayW} displayH={displayH} editingId={editingId}
               safeSidePct={(SAFE[post.format].side / nativeW) * 100} onGuides={setGuides} />
-            {/* Alignment guides */}
-            {guides?.h.map((y, i) => (
-              <div key={`h${i}`} className="guide-line h" style={{ top: `${y}%` }} />
-            ))}
-            {guides?.v.map((x, i) => (
-              <div key={`v${i}`} className="guide-line v" style={{ left: `${x}%` }} />
-            ))}
-            {/* Distance to the nearest neighbour / canvas edge, in canvas px */}
-            {guides?.gaps?.map((g, i) => (
-              <div key={`g${i}`} data-testid="guide-gap" className={`guide-gap ${g.axis}`}
-                style={g.axis === 'x' ? { left: `${g.from}%`, width: `${g.to - g.from}%`, top: `${g.at}%` } : { top: `${g.from}%`, height: `${g.to - g.from}%`, left: `${g.at}%` }}>
-                <span>{g.px}</span>
-              </div>
-            ))}
+            <GuideLayer />
             {/* Box-select rectangle */}
             {marquee && (
               <div data-testid="marquee" className="absolute border border-sky-500 bg-sky-500/10"

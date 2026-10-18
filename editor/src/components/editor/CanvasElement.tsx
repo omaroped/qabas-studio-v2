@@ -197,6 +197,12 @@ const CanvasElementImpl: React.FC<Props> = ({
     if (target.hasPointerCapture?.(e.pointerId)) target.releasePointerCapture(e.pointerId);
   }, [finishDrag, element.type, setEditing]);
 
+  // the capture went away without a pointerup (window lost focus, node re-parented): end the drag where it is
+  const onLostCapture = useCallback((e: React.PointerEvent) => {
+    const ds = dragState.current;
+    if (ds && e.pointerId === ds.pointerId) { cancelLongPress(); finishDrag(true); }
+  }, [finishDrag]);
+
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (editing) return;
     if (document.querySelector('[data-testid="palette"]')) return; // the Ctrl+K switcher is open
@@ -259,6 +265,7 @@ const CanvasElementImpl: React.FC<Props> = ({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onLostPointerCapture={onLostCapture}
       onKeyDown={onKeyDown}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
