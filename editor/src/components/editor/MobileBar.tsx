@@ -293,7 +293,8 @@ const ReplaceSheet: React.FC<{ el: ImageElement }> = ({ el }) => {
   const t = useT();
   return (
     <div className="space-y-3">
-      <label className="studio-seg wide" data-testid="replace-upload">
+      <label className="studio-seg wide" data-testid="replace-upload" role="button" tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}>
         <ImagePlus className="h-4 w-4" /><span>{t('Upload a photo')}</span>
         <input type="file" accept="image/*" hidden onChange={(e) => { void pickedImage(e.target.files?.[0], el.id); e.target.value = ''; }} />
       </label>
