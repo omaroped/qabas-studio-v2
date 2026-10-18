@@ -57,7 +57,7 @@ export const AiSettings: React.FC<{ onDone: () => void }> = ({ onDone }) => {
               {free.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           ) : (
-            <input data-testid="ai-model" value={model} onChange={(e) => set({ model: e.target.value })} placeholder={info.id === 'openrouter' ? 'provider/model:free' : 'model name'} className={field} dir="ltr" />
+            <input data-testid="ai-model" value={model} onChange={(e) => set({ model: e.target.value })} placeholder={info.id === 'openrouter' ? 'provider/model:free' : t('model name')} className={field} dir="ltr" />
           )}
           {info.id === 'openrouter' && (
             <button data-testid="ai-free-models" onClick={loadFree} disabled={loading} className="inline-flex items-center gap-1 underline disabled:opacity-50">

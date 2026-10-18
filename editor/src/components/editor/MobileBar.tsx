@@ -17,7 +17,7 @@ import { useT, tr } from '@/lib/i18n';
 import { Slider } from '@/components/ui/slider';
 import { BottomSheet } from './BottomSheet';
 import { FontPicker } from './FontPicker';
-import { Inspector } from './Inspector';
+import { Inspector, useLibraryPhotos } from './Inspector';
 import { ColorPicker } from './controls/ColorPicker';
 import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
@@ -287,21 +287,14 @@ const FitSheet: React.FC<{ el: ImageElement }> = ({ el }) => {
   );
 };
 
-type Photo = { id: string; fileName: string; label: string; url: string; category: string };
-
 const ReplaceSheet: React.FC<{ el: ImageElement }> = ({ el }) => {
   const updateElement = useEditorStore((s) => s.updateElement);
-  const [photos, setPhotos] = useState<Photo[] | null>(null);
+  const photos = useLibraryPhotos();
   const t = useT();
-  useEffect(() => {
-    fetch('/api/photos')
-      .then((r) => r.json())
-      .then((d: { photos?: Photo[] }) => setPhotos(d.photos ?? []))
-      .catch((err) => { console.error('Failed to load photos:', err); setPhotos([]); });
-  }, []);
   return (
     <div className="space-y-3">
-      <label className="studio-seg wide" data-testid="replace-upload">
+      <label className="studio-seg wide" data-testid="replace-upload" role="button" tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}>
         <ImagePlus className="h-4 w-4" /><span>{t('Upload a photo')}</span>
         <input type="file" accept="image/*" hidden onChange={(e) => { void pickedImage(e.target.files?.[0], el.id); e.target.value = ''; }} />
       </label>

@@ -1,6 +1,6 @@
 'use client';
 
-import { tr } from '@/lib/i18n';
+import { tr, plural } from '@/lib/i18n';
 import React, { useRef, useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -28,7 +28,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
 
 function elementLabel(el: AnyElement): string {
   if (el.name?.trim()) return el.name.trim();
-  const t = (el as any).text || '';
+  const t = 'text' in el ? el.text : '';
   const preview = t.replace(/==|\*{1,2}|\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 28);
   return preview || tr(el.type);
 }
@@ -67,7 +67,7 @@ export const LayersPanel: React.FC = () => {
       <div className="px-3 py-2.5 border-b border-[var(--studio-border)] flex items-center justify-between">
         <div>
           <div className="text-sm font-semibold">{tr('Layers')}</div>
-          <div className="text-[10px] text-[var(--studio-muted)]">{post.elements.length} element(s) · top = front · {tr('Shift+click to select several')}</div>
+          <div className="text-[10px] text-[var(--studio-muted)]">{plural('{n} element(s)', post.elements.length)} · {tr('top = front')} · {tr('Shift+click to select several')}</div>
         </div>
       </div>
       <ArrangeBar />
@@ -83,7 +83,15 @@ export const LayersPanel: React.FC = () => {
                 data-testid="layer-row"
                 data-layer-id={el.id}
                 className={`group relative flex items-center gap-1.5 px-2 py-1.5 rounded-md cursor-pointer select-none ${sel ? 'bg-black text-white' : inGroup ? 'bg-blue-500/15' : 'hover:bg-black/[0.04]'} ${el.hidden ? 'opacity-50' : ''} ${drag?.id === el.id ? 'opacity-40' : ''}`}
+                tabIndex={0}
+                aria-current={sel || undefined}
                 onClick={(e) => (e.shiftKey ? selectElement(el.id) : setSelection([el.id], el.id))}
+                // keyboard: Enter / Space selects the row (Shift adds it), F2 renames it
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (e.shiftKey) selectElement(el.id); else setSelection([el.id], el.id); }
+                  else if (e.key === 'F2') { e.preventDefault(); setRenaming(el.id); }
+                }}
               >
                 {drag && drag.drop === index && drag.id !== el.id && <div className="absolute -top-[3px] inset-x-1 h-0.5 rounded bg-blue-500" />}
                 {drag && index === layers.length - 1 && drag.drop === layers.length && <div className="absolute -bottom-[3px] inset-x-1 h-0.5 rounded bg-blue-500" />}
@@ -126,36 +134,36 @@ export const LayersPanel: React.FC = () => {
                   <button
                     onClick={(e) => { e.stopPropagation(); moveElementForward(el.id); }}
                     className={`p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                    title={tr('Forward')}
+                    title={tr('Forward')} aria-label={tr('Forward')}
                   ><ArrowUp className="h-3 w-3" /></button>
                   <button
                     onClick={(e) => { e.stopPropagation(); moveElementBackward(el.id); }}
                     className={`p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                    title={tr('Backward')}
+                    title={tr('Backward')} aria-label={tr('Backward')}
                   ><ArrowDown className="h-3 w-3" /></button>
                   <button
                     onClick={(e) => { e.stopPropagation(); duplicateElement(el.id); }}
                     className={`p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                    title={tr('Duplicate')}
+                    title={tr('Duplicate')} aria-label={tr('Duplicate')}
                   ><Copy className="h-3 w-3" /></button>
                 </div>
                 <button
                   data-testid="layer-hide"
                   onClick={(e) => { e.stopPropagation(); toggleHidden(el.id); }}
                   className={`p-1 rounded hover:bg-white/10 ${el.hidden ? 'opacity-100' : 'opacity-50 hover:opacity-100'} ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                  title={el.hidden ? 'Show' : 'Hide'}
+                  title={tr('Hide / show')} aria-label={tr('Hide / show')} aria-pressed={!!el.hidden}
                 >{el.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}</button>
                 <button
                   data-testid="layer-lock"
                   onClick={(e) => { e.stopPropagation(); toggleLock(el.id); }}
                   className={`p-1 rounded hover:bg-white/10 ${el.locked ? 'opacity-100 text-amber-500' : 'opacity-50 hover:opacity-100'} ${sel && !el.locked ? 'text-white' : !el.locked ? 'text-[var(--studio-muted)]' : ''}`}
-                  title={el.locked ? 'Unlock' : 'Lock'}
+                  title={tr('Lock / unlock')} aria-label={tr('Lock / unlock')} aria-pressed={!!el.locked}
                 >{el.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}</button>
                 <button
                   data-testid="layer-delete"
                   onClick={(e) => { e.stopPropagation(); removeElement(el.id); }}
                   className={`${rowActions} p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                  title={tr('Delete')}
+                  title={tr('Delete')} aria-label={tr('Delete')}
                 ><Trash2 className="h-3 w-3" /></button>
               </div>
             );

@@ -22,7 +22,7 @@ import { TEXTURES } from '@/lib/styles/textures';
 import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
 import { tr, useLang } from '@/lib/i18n';
 import { STYLE_AR } from '@/lib/styles/presets';
-import { FORMAT_DIMENSIONS, AnyElement, TextElement, PostFormat, TextAlign, BaytLayout, Post } from '@/lib/editor/types';
+import { FORMAT_DIMENSIONS, AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, ElementRole, PostFormat, TextAlign, BaytLayout, Post } from '@/lib/editor/types';
 import { assetUrl } from '@/lib/hosted/assets';
 import { fileToImageSrc } from '@/lib/editor/imageUpload';
 import { toast } from '@/hooks/use-toast';
@@ -74,12 +74,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+/** A small on/off button (a toggle, or one choice of several); aria-pressed tells screen readers which one is on. */
+function Pill({ on, className = '', ...rest }: { on: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" aria-pressed={on} {...rest}
+      className={`text-[10px] px-2 py-1 rounded border ${on ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)] hover:border-neutral-400'} ${className}`} />
+  );
+}
+
 // quick font sizes (px at the 1080 canvas) for each kind of text
 const QUICK_SIZES: Record<string, [number, number, number, number]> = {
   verse: [44, 60, 80, 110], headline: [36, 52, 72, 100], paragraph: [26, 34, 44, 56],
 };
 const QUICK_DEFAULT: [number, number, number, number] = [18, 24, 32, 44];
 const QUICK_LABEL = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' } as const;
+const ALIGN_LABEL: Record<TextAlign, string> = { right: 'Right', center: 'Centre', left: 'Left', justify: 'Justify' };
 
 /** Gesture props for a control: a drag / typing session / font trial becomes one undo step. */
 const gp = (g: Gesture) => ({ onGestureStart: g.start, onGestureEnd: g.end });
@@ -252,17 +261,17 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
           <div className="text-sm font-medium mt-0.5 capitalize truncate">{tr(element.type)}</div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.locked ? 'text-amber-600 bg-amber-50' : ''}`} onClick={() => toggleLock(element.id)} title={tr('Lock (L)')}>{element.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</Button>
-          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.hidden ? 'text-blue-600 bg-blue-50' : ''}`} onClick={() => toggleHidden(element.id)} title={tr('Hide (H)')}>{element.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
+          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.locked ? 'text-amber-600 bg-amber-50' : ''}`} onClick={() => toggleLock(element.id)} title={tr('Lock (L)')} aria-label={tr('Lock (L)')} aria-pressed={!!element.locked}>{element.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</Button>
+          <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.hidden ? 'text-blue-600 bg-blue-50' : ''}`} onClick={() => toggleHidden(element.id)} title={tr('Hide (H)')} aria-label={tr('Hide (H)')} aria-pressed={!!element.hidden}>{element.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
           <div className="w-px h-5 bg-[var(--studio-border)] mx-0.5" />
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => bringToFront(element.id)} title={tr('Bring to front')}><ArrowUp className="h-3.5 w-3.5" /></Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => sendToBack(element.id)} title={tr('Send to back')}><ArrowDown className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => bringToFront(element.id)} title={tr('Bring to front')} aria-label={tr('Bring to front')}><ArrowUp className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => sendToBack(element.id)} title={tr('Send to back')} aria-label={tr('Send to back')}><ArrowDown className="h-3.5 w-3.5" /></Button>
         </div>
       </div>
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
         <Section title="Transform">
           <Row label="Role">
-            <Select value={element.role || 'none'} onValueChange={(v) => g.update({ role: v === 'none' ? undefined : (v as any) })}>
+            <Select value={element.role || 'none'} onValueChange={(v) => g.update({ role: v === 'none' ? undefined : (v as ElementRole) })}>
               <SelectTrigger className="h-7 text-xs w-36"><SelectValue placeholder={tr('None')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">{tr('None')}</SelectItem>
@@ -315,10 +324,10 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
         {isText && <TypographySection element={element as TextElement} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}
         {isText && <TextEffectsSection element={element as TextElement} />}
 
-        {element.type === 'image' && <ImageSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'rule' && <RuleSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'dots' && <DotsSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'seal' && <SealSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'image' && <ImageSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'rule' && <RuleSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'dots' && <DotsSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'seal' && <SealSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
 
         <Section title="Actions" defaultOpen={false}>
           <div className="grid grid-cols-2 gap-2">
@@ -358,13 +367,9 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
         <FontPicker {...gp(g)} testId="font-picker" value={element.fontFamily} sample={element.text.replace(/==|\*\*|\*|\[\[|\]\]/g, '')} onChange={(v) => g.update({ fontFamily: v } as Partial<AnyElement>)} />
       </div>
       <Row label="Auto-fit">
-        <button
-          data-testid="autofit-toggle"
-          onClick={() => g.update({ fontSizeAuto: !element.fontSizeAuto } as Partial<AnyElement>)}
-          className={`text-[10px] px-2 py-1 rounded border ${element.fontSizeAuto ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-        >
+        <Pill on={!!element.fontSizeAuto} data-testid="autofit-toggle" onClick={() => g.update({ fontSizeAuto: !element.fontSizeAuto } as Partial<AnyElement>)}>
           {element.fontSizeAuto ? tr('ON') : tr('OFF')}
-        </button>
+        </Pill>
       </Row>
       <Row label="Size">
         <div className="flex items-center gap-2 w-40">
@@ -377,23 +382,22 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
           const px = (QUICK_SIZES[element.type] ?? QUICK_DEFAULT)[i];
           const on = !element.fontSizeAuto && element.fontSize === px;
           return (
-            <button key={k} data-testid={`quick-size-${k}`} title={tr('{name}: {px}px', { name: tr(QUICK_LABEL[k]), px })}
-              onClick={() => g.update({ fontSize: px, fontSizeAuto: false } as Partial<AnyElement>)}
-              className={`min-w-8 text-[10px] px-2 py-1 rounded border ${on ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)] hover:border-neutral-400'}`}
-            >{k}</button>
+            <Pill key={k} on={on} data-testid={`quick-size-${k}`} title={tr('{name}: {px}px', { name: tr(QUICK_LABEL[k]), px })} aria-label={tr('{name}: {px}px', { name: tr(QUICK_LABEL[k]), px })}
+              onClick={() => g.update({ fontSize: px, fontSizeAuto: false } as Partial<AnyElement>)} className="min-w-8"
+            >{k}</Pill>
           );
         })}
       </div>
       <Row label="Line H">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} value={[element.lineHeight * 100]} min={80} max={300} step={5} onValueChange={([v]) => g.update({ lineHeight: v / 100 } as Partial<AnyElement>)} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.lineHeight} onChange={(v) => g.update({ lineHeight: v } as Partial<AnyElement>)} step={0.05} />
+          <ScrubNumber {...gp(g)} value={element.lineHeight} onChange={(v) => g.update({ lineHeight: v } as Partial<AnyElement>)} step={0.05} min={0.5} max={4} />
         </div>
       </Row>
       <Row label="Tracking">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} value={[element.letterSpacing]} min={-5} max={20} step={0.5} onValueChange={([v]) => g.update({ letterSpacing: v } as Partial<AnyElement>)} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.letterSpacing} onChange={(v) => g.update({ letterSpacing: v } as Partial<AnyElement>)} step={0.5} />
+          <ScrubNumber {...gp(g)} value={element.letterSpacing} onChange={(v) => g.update({ letterSpacing: v } as Partial<AnyElement>)} step={0.5} min={-20} max={60} />
         </div>
       </Row>
       <Row label="Weight">
@@ -408,29 +412,16 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       </Row>
       <Row label="Style">
         <div className="flex items-center gap-1">
-          <button
-            onClick={() => g.update({ fontStyle: 'normal' } as Partial<AnyElement>)}
-            className={`text-[10px] px-2 py-1 rounded border ${(element.fontStyle || 'normal') === 'normal' ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-          >
-            {tr('Normal')}
-          </button>
-          <button
-            onClick={() => g.update({ fontStyle: 'italic' } as Partial<AnyElement>)}
-            className={`text-[10px] px-2 py-1 rounded border ${element.fontStyle === 'italic' ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'} italic font-serif`}
-          >
-            {tr('Italic')}
-          </button>
+          <Pill on={(element.fontStyle || 'normal') === 'normal'} onClick={() => g.update({ fontStyle: 'normal' } as Partial<AnyElement>)}>{tr('Normal')}</Pill>
+          <Pill on={element.fontStyle === 'italic'} onClick={() => g.update({ fontStyle: 'italic' } as Partial<AnyElement>)} className="italic font-serif">{tr('Italic')}</Pill>
         </div>
       </Row>
       <Row label="Align">
         <div className="flex items-center gap-1">
           {(['right', 'center', 'left', 'justify'] as TextAlign[]).map((a) => (
-            <button
-              key={a}
-              onClick={() => g.update({ textAlign: a } as Partial<AnyElement>)}
-              className={`text-[10px] px-2 py-1 rounded border ${element.textAlign === a ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-              title={a}
-            >{a === 'right' ? '⇥' : a === 'center' ? '↔' : a === 'left' ? '⇤' : '☰'}</button>
+            <Pill key={a} on={element.textAlign === a} onClick={() => g.update({ textAlign: a } as Partial<AnyElement>)}
+              title={tr(ALIGN_LABEL[a])} aria-label={tr(ALIGN_LABEL[a])}
+            >{a === 'right' ? '⇥' : a === 'center' ? '↔' : a === 'left' ? '⇤' : '☰'}</Pill>
           ))}
         </div>
       </Row>
@@ -441,10 +432,9 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
         <Row label="Tashkeel">
           <div className="flex items-center gap-1">
             {[false, true].map((hide) => (
-              <button key={String(hide)} data-testid={hide ? 'tashkeel-hide' : 'tashkeel-show'}
+              <Pill key={String(hide)} on={!!element.hideTashkeel === hide} data-testid={hide ? 'tashkeel-hide' : 'tashkeel-show'}
                 onClick={() => g.update({ hideTashkeel: hide } as Partial<AnyElement>)}
-                className={`text-[10px] px-2 py-1 rounded border ${!!element.hideTashkeel === hide ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-              >{hide ? tr('Without') : tr('With')}</button>
+              >{hide ? tr('Without') : tr('With')}</Pill>
             ))}
           </div>
         </Row>
@@ -469,7 +459,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       )}
       {element.type === 'verse' && (
         <Row label="Bayt">
-          <Select value={(element as any).baytLayout || 'stacked'} onValueChange={(v) => g.update({ baytLayout: v as BaytLayout } as Partial<AnyElement>)}>
+          <Select value={element.baytLayout || 'stacked'} onValueChange={(v) => g.update({ baytLayout: v as BaytLayout } as Partial<AnyElement>)}>
             <SelectTrigger data-testid="bayt-select" className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="stacked">{tr('Stacked (sadr / ajuz)')}</SelectItem>
@@ -480,12 +470,9 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       )}
       {(element.type === 'paragraph' || element.type === 'logo') && (
         <Row label="Boxed">
-          <button
-            onClick={() => g.update({ boxed: !element.boxed } as Partial<AnyElement>)}
-            className={`text-[10px] px-2 py-1 rounded border ${element.boxed ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-          >
+          <Pill on={!!element.boxed} onClick={() => g.update({ boxed: !element.boxed } as Partial<AnyElement>)}>
             {element.boxed ? tr('ON') : tr('OFF')}
-          </button>
+          </Pill>
         </Row>
       )}
       {element.boxed && (
@@ -496,7 +483,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
           <Row label="Radius">
             <div className="flex items-center gap-2 w-40">
               <Slider {...sp(g)} value={[element.boxRadius ?? 3]} min={0} max={50} step={1} onValueChange={([v]) => g.update({ boxRadius: v } as Partial<AnyElement>)} className="flex-1" />
-              <ScrubNumber {...gp(g)} value={element.boxRadius ?? 3} onChange={(v) => g.update({ boxRadius: v } as Partial<AnyElement>)} step={1} suffix="px" />
+              <ScrubNumber {...gp(g)} value={element.boxRadius ?? 3} onChange={(v) => g.update({ boxRadius: v } as Partial<AnyElement>)} step={1} min={0} max={1000} suffix="px" />
             </div>
           </Row>
         </>
@@ -505,20 +492,30 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
   );
 };
 
-const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }> = ({ value, onSelect }) => {
-  const [photos, setPhotos] = useState<Array<{ id: string; fileName: string; label: string; url: string; category: string }>>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+export type LibraryPhoto = { id: string; fileName: string; label: string; url: string; category: string };
 
+/** The photo library (/api/photos): null while loading, [] when there are none or it could not be read. */
+export function useLibraryPhotos(): LibraryPhoto[] | null {
+  const [photos, setPhotos] = useState<LibraryPhoto[] | null>(null);
   React.useEffect(() => {
+    let live = true;
     fetch('/api/photos')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.photos) setPhotos(data.photos);
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<{ photos?: LibraryPhoto[] }>;
       })
-      .catch((err) => console.error('Failed to load photos:', err))
-      .finally(() => setLoading(false));
+      .then((data) => { if (live) setPhotos(data.photos ?? []); })
+      .catch((err) => { console.error('Failed to load photos:', err); if (live) setPhotos([]); });
+    return () => { live = false; };
   }, []);
+  return photos;
+}
+
+const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }> = ({ value, onSelect }) => {
+  const loaded = useLibraryPhotos();
+  const loading = loaded === null;
+  const photos = loaded ?? [];
+  const [search, setSearch] = useState('');
 
   const filtered = photos.filter((p) => (p.label || p.fileName || '').toLowerCase().includes(search.toLowerCase()) || (p.category || '').toLowerCase().includes(search.toLowerCase()));
 
@@ -551,7 +548,7 @@ const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }>
                 isSelected ? 'border-amber-600 ring-2 ring-amber-600/30' : 'border-[var(--studio-border)] hover:border-neutral-400'
               } bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:6px_6px]`}
             >
-              <img src={p.url} alt={p.label || p.fileName} className="w-full h-full object-contain p-0.5" />
+              <img src={assetUrl(p.url)} alt={p.label || p.fileName} loading="lazy" className="w-full h-full object-contain p-0.5" />
             </button>
           );
         })}
@@ -560,7 +557,7 @@ const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }>
   );
 };
 
-const ImageSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches?: string[] }> = ({ element, g, paper, paletteSwatches = [] }) => {
+const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string; paletteSwatches?: string[] }> = ({ element, g, paper, paletteSwatches = [] }) => {
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -595,32 +592,28 @@ const ImageSection: React.FC<{ element: any; g: Gesture; paper?: string; palette
       <Row label="Blur">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} data-testid="image-blur" value={[element.blur ?? 0]} min={0} max={40} step={1} onValueChange={([v]) => g.update({ blur: v })} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.blur ?? 0} onChange={(v) => g.update({ blur: v })} step={1} suffix="px" />
+          <ScrubNumber {...gp(g)} value={element.blur ?? 0} onChange={(v) => g.update({ blur: v })} step={1} min={0} max={100} suffix="px" />
         </div>
       </Row>
       <Row label="Darken">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} value={[element.darken ?? 0]} min={0} max={100} step={1} onValueChange={([v]) => g.update({ darken: v })} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.darken ?? 0} onChange={(v) => g.update({ darken: v })} step={1} suffix="%" />
+          <ScrubNumber {...gp(g)} value={element.darken ?? 0} onChange={(v) => g.update({ darken: v })} step={1} min={0} max={100} suffix="%" />
         </div>
       </Row>
       <Row label="Fade mask">
-        <button onClick={() => g.update({ fadeMask: !element.fadeMask })} className={`text-[10px] px-2 py-1 rounded border ${element.fadeMask ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}>{element.fadeMask ? tr('ON') : tr('OFF')}</button>
+        <Pill on={!!element.fadeMask} onClick={() => g.update({ fadeMask: !element.fadeMask })}>{element.fadeMask ? tr('ON') : tr('OFF')}</Pill>
       </Row>
       <Row label="Radius">
         <div className="flex items-center gap-2 w-40">
           <Slider {...sp(g)} value={[element.borderRadius]} min={0} max={50} step={1} onValueChange={([v]) => g.update({ borderRadius: v })} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.borderRadius} onChange={(v) => g.update({ borderRadius: v })} step={1} suffix="%" />
+          <ScrubNumber {...gp(g)} value={element.borderRadius} onChange={(v) => g.update({ borderRadius: v })} step={1} min={0} max={50} suffix="%" />
         </div>
       </Row>
       <Row label="Halo circle">
-        <button
-          data-testid="halo-toggle"
-          onClick={() => g.update({ halo: !element.halo })}
-          className={`text-[10px] px-2 py-1 rounded border ${element.halo ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-        >
+        <Pill on={!!element.halo} data-testid="halo-toggle" onClick={() => g.update({ halo: !element.halo })}>
           {element.halo ? tr('ON') : tr('OFF')}
-        </button>
+        </Pill>
       </Row>
       {element.halo && (
         <div className="space-y-2.5 rounded-md bg-black/[0.025] p-2">
@@ -628,52 +621,48 @@ const ImageSection: React.FC<{ element: any; g: Gesture; paper?: string; palette
           <Row label="Halo Size">
             <div className="flex items-center gap-2 w-40">
               <Slider {...sp(g)} value={[element.haloSize ?? 75]} min={20} max={150} step={1} onValueChange={([v]) => g.update({ haloSize: v })} className="flex-1" />
-              <ScrubNumber {...gp(g)} value={element.haloSize ?? 75} onChange={(v) => g.update({ haloSize: v })} step={1} suffix="%" />
+              <ScrubNumber {...gp(g)} value={element.haloSize ?? 75} onChange={(v) => g.update({ haloSize: v })} step={1} min={0} max={300} suffix="%" />
             </div>
           </Row>
           <Row label="Halo Y">
             <div className="flex items-center gap-2 w-40">
               <Slider {...sp(g)} value={[element.haloY ?? 38]} min={0} max={100} step={1} onValueChange={([v]) => g.update({ haloY: v })} className="flex-1" />
-              <ScrubNumber {...gp(g)} value={element.haloY ?? 38} onChange={(v) => g.update({ haloY: v })} step={1} suffix="%" />
+              <ScrubNumber {...gp(g)} value={element.haloY ?? 38} onChange={(v) => g.update({ haloY: v })} step={1} min={0} max={100} suffix="%" />
             </div>
           </Row>
         </div>
       )}
       <Row label="Drop Shadow">
-        <button
-          data-testid="shadow-toggle"
-          onClick={() => g.update({ shadow: !element.shadow })}
-          className={`text-[10px] px-2 py-1 rounded border ${element.shadow ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
-        >
+        <Pill on={!!element.shadow} data-testid="shadow-toggle" onClick={() => g.update({ shadow: !element.shadow })}>
           {element.shadow ? tr('ON') : tr('OFF')}
-        </button>
+        </Pill>
       </Row>
     </Section>
   );
 };
 
-const RuleSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
+const RuleSection: React.FC<{ element: RuleElement; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Rule">
     <Row label="Color"><ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c })} swatches={paletteSwatches} /></Row>
     <Row label="Thickness">
       <div className="flex items-center gap-2 w-40">
         <Slider {...sp(g)} value={[element.thickness]} min={0.5} max={20} step={0.5} onValueChange={([v]) => g.update({ thickness: v })} className="flex-1" />
-        <ScrubNumber {...gp(g)} value={element.thickness} onChange={(v) => g.update({ thickness: v })} step={0.5} suffix="px" />
+        <ScrubNumber {...gp(g)} value={element.thickness} onChange={(v) => g.update({ thickness: v })} step={0.5} min={0.5} max={100} suffix="px" />
       </div>
     </Row>
   </Section>
 );
 
-const DotsSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
+const DotsSection: React.FC<{ element: DotsElement; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Dots">
-    <ScrubNumber {...gp(g)} label="Count" value={element.count} onChange={(v) => g.update({ count: Math.round(v) })} step={1} min={1} max={20} />
-    <ScrubNumber {...gp(g)} label="Active" value={element.activeIndex} onChange={(v) => g.update({ activeIndex: Math.round(v) })} step={1} min={0} max={element.count - 1} />
+    <ScrubNumber {...gp(g)} label="Count" value={element.count} onChange={(v) => { const count = Math.round(v); g.update({ count, activeIndex: Math.min(element.activeIndex, count - 1) }); }} step={1} min={1} max={20} />
+    <ScrubNumber {...gp(g)} label="Active" value={element.activeIndex} onChange={(v) => g.update({ activeIndex: Math.round(v) })} step={1} min={0} max={Math.max(0, element.count - 1)} />
     <Row label="Color"><ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c })} swatches={paletteSwatches} /></Row>
     <Row label="Active"><ColorPicker {...gp(g)} against={paper} value={element.activeColor} onChange={(c) => g.update({ activeColor: c })} swatches={paletteSwatches} /></Row>
   </Section>
 );
 
-const SealSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
+const SealSection: React.FC<{ element: SealElement; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Seal">
     <Row label="Text"><Input value={element.text} onChange={(e) => g.update({ text: e.target.value })} className="h-7 text-xs w-32" dir="rtl" /></Row>
     <div className="space-y-1.5"><Label className="text-[11px] text-[var(--studio-muted)]">{tr('Font')}</Label><FontPicker {...gp(g)} value={element.fontFamily} sample={element.text} onChange={(v) => g.update({ fontFamily: v })} /></div>

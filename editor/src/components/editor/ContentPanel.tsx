@@ -32,7 +32,7 @@ export const ContentPanel: React.FC = () => {
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { if (!loaded) fetch(); }, [loaded, fetch]);
+  useEffect(() => { if (!loaded) fetch().catch((e) => console.error('Content panel: loading the library failed', e)); }, [loaded, fetch]);
 
   const days = useMemo(() => [...new Set(posts.map((p) => p.day))].sort((a, b) => a - b), [posts]);
   const withIssues = useMemo(() => new Map(posts.map((p) => [p.id, issues(p)])), [posts, issues]);
@@ -45,28 +45,42 @@ export const ContentPanel: React.FC = () => {
   const count = (st: ReviewStatus) => posts.filter((p) => (review[p.id]?.status ?? 'needs_checking') === st).length;
   const problems = posts.filter((p) => withIssues.get(p.id)?.some((i) => i.severity === 'error')).length;
 
-  const doImport = async (text: string) => {
-    const r = await importText(text);
-    if (r.ok) { toast({ title: t('Imported {a} new, {u} updated', { a: r.added, u: r.updated }) }); setRaw(''); setOpen(false); }
-    else toast({ title: t('Nothing imported'), description: r.errors[0] });
+  // a failed request or file read: say so instead of leaving an unhandled rejection
+  const failed = (title: string, e: unknown) => {
+    console.error(`Content panel: ${title}`, e);
+    toast({ title: t(title), description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
   };
-  const onFile = async (f: File | undefined) => { if (f) await doImport(await f.text()); if (fileRef.current) fileRef.current.value = ''; };
+  const doImport = async (text: string) => {
+    try {
+      const r = await importText(text);
+      if (r.ok) { toast({ title: t('Imported {a} new, {u} updated', { a: r.added, u: r.updated }) }); setRaw(''); setOpen(false); }
+      else toast({ title: t('Nothing imported'), description: r.errors[0] });
+    } catch (e) { failed('Nothing imported', e); }
+  };
+  const onFile = async (f: File | undefined) => {
+    try { if (f) await doImport(await f.text()); }
+    catch (e) { failed('Nothing imported', e); }
+    finally { if (fileRef.current) fileRef.current.value = ''; }
+  };
 
   const make = async (p: ContentPost) => {
     setBusy(p.id);
     try {
       const r = await makePost(p.id);
       if (r) toast({ title: t('Post made in “{s}”', { s: ar ? STYLE_AR[styleFor(p)]?.name ?? styleFor(p) : styleById(styleFor(p)).name }), description: r.hidden.length ? t('Hidden (nothing for them in this content): {r}', { r: r.hidden.join(', ') }) : undefined });
-    } finally { setBusy(null); }
+    } catch (e) { failed('Could not make the post', e); }
+    finally { setBusy(null); }
   };
   const other = async (p: ContentPost) => {
     setBusy(p.id);
     try { const r = await restyle(p.id); if (r) toast({ title: t('Now in “{s}” (Ctrl+Z to go back)', { s: ar ? STYLE_AR[r.style]?.name ?? r.style : styleById(r.style).name }) }); }
+    catch (e) { failed('Could not change the style', e); }
     finally { setBusy(null); }
   };
   const wholeDay = async (d: number) => {
     setBusy(`day-${d}`);
     try { const r = await makeDay(d); toast({ title: t('Day {n}: {m} posts made', { n: d, m: r.made.length }), description: r.skipped.length ? t('Skipped (fix their problems first): {s}', { s: r.skipped.join(', ') }) : undefined }); }
+    catch (e) { failed('Could not make the posts of this day', e); }
     finally { setBusy(null); }
   };
   const copy = async (p: ContentPost) => {
@@ -138,7 +152,7 @@ export const ContentPanel: React.FC = () => {
               <div key={p.id} data-testid={`content-card-${p.id}`} className={`rounded-lg border bg-white p-3 space-y-2 ${blocked ? 'border-rose-300' : 'border-[var(--studio-border)]'}`}>
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[10px] font-mono text-[var(--studio-muted)] bg-black/[0.04] px-1.5 py-0.5 rounded">{p.id}</span>
-                  <button data-testid={`content-status-${p.id}`} onClick={() => setStatus(p.id, NEXT[st])} title={t('Click to cycle review status')}
+                  <button data-testid={`content-status-${p.id}`} onClick={() => setStatus(p.id, NEXT[st]).catch((e) => failed('Could not save the review status', e))} title={t('Click to cycle review status')}
                     className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${st === 'checked' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : st === 'wrong' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
                     {st === 'checked' ? '✅ ' + t('Checked') : st === 'wrong' ? '❌ ' + t('Wrong') : '⚠️ ' + t('Needs Checking')}
                   </button>

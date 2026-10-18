@@ -136,7 +136,7 @@ export const PhoneMenu: React.FC = () => {
         <Select onValueChange={(v) => { const el = newElement(v as AnyElement['type']); if (el) { addElement(el); close(); } }}>
           <SelectTrigger aria-label={t('Add element')} data-testid="menu-add-element" className="h-9 w-40 text-xs"><SelectValue placeholder={t('Add element')} /></SelectTrigger>
           <SelectContent>
-            {(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'rule', 'dots', 'seal', 'image'] as AnyElement['type'][]).map((k) => (
+            {ADD_KINDS.map((k) => (
               <SelectItem key={k} value={k}><span className="text-xs capitalize">{t(k)}</span></SelectItem>
             ))}
           </SelectContent>
@@ -244,7 +244,7 @@ const DesktopTopBar: React.FC = () => {
               <SelectValue placeholder={t('Add')} />
             </SelectTrigger>
             <SelectContent>
-              {(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'rule', 'dots', 'seal', 'image'] as AnyElement['type'][]).map((t) => (
+              {ADD_KINDS.map((t) => (
                 <SelectItem key={t} value={t}><span className="text-xs capitalize">{tt(t)}</span></SelectItem>
               ))}
             </SelectContent>
@@ -317,7 +317,7 @@ const DesktopTopBar: React.FC = () => {
           <QABadge onClick={() => setLeftDock('render')} />
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title={t('Export size')}>
             {([1, 2] as const).map((k) => (
-              <button key={k} data-testid={`export-scale-${k}`} onClick={() => setExportScale(k)}
+              <button key={k} data-testid={`export-scale-${k}`} aria-pressed={exportScale === k} onClick={() => setExportScale(k)}
                 className={`h-7 px-2 rounded text-[11px] ${exportScale === k ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
                 {k === 1 ? '1080' : '2×'}
               </button>
@@ -331,3 +331,6 @@ const DesktopTopBar: React.FC = () => {
     </TooltipProvider>
   );
 };
+/** Element kinds the Add menu offers (phone menu and desktop top bar). */
+const ADD_KINDS: AnyElement['type'][] = ['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'rule', 'dots', 'seal', 'image'];
+

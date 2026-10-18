@@ -114,7 +114,10 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
   return (
     <div ref={box} className="relative w-full">
       <button
+        type="button"
         data-testid={testId}
+        aria-haspopup="true"
+        aria-expanded={open}
         onClick={() => { if (open) close(true); else { setCursor(null); setOpen(true); } }}
         className="w-full h-9 px-2.5 flex items-center justify-between gap-2 rounded-md border border-[var(--studio-border)] bg-white hover:border-neutral-400 text-start"
       >
@@ -173,16 +176,16 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
                     </div>
                   </button>
                   {!bannedFonts.includes(f.family) && (
-                    <button data-testid={`fav-${f.family}`} title={isFavorite(f) ? tr('Remove from favorites') : tr('Add to favorites (goes to the top)')}
+                    <button data-testid={`fav-${f.family}`} title={isFavorite(f) ? tr('Remove from favorites') : tr('Add to favorites (goes to the top)')} aria-label={isFavorite(f) ? tr('Remove from favorites') : tr('Add to favorites (goes to the top)')} aria-pressed={isFavorite(f)}
                       onClick={() => toggleFavorite(f.family, isFavorite(f))}
-                      className={`absolute end-8 top-1.5 rounded bg-white/90 p-1 ${isFavorite(f) ? 'text-amber-500' : 'text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-amber-500'}`}>
+                      className={`absolute end-8 top-1.5 rounded bg-white/90 p-1 ${isFavorite(f) ? 'text-amber-500' : 'text-neutral-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-amber-500'}`}>
                       <Star className={`h-3 w-3 ${isFavorite(f) ? 'fill-amber-400' : ''}`} />
                     </button>
                   )}
                   {bannedFonts.includes(f.family) ? (
-                    <button data-testid={`unban-${f.family}`} title={tr('Show this font again')} onClick={() => unbanFont(f.family)} className="absolute end-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-500 hover:text-black"><Eye className="h-3 w-3" /></button>
+                    <button data-testid={`unban-${f.family}`} title={tr('Show this font again')} aria-label={tr('Show this font again')} onClick={() => unbanFont(f.family)} className="absolute end-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-500 hover:text-black"><Eye className="h-3 w-3" /></button>
                   ) : (
-                    <button data-testid={`ban-${f.family}`} title={tr('I don’t like this font — hide it (AI agents won’t use it either)')} onClick={() => hide(f.family)} className="absolute end-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-rose-600"><EyeOff className="h-3 w-3" /></button>
+                    <button data-testid={`ban-${f.family}`} title={tr('I don’t like this font — hide it (AI agents won’t use it either)')} aria-label={tr('I don’t like this font — hide it (AI agents won’t use it either)')} onClick={() => hide(f.family)} className="absolute end-1.5 top-1.5 rounded bg-white/90 p-1 text-neutral-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-rose-600"><EyeOff className="h-3 w-3" /></button>
                   )}
                   </div>
                 ))}
