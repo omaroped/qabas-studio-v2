@@ -5,6 +5,7 @@ import { useEditorStore } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
 import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
+import { SelectionHandles } from './SelectionHandles';
 import { postsNewestFirst } from '@/lib/editor/postOrder';
 import { runQA, useQA, SAFE } from '@/lib/editor/qa';
 
@@ -21,7 +22,7 @@ const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // a pointer-down on the paper or the grey workspace around it (not on an element)
 // Empty = not on an element, and really inside the workspace: React also bubbles events from portals
 // (the text style toolbar, menus) through here, and those are not empty space.
-const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !!t.closest('.studio-canvas-workspace');
+const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el, [data-handles-for]') && !!t.closest('.studio-canvas-workspace');
 
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -285,6 +286,7 @@ export const Canvas: React.FC = () => {
 
   // sort elements by zIndex
   const sorted = [...post.elements].sort((a, b) => a.zIndex - b.zIndex);
+  const handlesFor = post.elements.find((el) => el.id === selectedElementId && el.id !== editingId && !el.locked && !el.hidden);
 
   return (
     <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
@@ -339,6 +341,16 @@ export const Canvas: React.FC = () => {
               safeSidePct={(SAFE[post.format].side / nativeW) * 100}
             />
           ))}
+
+          {/* Resize / rotate handles: a layer above every element, placed and rotated like the selected one,
+              so an element stacked higher (e.g. the poet line over the bayt's corners) never takes the drag */}
+          {handlesFor && (
+            <div data-editor-only data-handles-for={handlesFor.id} className="absolute pointer-events-none"
+              style={{ left: `${handlesFor.x - handlesFor.width / 2}%`, top: `${handlesFor.y - handlesFor.height / 2}%`, width: `${handlesFor.width}%`, height: `${handlesFor.height}%`, transform: `rotate(${handlesFor.rotation}deg)`, zIndex: 9998 }}>
+              <SelectionHandles element={handlesFor} canvasW={nativeW} canvasH={nativeH} displayW={displayW} displayH={displayH}
+                others={post.elements.filter((e) => e.id !== handlesFor.id)} safeSidePct={(SAFE[post.format].side / nativeW) * 100} onGuides={setGuides} />
+            </div>
+          )}
 
           {/* Profile picture: Instagram shows it as a circle (guide only, never exported) */}
           {post.format === 'avatar' && (
