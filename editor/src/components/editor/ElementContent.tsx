@@ -248,11 +248,11 @@ export const isArcType = (el: AnyElement) => el.type === 'headline' || el.type =
 // (joining and tashkeel kept); the glyphs are then placed along the curve. The chord of the arc is the element's width.
 const ArcText: React.FC<{ el: TextElement; style: React.CSSProperties; fontSizePx: number; canvasW: number; canvasH: number; boxStyle: React.CSSProperties }> = ({ el, style, fontSizePx, canvasW, canvasH, boxStyle }) => {
   const W = (el.width / 100) * canvasW, H = (el.height / 100) * canvasH;
-  const deg = Math.max(-300, Math.min(300, el.arc ?? 0)), t = (Math.abs(deg) * Math.PI) / 180;
-  const R = W / 2 / Math.sin(Math.min(t, Math.PI) / 2);
-  const sag = t > Math.PI ? R + R * Math.sin(t / 2 - Math.PI / 2) : R * (1 - Math.cos(t / 2)); // how far the middle bulges
-  const up = deg > 0, base = H / 2 + (up ? sag / 2 : -sag / 2) + fontSizePx * 0.3;
-  const d = `M 0 ${base} A ${R} ${R} 0 ${t > Math.PI ? 1 : 0} ${up ? 1 : 0} ${W} ${base}`;
+  const deg = Math.max(-180, Math.min(180, el.arc ?? 0)), t = (Math.abs(deg) * Math.PI) / 180;
+  const R = W / 2 / Math.sin(t / 2), sag = R * (1 - Math.cos(t / 2)); // sag: how far the middle bulges
+  // centre the whole line (ascent ≈ 0.8em above the baseline, descent ≈ 0.3em below) in the box
+  const up = deg > 0, base = (H + (up ? sag : -sag) + 0.5 * fontSizePx) / 2;
+  const d = `M 0 ${base} A ${R} ${R} 0 0 ${up ? 1 : 0} ${W} ${base}`;
   const id = `arc-${el.id}`;
   const { textShadow: shadow, WebkitTextStroke: stroke, ...rest } = style as React.CSSProperties & { WebkitTextStroke?: string };
   const [sw, ...sc] = String(stroke ?? '').split(' ');

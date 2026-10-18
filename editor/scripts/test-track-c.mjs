@@ -93,6 +93,35 @@ check('Tashkeel colour works in the side-by-side bayt; hiding tashkeel removes t
 await S(() => { const s = window.__studio.getState(); s.undo(); s.undo(); s.undo(); }); await settle(800);
 check('Undo removes the tashkeel colour', !(await el(verse.id)).tashkeelColor);
 
+// ── 2. Outline, shadow, arc ────────────────────────────────────────────
+const RUBY = [0xe0, 0x11, 0x5f];
+await S((id) => window.__studio.getState().updateElement(id, { tashkeelColor: '#D4A017', strokeWidth: 4, strokeColor: '#E0115F' }), verse.id); await settle(1500);
+const outlinePng = await exportPng();
+const outlined = await countColour(outlinePng, RUBY, boxOf(await el(verse.id)), true);
+const outlinedGold = await countColour(outlinePng, GOLD, boxOf(await el(verse.id)));
+savePng('04-outline-export.png', outlinePng); savePng('05-outline-and-gold-tashkeel-zoom3x.png', outlined.zoom);
+check('Outline shows in the export (and the gold tashkeel stays)', plain.n < 50 && outlined.n > 1500 && outlinedGold.n > 200, `outline px ${outlined.n}, gold px ${outlinedGold.n}`);
+await S((id) => window.__studio.getState().updateElement(id, { shadowBlur: 0, shadowX: 12, shadowY: 12, shadowColor: '#1E5BD8' }), verse.id); await settle(1200);
+const shadowed = await countColour(await exportPng(), [0x1e, 0x5b, 0xd8], boxOf(await el(verse.id)));
+check('Custom shadow (blur 0, offset 12/12, blue) shows in the export', shadowed.n > 1500, `blue px ${shadowed.n}`);
+await S(() => { const s = window.__studio.getState(); s.undo(); s.undo(); }); await settle(800);
+const v2 = await el(verse.id);
+check('Undo removes the shadow and the outline', !v2.strokeWidth && v2.shadowX == null && !v2.tashkeelColor);
+// arc: a headline bent with SVG <textPath>; joining kept = the text on the arc is exactly as long as the same text straight
+const arcText = 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ';
+await S(({ v, text }) => window.__studio.getState().addElement({ ...v, id: 'trackc-arc', type: 'headline', text, x: 50, y: 22, width: 80, height: 22, fontSize: 80, fontSizeAuto: false, baytLayout: undefined, zIndex: 90, arc: 140, tashkeelColor: '#D4A017' }), { v: verse, text: arcText }); await settle(2000);
+const arcInfo = await S(() => {
+  const t = document.querySelector('[data-el-id="trackc-arc"] svg text');
+  if (!t) return null;
+  const flat = t.cloneNode(true); flat.textContent = t.textContent; t.parentNode.appendChild(flat);
+  const r = { onArc: t.getComputedTextLength(), straight: flat.getComputedTextLength() }; flat.remove(); return r;
+});
+await p.locator('[data-el-id="trackc-arc"]').screenshot({ path: path.join(SHOTS, '06-arc-text-canvas.png') });
+savePng('07-arc-text-export.png', await exportPng());
+check('Arc text is drawn on an SVG textPath and keeps its joining', !!arcInfo && Math.abs(arcInfo.onArc - arcInfo.straight) < 1, JSON.stringify(arcInfo));
+await S(() => window.__studio.getState().undo()); await settle(600);
+check('Undo removes the arc headline', !(await el('trackc-arc')));
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 await tidy();
 fs.writeFileSync(path.join(SHOTS, 'results.json'), JSON.stringify(results, null, 2));
