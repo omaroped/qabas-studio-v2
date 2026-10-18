@@ -26,12 +26,35 @@ import { FORMAT_DIMENSIONS, AnyElement, TextElement, PostFormat, TextAlign, Bayt
 import { assetUrl } from '@/lib/hosted/assets';
 import { fileToImageSrc } from '@/lib/editor/imageUpload';
 import { toast } from '@/hooks/use-toast';
+import { ScrubNumber } from './controls/ScrubNumber';
+import { ColorPicker } from './controls/ColorPicker';
+import { useElementGesture, Gesture } from './controls/useElementGesture';
+
+// which inspector sections you opened or closed, remembered in this browser
+const SECTIONS_KEY = 'qabas-inspector-sections';
+function readSections(): Record<string, boolean> {
+  if (typeof window === 'undefined') return {};
+  try {
+    return JSON.parse(localStorage.getItem(SECTIONS_KEY) || '{}');
+  } catch (err) {
+    console.warn('Inspector sections: saved state unreadable, using defaults', err);
+    return {};
+  }
+}
 
 function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpenState] = useState(() => readSections()[title] ?? defaultOpen);
+  const setOpen = (o: boolean) => {
+    setOpenState(o);
+    try {
+      localStorage.setItem(SECTIONS_KEY, JSON.stringify({ ...readSections(), [title]: o }));
+    } catch (err) {
+      console.warn('Inspector sections: could not save', err);
+    }
+  };
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="border-b border-[var(--studio-border)]">
-      <CollapsibleTrigger className="group flex w-full items-center justify-between px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--studio-muted)] hover:bg-black/[0.025] hover:text-neutral-700 transition-colors">
+    <Collapsible open={open} onOpenChange={setOpen} data-section={title} className="border-b border-[var(--studio-border)]">
+      <CollapsibleTrigger data-testid={`section-${title}`} className="group flex w-full items-center justify-between px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--studio-muted)] hover:bg-black/[0.025] hover:text-neutral-700 transition-colors">
         <span>{tr(title)}</span>
         <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${open ? '' : '-rotate-90'} group-hover:text-neutral-500`} />
       </CollapsibleTrigger>
@@ -51,51 +74,17 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function NumberField({ value, onChange, step = 0.1, min, max, suffix, testId }: { value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; suffix?: string; testId?: string }) {
-  return (
-    <div className="flex items-center gap-1 w-24">
-      <Input
-        data-testid={testId}
-        type="number"
-        value={Number.isFinite(value) ? Math.round(value * 100) / 100 : 0}
-        step={step}
-        min={min}
-        max={max}
-        onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
-        className="h-7 text-xs w-full"
-      />
-      {suffix && <span className="text-[10px] text-[var(--studio-muted)]">{suffix}</span>}
-    </div>
-  );
-}
+// quick font sizes (px at the 1080 canvas) for each kind of text
+const QUICK_SIZES: Record<string, [number, number, number, number]> = {
+  verse: [44, 60, 80, 110], headline: [36, 52, 72, 100], paragraph: [26, 34, 44, 56],
+};
+const QUICK_DEFAULT: [number, number, number, number] = [18, 24, 32, 44];
+const QUICK_LABEL = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' } as const;
 
-function ColorField({ value, onChange, swatches, testId }: { value: string; onChange: (v: string) => void; swatches?: string[]; testId?: string }) {
-  // If value is a gradient string, fall back to a neutral color for the picker
-  const isGradient = value.startsWith('linear-gradient') || value.startsWith('rgba') || value === 'transparent';
-  return (
-    <div className="flex items-center gap-1.5">
-      <input
-        data-testid={testId}
-        type="color"
-        value={isGradient ? '#888888' : value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-6 w-6 rounded border border-[var(--studio-border)] cursor-pointer p-0"
-      />
-      {swatches && swatches.length > 0 && (
-        <div className="flex items-center gap-1">
-          {swatches.map((c, i) => {
-            if (c.startsWith('linear-gradient') || c === 'transparent') {
-              return (
-                <button key={`${c}-${i}`} onClick={() => onChange(c)} className="h-4 w-4 rounded border border-[var(--studio-border)]" style={{ background: c === 'transparent' ? 'transparent' : c }} title={c.slice(0, 24)} />
-              );
-            }
-            return <button key={`${c}-${i}`} onClick={() => onChange(c)} className="h-4 w-4 rounded-full border border-black/10" style={{ background: c }} title={c} />;
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
+/** Gesture props for a control: a drag / typing session / font trial becomes one undo step. */
+const gp = (g: Gesture) => ({ onGestureStart: g.start, onGestureEnd: g.end });
+/** Sliders: one undo step per drag. */
+const sp = (g: Gesture) => ({ onPointerDown: g.start, onValueCommit: () => g.end(true) });
 
 export const Inspector: React.FC = () => {
   useLang((st) => st.lang); // re-render on language change (children use tr())
@@ -211,7 +200,7 @@ const PostInspector: React.FC = () => {
             </div>
           </Row>
           <Row label="Tint">
-            <ColorField value={post.textureConfig.tint} onChange={(c) => updateTextureConfig({ tint: c })} swatches={paletteSwatches} />
+            <ColorPicker value={post.textureConfig.tint} onChange={(c) => updateTextureConfig({ tint: c })} swatches={paletteSwatches} />
           </Row>
           <Row label="Blend">
             <Select value={post.textureConfig.blend} onValueChange={(v) => updateTextureConfig({ blend: v })}>
@@ -226,12 +215,12 @@ const PostInspector: React.FC = () => {
         </Section>
 
         <Section title="Palette">
-          <Row label="Paper"><ColorField value={post.palette.paper} onChange={(c) => updatePalette({ paper: c })} swatches={paletteSwatches} /></Row>
-          <Row label="Ink"><ColorField value={post.palette.ink} onChange={(c) => updatePalette({ ink: c })} swatches={paletteSwatches} /></Row>
-          <Row label="Accent"><ColorField value={post.palette.accent} onChange={(c) => updatePalette({ accent: c })} swatches={paletteSwatches} /></Row>
-          <Row label="Muted"><ColorField value={post.palette.muted} onChange={(c) => updatePalette({ muted: c })} swatches={paletteSwatches} /></Row>
-          <Row label="Panel"><ColorField value={post.palette.panel || 'transparent'} onChange={(c) => updatePalette({ panel: c })} swatches={paletteSwatches} /></Row>
-          <Row label="Highlight"><ColorField value={post.palette.highlight || post.palette.accent} onChange={(c) => updatePalette({ highlight: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Paper"><ColorPicker value={post.palette.paper} onChange={(c) => updatePalette({ paper: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Ink"><ColorPicker against={post.palette.paper} value={post.palette.ink} onChange={(c) => updatePalette({ ink: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Accent"><ColorPicker against={post.palette.paper} value={post.palette.accent} onChange={(c) => updatePalette({ accent: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Muted"><ColorPicker against={post.palette.paper} value={post.palette.muted} onChange={(c) => updatePalette({ muted: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Panel"><ColorPicker alpha testId="palette-panel" value={post.palette.panel || 'transparent'} onChange={(c) => updatePalette({ panel: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Highlight"><ColorPicker value={post.palette.highlight || post.palette.accent} onChange={(c) => updatePalette({ highlight: c })} swatches={paletteSwatches} /></Row>
         </Section>
       </ScrollArea>
     </aside>
@@ -239,7 +228,8 @@ const PostInspector: React.FC = () => {
 };
 
 const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ element, post }) => {
-  const updateElement = useEditorStore((s) => s.updateElement);
+  const g = useElementGesture(element.id);
+  const updateElement = g.update;
   const removeElement = useEditorStore((s) => s.removeElement);
   const duplicateElement = useEditorStore((s) => s.duplicateElement);
   const resetElementPosition = useEditorStore((s) => s.resetElementPosition);
@@ -272,7 +262,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
         <Section title="Transform">
           <Row label="Role">
-            <Select value={element.role || 'none'} onValueChange={(v) => updateElement(element.id, { role: v === 'none' ? undefined : (v as any) })}>
+            <Select value={element.role || 'none'} onValueChange={(v) => g.update({ role: v === 'none' ? undefined : (v as any) })}>
               <SelectTrigger className="h-7 text-xs w-36"><SelectValue placeholder={tr('None')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">{tr('None')}</SelectItem>
@@ -304,14 +294,16 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
               </SelectContent>
             </Select>
           </Row>
-          <Row label="X"><NumberField value={element.x} onChange={(v) => updateElement(element.id, { x: v })} step={0.5} suffix="%" /></Row>
-          <Row label="Y"><NumberField value={element.y} onChange={(v) => updateElement(element.id, { y: v })} step={0.5} suffix="%" /></Row>
-          <Row label="Width"><NumberField value={element.width} onChange={(v) => updateElement(element.id, { width: v })} step={0.5} suffix="%" /></Row>
-          <Row label="Height"><NumberField value={element.height} onChange={(v) => updateElement(element.id, { height: v })} step={0.5} suffix="%" /></Row>
-          <Row label="Rotation"><NumberField value={element.rotation} onChange={(v) => updateElement(element.id, { rotation: v })} step={1} suffix="°" /></Row>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+            <ScrubNumber {...gp(g)} label="X" testId="x-input" value={element.x} onChange={(v) => g.update({ x: v })} step={0.5} suffix="%" />
+            <ScrubNumber {...gp(g)} label="Y" testId="y-input" value={element.y} onChange={(v) => g.update({ y: v })} step={0.5} suffix="%" />
+            <ScrubNumber {...gp(g)} label="Width" testId="w-input" value={element.width} onChange={(v) => g.update({ width: v })} step={0.5} min={0.5} suffix="%" />
+            <ScrubNumber {...gp(g)} label="Height" testId="h-input" value={element.height} onChange={(v) => g.update({ height: v })} step={0.5} min={0.5} suffix="%" />
+          </div>
+          <ScrubNumber {...gp(g)} label="Rotation" testId="rotation-input" value={element.rotation} onChange={(v) => g.update({ rotation: v })} step={1} min={-360} max={360} suffix="°" />
           <Row label="Opacity">
             <div className="flex items-center gap-2 w-40">
-              <Slider value={[element.opacity * 100]} min={0} max={100} step={1} onValueChange={([v]) => updateElement(element.id, { opacity: v / 100 })} className="flex-1" />
+              <Slider {...sp(g)} value={[element.opacity * 100]} min={0} max={100} step={1} onValueChange={([v]) => g.update({ opacity: v / 100 })} className="flex-1" />
               <span className="text-[10px] text-[var(--studio-muted)] w-8 text-end">{Math.round(element.opacity * 100)}%</span>
             </div>
           </Row>
@@ -320,13 +312,13 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
           </Button>
         </Section>
 
-        {isText && <TypographySection element={element as TextElement} updateElement={updateElement} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}
+        {isText && <TypographySection element={element as TextElement} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}
         {isText && <TextEffectsSection element={element as TextElement} />}
 
-        {element.type === 'image' && <ImageSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}
-        {element.type === 'rule' && <RuleSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}
-        {element.type === 'dots' && <DotsSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}
-        {element.type === 'seal' && <SealSection element={element as any} updateElement={updateElement} paletteSwatches={paletteSwatches} />}
+        {element.type === 'image' && <ImageSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'rule' && <RuleSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'dots' && <DotsSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'seal' && <SealSection element={element as any} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
 
         <Section title="Actions" defaultOpen={false}>
           <div className="grid grid-cols-2 gap-2">
@@ -344,7 +336,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
   );
 };
 
-const TypographySection: React.FC<{ element: TextElement; updateElement: (id: string, patch: Partial<AnyElement>) => void; paletteSwatches: string[]; overflowWarning: React.ReactNode }> = ({ element, updateElement, paletteSwatches, overflowWarning }) => {
+const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: string; paletteSwatches: string[]; overflowWarning: React.ReactNode }> = ({ element, g, paper, paletteSwatches, overflowWarning }) => {
   const post = useEditorStore((s) => s.currentPost());
   return (
     <Section title="Typography">
@@ -352,7 +344,7 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       <Row label="Content">
         <Textarea data-testid="content-input"
           value={element.text}
-          onChange={(e) => updateElement(element.id, { text: e.target.value } as Partial<AnyElement>)}
+          onChange={(e) => g.update({ text: e.target.value } as Partial<AnyElement>)}
           className="text-xs min-h-[64px] w-full"
           dir="rtl"
         />
@@ -363,12 +355,12 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       </div>
       <div className="space-y-1.5">
         <Label className="text-[11px] text-[var(--studio-muted)]">{tr('Font')}</Label>
-        <FontPicker testId="font-picker" value={element.fontFamily} sample={element.text.replace(/==|\*\*|\*|\[\[|\]\]/g, '')} onChange={(v) => updateElement(element.id, { fontFamily: v } as Partial<AnyElement>)} />
+        <FontPicker {...gp(g)} testId="font-picker" value={element.fontFamily} sample={element.text.replace(/==|\*\*|\*|\[\[|\]\]/g, '')} onChange={(v) => g.update({ fontFamily: v } as Partial<AnyElement>)} />
       </div>
       <Row label="Auto-fit">
         <button
           data-testid="autofit-toggle"
-          onClick={() => updateElement(element.id, { fontSizeAuto: !element.fontSizeAuto } as Partial<AnyElement>)}
+          onClick={() => g.update({ fontSizeAuto: !element.fontSizeAuto } as Partial<AnyElement>)}
           className={`text-[10px] px-2 py-1 rounded border ${element.fontSizeAuto ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
         >
           {element.fontSizeAuto ? tr('ON') : tr('OFF')}
@@ -376,24 +368,36 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       </Row>
       <Row label="Size">
         <div className="flex items-center gap-2 w-40">
-          <Slider value={[element.fontSize]} min={8} max={300} step={1} onValueChange={([v]) => updateElement(element.id, { fontSize: v, fontSizeAuto: false } as Partial<AnyElement>)} className="flex-1" disabled={element.fontSizeAuto} />
-          <NumberField testId="size-input" value={element.fontSize} onChange={(v) => updateElement(element.id, { fontSize: v, fontSizeAuto: false } as Partial<AnyElement>)} step={1} min={8} max={300} />
+          <Slider {...sp(g)} value={[element.fontSize]} min={8} max={300} step={1} onValueChange={([v]) => g.update({ fontSize: v, fontSizeAuto: false } as Partial<AnyElement>)} className="flex-1" disabled={element.fontSizeAuto} />
+          <ScrubNumber {...gp(g)} testId="size-input" value={element.fontSize} onChange={(v) => g.update({ fontSize: v, fontSizeAuto: false } as Partial<AnyElement>)} step={1} min={8} max={300} />
         </div>
       </Row>
+      <div className="flex items-center justify-end gap-1" role="group" aria-label={tr('Quick sizes')}>
+        {(['S', 'M', 'L', 'XL'] as const).map((k, i) => {
+          const px = (QUICK_SIZES[element.type] ?? QUICK_DEFAULT)[i];
+          const on = !element.fontSizeAuto && element.fontSize === px;
+          return (
+            <button key={k} data-testid={`quick-size-${k}`} title={tr('{name}: {px}px', { name: tr(QUICK_LABEL[k]), px })}
+              onClick={() => g.update({ fontSize: px, fontSizeAuto: false } as Partial<AnyElement>)}
+              className={`min-w-8 text-[10px] px-2 py-1 rounded border ${on ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)] hover:border-neutral-400'}`}
+            >{k}</button>
+          );
+        })}
+      </div>
       <Row label="Line H">
         <div className="flex items-center gap-2 w-40">
-          <Slider value={[element.lineHeight * 100]} min={80} max={300} step={5} onValueChange={([v]) => updateElement(element.id, { lineHeight: v / 100 } as Partial<AnyElement>)} className="flex-1" />
-          <NumberField value={element.lineHeight} onChange={(v) => updateElement(element.id, { lineHeight: v } as Partial<AnyElement>)} step={0.05} />
+          <Slider {...sp(g)} value={[element.lineHeight * 100]} min={80} max={300} step={5} onValueChange={([v]) => g.update({ lineHeight: v / 100 } as Partial<AnyElement>)} className="flex-1" />
+          <ScrubNumber {...gp(g)} value={element.lineHeight} onChange={(v) => g.update({ lineHeight: v } as Partial<AnyElement>)} step={0.05} />
         </div>
       </Row>
       <Row label="Tracking">
         <div className="flex items-center gap-2 w-40">
-          <Slider value={[element.letterSpacing]} min={-5} max={20} step={0.5} onValueChange={([v]) => updateElement(element.id, { letterSpacing: v } as Partial<AnyElement>)} className="flex-1" />
-          <NumberField value={element.letterSpacing} onChange={(v) => updateElement(element.id, { letterSpacing: v } as Partial<AnyElement>)} step={0.5} />
+          <Slider {...sp(g)} value={[element.letterSpacing]} min={-5} max={20} step={0.5} onValueChange={([v]) => g.update({ letterSpacing: v } as Partial<AnyElement>)} className="flex-1" />
+          <ScrubNumber {...gp(g)} value={element.letterSpacing} onChange={(v) => g.update({ letterSpacing: v } as Partial<AnyElement>)} step={0.5} />
         </div>
       </Row>
       <Row label="Weight">
-        <Select value={String(element.fontWeight)} onValueChange={(v) => updateElement(element.id, { fontWeight: parseInt(v) } as Partial<AnyElement>)}>
+        <Select value={String(element.fontWeight)} onValueChange={(v) => g.update({ fontWeight: parseInt(v) } as Partial<AnyElement>)}>
           <SelectTrigger className="h-7 text-xs w-24"><SelectValue /></SelectTrigger>
           <SelectContent>
             {[300, 400, 500, 600, 700, 800, 900].map((w) => (
@@ -405,13 +409,13 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       <Row label="Style">
         <div className="flex items-center gap-1">
           <button
-            onClick={() => updateElement(element.id, { fontStyle: 'normal' } as Partial<AnyElement>)}
+            onClick={() => g.update({ fontStyle: 'normal' } as Partial<AnyElement>)}
             className={`text-[10px] px-2 py-1 rounded border ${(element.fontStyle || 'normal') === 'normal' ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
           >
             {tr('Normal')}
           </button>
           <button
-            onClick={() => updateElement(element.id, { fontStyle: 'italic' } as Partial<AnyElement>)}
+            onClick={() => g.update({ fontStyle: 'italic' } as Partial<AnyElement>)}
             className={`text-[10px] px-2 py-1 rounded border ${element.fontStyle === 'italic' ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'} italic font-serif`}
           >
             {tr('Italic')}
@@ -423,7 +427,7 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
           {(['right', 'center', 'left', 'justify'] as TextAlign[]).map((a) => (
             <button
               key={a}
-              onClick={() => updateElement(element.id, { textAlign: a } as Partial<AnyElement>)}
+              onClick={() => g.update({ textAlign: a } as Partial<AnyElement>)}
               className={`text-[10px] px-2 py-1 rounded border ${element.textAlign === a ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
               title={a}
             >{a === 'right' ? '⇥' : a === 'center' ? '↔' : a === 'left' ? '⇤' : '☰'}</button>
@@ -431,14 +435,14 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
         </div>
       </Row>
       <Row label="Color">
-        <ColorField value={element.color} onChange={(c) => updateElement(element.id, { color: c } as Partial<AnyElement>)} swatches={paletteSwatches} />
+        <ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c } as Partial<AnyElement>)} swatches={paletteSwatches} testId="text-color" />
       </Row>
       {/[\u064B-\u0652]/.test(element.text) && (
         <Row label="Tashkeel">
           <div className="flex items-center gap-1">
             {[false, true].map((hide) => (
               <button key={String(hide)} data-testid={hide ? 'tashkeel-hide' : 'tashkeel-show'}
-                onClick={() => updateElement(element.id, { hideTashkeel: hide } as Partial<AnyElement>)}
+                onClick={() => g.update({ hideTashkeel: hide } as Partial<AnyElement>)}
                 className={`text-[10px] px-2 py-1 rounded border ${!!element.hideTashkeel === hide ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
               >{hide ? tr('Without') : tr('With')}</button>
             ))}
@@ -448,24 +452,24 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       {element.text.includes('==') && (
         <div className="space-y-2.5 rounded-md bg-black/[0.025] p-2">
           <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--studio-muted)]">{tr('Highlight bar')}</div>
-          <Row label="Colour"><ColorField value={(element.highlightColor && element.highlightColor.startsWith('#')) ? element.highlightColor : (post?.palette.highlight || post?.palette.accent || '#E9D9A6')} onChange={(c) => updateElement(element.id, { highlightColor: c } as Partial<AnyElement>)} swatches={[...(post?.palette.highlight ? [post.palette.highlight] : []), ...paletteSwatches]} testId="hl-color" /></Row>
+          <Row label="Colour"><ColorPicker {...gp(g)} value={(element.highlightColor && element.highlightColor.startsWith('#')) ? element.highlightColor : (post?.palette.highlight || post?.palette.accent || '#E9D9A6')} onChange={(c) => g.update({ highlightColor: c } as Partial<AnyElement>)} swatches={[...(post?.palette.highlight ? [post.palette.highlight] : []), ...paletteSwatches]} testId="hl-color" /></Row>
           <Row label="Height">
             <div className="flex items-center gap-2 w-40">
-              <Slider data-testid="hl-height-slider" value={[element.highlightHeight ?? 37]} min={8} max={100} step={1} onValueChange={([v]) => updateElement(element.id, { highlightHeight: v } as Partial<AnyElement>)} className="flex-1" />
-              <NumberField testId="hl-height" value={element.highlightHeight ?? 37} onChange={(v) => updateElement(element.id, { highlightHeight: Math.max(5, Math.min(100, v)) } as Partial<AnyElement>)} step={1} suffix="%" />
+              <Slider {...sp(g)} data-testid="hl-height-slider" value={[element.highlightHeight ?? 37]} min={8} max={100} step={1} onValueChange={([v]) => g.update({ highlightHeight: v } as Partial<AnyElement>)} className="flex-1" />
+              <ScrubNumber {...gp(g)} testId="hl-height" value={element.highlightHeight ?? 37} onChange={(v) => g.update({ highlightHeight: Math.max(5, Math.min(100, v)) } as Partial<AnyElement>)} step={1} min={5} max={100} suffix="%" />
             </div>
           </Row>
           <Row label="Position">
             <div className="flex items-center gap-2 w-40">
-              <Slider value={[element.highlightLift ?? 8]} min={0} max={60} step={1} onValueChange={([v]) => updateElement(element.id, { highlightLift: v } as Partial<AnyElement>)} className="flex-1" />
-              <NumberField testId="hl-lift" value={element.highlightLift ?? 8} onChange={(v) => updateElement(element.id, { highlightLift: Math.max(0, Math.min(90, v)) } as Partial<AnyElement>)} step={1} suffix="%" />
+              <Slider {...sp(g)} value={[element.highlightLift ?? 8]} min={0} max={60} step={1} onValueChange={([v]) => g.update({ highlightLift: v } as Partial<AnyElement>)} className="flex-1" />
+              <ScrubNumber {...gp(g)} testId="hl-lift" value={element.highlightLift ?? 8} onChange={(v) => g.update({ highlightLift: Math.max(0, Math.min(90, v)) } as Partial<AnyElement>)} step={1} min={0} max={90} suffix="%" />
             </div>
           </Row>
         </div>
       )}
       {element.type === 'verse' && (
         <Row label="Bayt">
-          <Select value={(element as any).baytLayout || 'stacked'} onValueChange={(v) => updateElement(element.id, { baytLayout: v as BaytLayout } as Partial<AnyElement>)}>
+          <Select value={(element as any).baytLayout || 'stacked'} onValueChange={(v) => g.update({ baytLayout: v as BaytLayout } as Partial<AnyElement>)}>
             <SelectTrigger data-testid="bayt-select" className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="stacked">{tr('Stacked (sadr / ajuz)')}</SelectItem>
@@ -477,7 +481,7 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       {(element.type === 'paragraph' || element.type === 'logo') && (
         <Row label="Boxed">
           <button
-            onClick={() => updateElement(element.id, { boxed: !element.boxed } as Partial<AnyElement>)}
+            onClick={() => g.update({ boxed: !element.boxed } as Partial<AnyElement>)}
             className={`text-[10px] px-2 py-1 rounded border ${element.boxed ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
           >
             {element.boxed ? tr('ON') : tr('OFF')}
@@ -486,13 +490,13 @@ const TypographySection: React.FC<{ element: TextElement; updateElement: (id: st
       )}
       {element.boxed && (
         <>
-          <Row label="Box bg"><ColorField value={element.boxBg || post?.palette?.ink || '#1a1a1a'} onChange={(c) => updateElement(element.id, { boxBg: c } as Partial<AnyElement>)} swatches={paletteSwatches} /></Row>
-          <Row label="Box fg"><ColorField value={element.boxColor || post?.palette?.paper || '#fff'} onChange={(c) => updateElement(element.id, { boxColor: c } as Partial<AnyElement>)} swatches={paletteSwatches} /></Row>
-          <Row label="Border"><Input value={element.boxBorder || ''} placeholder="1px solid #D4AF73" onChange={(e) => updateElement(element.id, { boxBorder: e.target.value } as Partial<AnyElement>)} className="h-7 text-xs w-36" /></Row>
+          <Row label="Box bg"><ColorPicker {...gp(g)} alpha value={element.boxBg || post?.palette?.ink || '#1a1a1a'} onChange={(c) => g.update({ boxBg: c } as Partial<AnyElement>)} swatches={paletteSwatches} /></Row>
+          <Row label="Box fg"><ColorPicker {...gp(g)} against={element.boxBg || post?.palette?.ink || '#1a1a1a'} value={element.boxColor || post?.palette?.paper || '#fff'} onChange={(c) => g.update({ boxColor: c } as Partial<AnyElement>)} swatches={paletteSwatches} /></Row>
+          <Row label="Border"><Input value={element.boxBorder || ''} placeholder="1px solid #D4AF73" onChange={(e) => g.update({ boxBorder: e.target.value } as Partial<AnyElement>)} className="h-7 text-xs w-36" /></Row>
           <Row label="Radius">
             <div className="flex items-center gap-2 w-40">
-              <Slider value={[element.boxRadius ?? 3]} min={0} max={50} step={1} onValueChange={([v]) => updateElement(element.id, { boxRadius: v } as Partial<AnyElement>)} className="flex-1" />
-              <NumberField value={element.boxRadius ?? 3} onChange={(v) => updateElement(element.id, { boxRadius: v } as Partial<AnyElement>)} step={1} suffix="px" />
+              <Slider {...sp(g)} value={[element.boxRadius ?? 3]} min={0} max={50} step={1} onValueChange={([v]) => g.update({ boxRadius: v } as Partial<AnyElement>)} className="flex-1" />
+              <ScrubNumber {...gp(g)} value={element.boxRadius ?? 3} onChange={(v) => g.update({ boxRadius: v } as Partial<AnyElement>)} step={1} suffix="px" />
             </div>
           </Row>
         </>
@@ -556,17 +560,17 @@ const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }>
   );
 };
 
-const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: Partial<AnyElement>) => void; paletteSwatches?: string[] }> = ({ element, updateElement, paletteSwatches = [] }) => {
+const ImageSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches?: string[] }> = ({ element, g, paper, paletteSwatches = [] }) => {
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     fileToImageSrc(file)
-      .then((src) => updateElement(element.id, { src }))
+      .then((src) => g.update({ src }))
       .catch((err) => { console.error('Image upload failed:', err); toast({ title: tr('Could not use this image'), description: (err as Error).message }); });
   };
   return (
     <Section title="Image">
-      <PhotoPicker value={element.src} onSelect={(url) => updateElement(element.id, { src: url })} />
+      <PhotoPicker value={element.src} onSelect={(url) => g.update({ src: url })} />
       <div className="pt-1">
         <Label className="text-[11px] text-[var(--studio-muted)] mb-1.5 block">{tr('Custom Upload')}</Label>
         <input type="file" accept="image/*" onChange={onFile} className="text-[10px] w-full" />
@@ -577,42 +581,42 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
         </div>
       )}
       <Row label="Fit">
-        <Select value={element.fit} onValueChange={(v) => updateElement(element.id, { fit: v as 'cover' | 'contain' })}>
+        <Select value={element.fit} onValueChange={(v) => g.update({ fit: v as 'cover' | 'contain' })}>
           <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="cover">{tr('Cover')}</SelectItem><SelectItem value="contain">{tr('Contain')}</SelectItem></SelectContent>
         </Select>
       </Row>
       <Row label="Position">
-        <Select value={element.objectPosition} onValueChange={(v) => updateElement(element.id, { objectPosition: v as 'center' | 'top' | 'bottom' })}>
+        <Select value={element.objectPosition} onValueChange={(v) => g.update({ objectPosition: v as 'center' | 'top' | 'bottom' })}>
           <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="center">{tr('Center')}</SelectItem><SelectItem value="top">{tr('Top')}</SelectItem><SelectItem value="bottom">{tr('Bottom')}</SelectItem></SelectContent>
         </Select>
       </Row>
       <Row label="Blur">
         <div className="flex items-center gap-2 w-40">
-          <Slider data-testid="image-blur" value={[element.blur ?? 0]} min={0} max={40} step={1} onValueChange={([v]) => updateElement(element.id, { blur: v })} className="flex-1" />
-          <NumberField value={element.blur ?? 0} onChange={(v) => updateElement(element.id, { blur: v })} step={1} suffix="px" />
+          <Slider {...sp(g)} data-testid="image-blur" value={[element.blur ?? 0]} min={0} max={40} step={1} onValueChange={([v]) => g.update({ blur: v })} className="flex-1" />
+          <ScrubNumber {...gp(g)} value={element.blur ?? 0} onChange={(v) => g.update({ blur: v })} step={1} suffix="px" />
         </div>
       </Row>
       <Row label="Darken">
         <div className="flex items-center gap-2 w-40">
-          <Slider value={[element.darken ?? 0]} min={0} max={100} step={1} onValueChange={([v]) => updateElement(element.id, { darken: v })} className="flex-1" />
-          <NumberField value={element.darken ?? 0} onChange={(v) => updateElement(element.id, { darken: v })} step={1} suffix="%" />
+          <Slider {...sp(g)} value={[element.darken ?? 0]} min={0} max={100} step={1} onValueChange={([v]) => g.update({ darken: v })} className="flex-1" />
+          <ScrubNumber {...gp(g)} value={element.darken ?? 0} onChange={(v) => g.update({ darken: v })} step={1} suffix="%" />
         </div>
       </Row>
       <Row label="Fade mask">
-        <button onClick={() => updateElement(element.id, { fadeMask: !element.fadeMask })} className={`text-[10px] px-2 py-1 rounded border ${element.fadeMask ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}>{element.fadeMask ? tr('ON') : tr('OFF')}</button>
+        <button onClick={() => g.update({ fadeMask: !element.fadeMask })} className={`text-[10px] px-2 py-1 rounded border ${element.fadeMask ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}>{element.fadeMask ? tr('ON') : tr('OFF')}</button>
       </Row>
       <Row label="Radius">
         <div className="flex items-center gap-2 w-40">
-          <Slider value={[element.borderRadius]} min={0} max={50} step={1} onValueChange={([v]) => updateElement(element.id, { borderRadius: v })} className="flex-1" />
-          <NumberField value={element.borderRadius} onChange={(v) => updateElement(element.id, { borderRadius: v })} step={1} suffix="%" />
+          <Slider {...sp(g)} value={[element.borderRadius]} min={0} max={50} step={1} onValueChange={([v]) => g.update({ borderRadius: v })} className="flex-1" />
+          <ScrubNumber {...gp(g)} value={element.borderRadius} onChange={(v) => g.update({ borderRadius: v })} step={1} suffix="%" />
         </div>
       </Row>
       <Row label="Halo circle">
         <button
           data-testid="halo-toggle"
-          onClick={() => updateElement(element.id, { halo: !element.halo })}
+          onClick={() => g.update({ halo: !element.halo })}
           className={`text-[10px] px-2 py-1 rounded border ${element.halo ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
         >
           {element.halo ? tr('ON') : tr('OFF')}
@@ -620,17 +624,17 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
       </Row>
       {element.halo && (
         <div className="space-y-2.5 rounded-md bg-black/[0.025] p-2">
-          <Row label="Halo Color"><ColorField value={element.haloColor || '#E0A39A'} onChange={(c) => updateElement(element.id, { haloColor: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Halo Color"><ColorPicker {...gp(g)} alpha value={element.haloColor || '#E0A39A'} onChange={(c) => g.update({ haloColor: c })} swatches={paletteSwatches} /></Row>
           <Row label="Halo Size">
             <div className="flex items-center gap-2 w-40">
-              <Slider value={[element.haloSize ?? 75]} min={20} max={150} step={1} onValueChange={([v]) => updateElement(element.id, { haloSize: v })} className="flex-1" />
-              <NumberField value={element.haloSize ?? 75} onChange={(v) => updateElement(element.id, { haloSize: v })} step={1} suffix="%" />
+              <Slider {...sp(g)} value={[element.haloSize ?? 75]} min={20} max={150} step={1} onValueChange={([v]) => g.update({ haloSize: v })} className="flex-1" />
+              <ScrubNumber {...gp(g)} value={element.haloSize ?? 75} onChange={(v) => g.update({ haloSize: v })} step={1} suffix="%" />
             </div>
           </Row>
           <Row label="Halo Y">
             <div className="flex items-center gap-2 w-40">
-              <Slider value={[element.haloY ?? 38]} min={0} max={100} step={1} onValueChange={([v]) => updateElement(element.id, { haloY: v })} className="flex-1" />
-              <NumberField value={element.haloY ?? 38} onChange={(v) => updateElement(element.id, { haloY: v })} step={1} suffix="%" />
+              <Slider {...sp(g)} value={[element.haloY ?? 38]} min={0} max={100} step={1} onValueChange={([v]) => g.update({ haloY: v })} className="flex-1" />
+              <ScrubNumber {...gp(g)} value={element.haloY ?? 38} onChange={(v) => g.update({ haloY: v })} step={1} suffix="%" />
             </div>
           </Row>
         </div>
@@ -638,7 +642,7 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
       <Row label="Drop Shadow">
         <button
           data-testid="shadow-toggle"
-          onClick={() => updateElement(element.id, { shadow: !element.shadow })}
+          onClick={() => g.update({ shadow: !element.shadow })}
           className={`text-[10px] px-2 py-1 rounded border ${element.shadow ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}
         >
           {element.shadow ? tr('ON') : tr('OFF')}
@@ -648,34 +652,34 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
   );
 };
 
-const RuleSection: React.FC<{ element: any; updateElement: (id: string, patch: Partial<AnyElement>) => void; paletteSwatches: string[] }> = ({ element, updateElement, paletteSwatches }) => (
+const RuleSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Rule">
-    <Row label="Color"><ColorField value={element.color} onChange={(c) => updateElement(element.id, { color: c })} swatches={paletteSwatches} /></Row>
+    <Row label="Color"><ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c })} swatches={paletteSwatches} /></Row>
     <Row label="Thickness">
       <div className="flex items-center gap-2 w-40">
-        <Slider value={[element.thickness]} min={0.5} max={20} step={0.5} onValueChange={([v]) => updateElement(element.id, { thickness: v })} className="flex-1" />
-        <NumberField value={element.thickness} onChange={(v) => updateElement(element.id, { thickness: v })} step={0.5} suffix="px" />
+        <Slider {...sp(g)} value={[element.thickness]} min={0.5} max={20} step={0.5} onValueChange={([v]) => g.update({ thickness: v })} className="flex-1" />
+        <ScrubNumber {...gp(g)} value={element.thickness} onChange={(v) => g.update({ thickness: v })} step={0.5} suffix="px" />
       </div>
     </Row>
   </Section>
 );
 
-const DotsSection: React.FC<{ element: any; updateElement: (id: string, patch: Partial<AnyElement>) => void; paletteSwatches: string[] }> = ({ element, updateElement, paletteSwatches }) => (
+const DotsSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Dots">
-    <Row label="Count"><NumberField value={element.count} onChange={(v) => updateElement(element.id, { count: Math.round(v) })} step={1} min={1} max={20} /></Row>
-    <Row label="Active"><NumberField value={element.activeIndex} onChange={(v) => updateElement(element.id, { activeIndex: Math.round(v) })} step={1} min={0} max={element.count - 1} /></Row>
-    <Row label="Color"><ColorField value={element.color} onChange={(c) => updateElement(element.id, { color: c })} swatches={paletteSwatches} /></Row>
-    <Row label="Active"><ColorField value={element.activeColor} onChange={(c) => updateElement(element.id, { activeColor: c })} swatches={paletteSwatches} /></Row>
+    <ScrubNumber {...gp(g)} label="Count" value={element.count} onChange={(v) => g.update({ count: Math.round(v) })} step={1} min={1} max={20} />
+    <ScrubNumber {...gp(g)} label="Active" value={element.activeIndex} onChange={(v) => g.update({ activeIndex: Math.round(v) })} step={1} min={0} max={element.count - 1} />
+    <Row label="Color"><ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c })} swatches={paletteSwatches} /></Row>
+    <Row label="Active"><ColorPicker {...gp(g)} against={paper} value={element.activeColor} onChange={(c) => g.update({ activeColor: c })} swatches={paletteSwatches} /></Row>
   </Section>
 );
 
-const SealSection: React.FC<{ element: any; updateElement: (id: string, patch: Partial<AnyElement>) => void; paletteSwatches: string[] }> = ({ element, updateElement, paletteSwatches }) => (
+const SealSection: React.FC<{ element: any; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
   <Section title="Seal">
-    <Row label="Text"><Input value={element.text} onChange={(e) => updateElement(element.id, { text: e.target.value })} className="h-7 text-xs w-32" dir="rtl" /></Row>
-    <div className="space-y-1.5"><Label className="text-[11px] text-[var(--studio-muted)]">{tr('Font')}</Label><FontPicker value={element.fontFamily} sample={element.text} onChange={(v) => updateElement(element.id, { fontFamily: v })} /></div>
-    <Row label="Size"><NumberField value={element.fontSize} onChange={(v) => updateElement(element.id, { fontSize: v })} step={1} min={8} max={80} /></Row>
-    <Row label="Color"><ColorField value={element.color} onChange={(c) => updateElement(element.id, { color: c })} swatches={paletteSwatches} /></Row>
-    <Row label="Ring"><ColorField value={element.ringColor} onChange={(c) => updateElement(element.id, { ringColor: c })} swatches={paletteSwatches} /></Row>
-    <Row label="Bg"><ColorField value={element.background} onChange={(c) => updateElement(element.id, { background: c })} swatches={[...paletteSwatches, 'transparent']} /></Row>
+    <Row label="Text"><Input value={element.text} onChange={(e) => g.update({ text: e.target.value })} className="h-7 text-xs w-32" dir="rtl" /></Row>
+    <div className="space-y-1.5"><Label className="text-[11px] text-[var(--studio-muted)]">{tr('Font')}</Label><FontPicker {...gp(g)} value={element.fontFamily} sample={element.text} onChange={(v) => g.update({ fontFamily: v })} /></div>
+    <ScrubNumber {...gp(g)} label="Size" value={element.fontSize} onChange={(v) => g.update({ fontSize: v })} step={1} min={8} max={80} suffix="px" />
+    <Row label="Color"><ColorPicker {...gp(g)} against={element.background?.startsWith('#') ? element.background : paper} value={element.color} onChange={(c) => g.update({ color: c })} swatches={paletteSwatches} /></Row>
+    <Row label="Ring"><ColorPicker {...gp(g)} value={element.ringColor} onChange={(c) => g.update({ ringColor: c })} swatches={paletteSwatches} /></Row>
+    <Row label="Bg"><ColorPicker {...gp(g)} alpha value={element.background} onChange={(c) => g.update({ background: c })} swatches={[...paletteSwatches, 'transparent']} /></Row>
   </Section>
 );

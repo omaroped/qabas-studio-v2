@@ -298,6 +298,13 @@ const AR: Record<string, string> = {
   'Shift+click to select several': 'Shift+نقر لتحديد عدة عناصر',
   'Drag to change the order': 'اسحب لتغيير الترتيب',
   'Double-click to rename': 'انقر مرتين لإعادة التسمية',
+  // Track A
+  'Drag to change · click to type': 'اسحب للتغيير · انقر للكتابة',
+  'Pick a colour': 'اختر لونًا', 'Hex colour': 'رمز اللون', 'Pick a colour from the screen': 'التقط لونًا من الشاشة',
+  'Post colours': 'ألوان المنشور', 'Recent colours': 'ألوان استخدمتها مؤخرًا', 'Colours you pick appear here.': 'تظهر هنا الألوان التي تختارها.',
+  'Contrast {r}:1 with the paper': 'التباين مع الخلفية {r}:1', 'easy to read': 'سهل القراءة', 'big text only': 'للخط الكبير فقط', 'hard to read': 'صعب القراءة',
+  'Recent': 'المستخدمة مؤخرًا', 'Quick sizes': 'مقاسات سريعة', '{name}: {px}px': '{name}: {px}px',
+  'Small': 'صغير', 'Medium': 'متوسط', 'Large': 'كبير', 'Extra large': 'كبير جدًا',
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {
