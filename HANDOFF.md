@@ -256,3 +256,14 @@ A sweep for errors and loose ends left after Phase 1. Test for all of it: `npm r
 - **Phone More menu**: the six Format buttons sat beside their label and wrapped at 375px; now the label is on top and the buttons fill one even row.
 - Proof, worktree studio on 8765: fixes 18/18, click 64/64, track-a 20/20, track-b 23/23, track-c 23/23; tsc + eslint clean; `build:web` ok while the studio kept serving. Screenshots: `editor/data/test-shots/fixes/`.
 - Still open: woff/woff2 fonts can't take a tashkeel colour (needs a font converter); the QA background render blocks ~1 s on photo styles; Carousel Part 3; Telegram on other ports and a real AI-key chat test need Omar.
+
+## Stage 14 — QA background check no longer stutters on photo styles (2026-10-18)
+- **What blocked**: the QA contrast check renders the post without its text (`lib/editor/bgPixels.ts`, html-to-image) to read the pixels behind each text. That render was a 5.2 MB SVG: 1.4 MB of embedded fonts (never drawn: the text is left out) + the photo as a 3 MB base64 PNG. Chrome parses and draws it in one main-thread task: 154–162 ms per edit here, ~870 ms with the CPU slowed 4× (Performance trace on `scholar-portrait`).
+- **Fix** (`bgPixels.ts` only, same function for QA and the layout report):
+  - Fonts are embedded only for letters still drawn outside the text nodes (the seal's «ق» in night-archive); most posts embed none.
+  - Photos bigger than 100 KB of base64 are swapped, in this SVG only, for a copy at most 2× the render size (made with `createImageBitmap` + `OffscreenCanvas`, cached). html-to-image keeps its own full-size copy, so the PNG export is unchanged.
+  - The steps (render, swap, draw) yield to the browser between them, so each is its own short task.
+- **Result**: after an edit on `scholar-portrait`, no long task over 50 ms (4 edits in a row); the SVG is 1.65 MB.
+- **Same QA**: all 12 photo styles × feed / story / square (36 posts), old build vs new: identical QA messages and severities. Fonts part: pixel-identical. Photo copy: background pixels differ by 0.03–1.8 of 255 on average (resampling), which moves no QA result.
+- Proof, worktree studio on 8766 (stopping the 8765 studio was blocked by a permission check; data from a copy of `editor/data`): fixes 18/18, track-a 20/20, track-b 23/23, track-c 23/23, click 62/64; tsc + eslint clean.
+- The 2 click failures (⭐ star a font, 🚫 hide a font) are not from this change: the old code fails the same two on the same data copy (62/64 both ways). Not looked into further. The Telegram check needs `PORT=8766` set as well as `STUDIO_URL` when the studio is not on 8765.
