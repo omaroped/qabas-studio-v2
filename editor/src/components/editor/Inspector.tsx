@@ -218,7 +218,7 @@ const PostInspector: React.FC = () => {
           <Row label="Ink"><ColorPicker against={post.palette.paper} value={post.palette.ink} onChange={(c) => updatePalette({ ink: c })} swatches={paletteSwatches} /></Row>
           <Row label="Accent"><ColorPicker against={post.palette.paper} value={post.palette.accent} onChange={(c) => updatePalette({ accent: c })} swatches={paletteSwatches} /></Row>
           <Row label="Muted"><ColorPicker against={post.palette.paper} value={post.palette.muted} onChange={(c) => updatePalette({ muted: c })} swatches={paletteSwatches} /></Row>
-          <Row label="Panel"><ColorPicker alpha value={post.palette.panel || 'transparent'} onChange={(c) => updatePalette({ panel: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Panel"><ColorPicker alpha testId="palette-panel" value={post.palette.panel || 'transparent'} onChange={(c) => updatePalette({ panel: c })} swatches={paletteSwatches} /></Row>
           <Row label="Highlight"><ColorPicker value={post.palette.highlight || post.palette.accent} onChange={(c) => updatePalette({ highlight: c })} swatches={paletteSwatches} /></Row>
         </Section>
       </ScrollArea>
@@ -433,7 +433,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
         </div>
       </Row>
       <Row label="Color">
-        <ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c } as Partial<AnyElement>)} swatches={paletteSwatches} />
+        <ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c } as Partial<AnyElement>)} swatches={paletteSwatches} testId="text-color" />
       </Row>
       {/[\u064B-\u0652]/.test(element.text) && (
         <Row label="Tashkeel">
