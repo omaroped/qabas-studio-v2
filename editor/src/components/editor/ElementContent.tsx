@@ -28,7 +28,9 @@ function fontScale(canvasW: number) { return canvasW / 1080; }
 /** A marker colour: a palette key (ink, accent, muted, paper, panel) or a #hex. */
 export function markerColor(c: string | undefined, palette: Palette): string {
   if (!c) return palette.ink;
-  return c.startsWith('#') ? c : ((palette as unknown as Record<string, string | undefined>)[c] ?? palette.ink);
+  if (c.startsWith('#')) return c;
+  // own keys only: 'constructor' or 'toString' must not read the object's prototype
+  return (Object.prototype.hasOwnProperty.call(palette, c) ? palette[c as keyof Palette] : undefined) ?? palette.ink;
 }
 
 // ── The highlighter bar must stay readable: text on the bar needs ≥ 3:1 contrast. A bar too close to the text colour
