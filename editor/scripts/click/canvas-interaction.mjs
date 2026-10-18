@@ -307,6 +307,77 @@ export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
     await S((pair) => { const s = window.__studio.getState(); s.undo(); for (const id of pair) s.updateElement(id, { width: 12, height: 4, zIndex: 1 }, { skipHistory: true }); s.selectElement(null); }, pair); await wait(300);
   }
 
+  // ── 6. touch: two fingers on the selection scale + turn it, elsewhere they zoom; photo corners keep the
+  //       proportions (Shift frees them), text corners stay free; the angle shows while turning ──
+  {
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q.x, y: q.y, id: i, radiusX: 4, radiusY: 4, force: 1 })) });
+    // two fingers moved from a → b in n frames
+    const twoFingers = async (a, b, n = 10, mid) => {
+      await touch('touchStart', a); await wait(60);
+      for (let i = 1; i <= n; i++) { await touch('touchMove', a.map((q, j) => ({ x: q.x + (b[j].x - q.x) * (i / n), y: q.y + (b[j].y - q.y) * (i / n) }))); await wait(20); if (i === n - 2 && mid) await mid(); }
+      await touch('touchEnd', []); await wait(400);
+    };
+    const scaleNow = () => S(() => Number(document.querySelector('[data-testid="canvas-workspace"]').dataset.scale));
+    // on the selected bayt: fingers 120px apart → 150px apart and turned 20°
+    await S((i) => window.__studio.getState().selectElement(i), vid); await wait(300);
+    const v0 = await el(vid), u0 = await undoLen(), z0 = await scaleNow(), c = await centre(verse);
+    const th = (20 * Math.PI) / 180, from = [{ x: c.x - 60, y: c.y }, { x: c.x + 60, y: c.y }], to = [{ x: c.x - 75 * Math.cos(th), y: c.y - 75 * Math.sin(th) }, { x: c.x + 75 * Math.cos(th), y: c.y + 75 * Math.sin(th) }];
+    let angleMid = null;
+    await twoFingers(from, to, 10, async () => { angleMid = await p.getByTestId('angle-readout').textContent().catch(() => null); await shot('08-two-finger-turn'); });
+    const v1 = await el(vid), z1 = await scaleNow();
+    check('Two fingers on the selected bayt scale it (×1.25) and turn it (20°) around their midpoint, one undo step, the view stays',
+      Math.abs(v1.width / v0.width - 1.25) < 0.04 && Math.abs(v1.rotation - (v0.rotation + 20)) < 1.5 && Math.abs(v1.x - v0.x) < 0.5 && (await undoLen()) === u0 + 1 && z1 === z0,
+      `width ×${(v1.width / v0.width).toFixed(2)}, rotation ${v0.rotation} → ${v1.rotation}, zoom ${z0} → ${z1}`);
+    check('The angle shows while turning and is gone after', !!angleMid && /°$/.test(angleMid) && (await p.getByTestId('angle-readout').count()) === 0, `mid-turn "${angleMid}"`);
+    await S(() => window.__studio.getState().undo()); await wait(300);
+    // two fingers on the empty workspace: the view zooms, the bayt does not change
+    const b = await cv(), e0 = await el(vid);
+    await twoFingers([{ x: b.x - 60, y: b.y + 200 }, { x: b.x - 20, y: b.y + 240 }], [{ x: b.x - 90, y: b.y + 170 }, { x: b.x + 10, y: b.y + 270 }]);
+    const z2 = await scaleNow(), e1 = await el(vid);
+    check('Two fingers elsewhere still zoom the view and leave the bayt alone', z2 > z0 * 1.2 && e1.width === e0.width && e1.rotation === e0.rotation, `zoom ${z0} → ${z2}`);
+    await p.getByRole('button', { name: 'Fit', exact: true }).click().catch(() => S(() => window.__studio.getState().selectElement(null))); await wait(400);
+    // the knob with the mouse: the angle shows next to the bayt while turning
+    await S((i) => window.__studio.getState().selectElement(i), vid); await wait(300);
+    const knob = await centre(p.locator('[data-handle="rotate"]')), vc = await centre(verse);
+    await p.mouse.move(knob.x, knob.y); await p.mouse.down(); await p.mouse.move(vc.x + 80, vc.y - 80, { steps: 6 }); await wait(100);
+    const knobAngle = await p.getByTestId('angle-readout').textContent().catch(() => null), turning = (await el(vid)).rotation;
+    await p.mouse.up(); await wait(200);
+    check('Turning with the knob shows the angle it is at', knobAngle === `${turning}°` && (await p.getByTestId('angle-readout').count()) === 0, `readout "${knobAngle}", rotation ${turning}`);
+    await S(() => window.__studio.getState().undo()); await wait(300);
+    // a photo: corner drag keeps its proportions, Shift frees them; a text corner stays free
+    const img = await S(() => {
+      const s = window.__studio.getState();
+      s.addElement({ id: 'ci-photo', type: 'image', src: '/icon-512.png', fit: 'cover', objectPosition: 'center', fadeMask: false, borderRadius: 0, x: 30, y: 78, width: 30, height: 20, rotation: 0, opacity: 1, zIndex: 800 });
+      s.selectElement('ci-photo'); return 'ci-photo';
+    });
+    await wait(400);
+    const W = await S(() => document.querySelector('.studio-canvas').offsetWidth), H = await S(() => document.querySelector('.studio-canvas').offsetHeight);
+    const ratio = (e) => (e.width * W) / (e.height * H);
+    const cornerDrag = async (dx, dy, shift) => {
+      const h = await centre(p.locator('[data-handle="se"]'));
+      if (shift) await p.keyboard.down('Shift');
+      await p.mouse.move(h.x, h.y); await p.mouse.down(); await p.mouse.move(h.x + dx, h.y + dy, { steps: 8 }); await p.mouse.up();
+      if (shift) await p.keyboard.up('Shift');
+      await wait(300);
+    };
+    const i0 = await el(img);
+    await cornerDrag(-60, -20); // pulled in more on x than on y: a free box would change shape
+    const i1 = await el(img);
+    await shot('09-photo-corner');
+    await S(() => window.__studio.getState().undo()); await wait(300);
+    await cornerDrag(-60, -20, true);
+    const i2 = await el(img);
+    await S(() => window.__studio.getState().undo()); await wait(300);
+    check('Photo corner keeps its proportions; with Shift it resizes freely', i1.width < i0.width - 1 && Math.abs(ratio(i1) - ratio(i0)) < 0.02 && Math.abs(ratio(i2) - ratio(i0)) > 0.05,
+      `ratio ${ratio(i0).toFixed(3)} → ${ratio(i1).toFixed(3)} (plain), ${ratio(i2).toFixed(3)} (Shift)`);
+    await S((i) => window.__studio.getState().selectElement(i), vid); await wait(300);
+    const t0 = await el(vid);
+    await cornerDrag(-60, 30);
+    const t1 = await el(vid);
+    await S(() => { const s = window.__studio.getState(); s.undo(); s.removeElement('ci-photo'); s.selectElement(null); }); await wait(300);
+    check('A text corner (no Shift) stays free: width and height change on their own', Math.abs(ratio(t1) - ratio(t0)) > 0.05 && t1.fontSize === t0.fontSize, `ratio ${ratio(t0).toFixed(2)} → ${ratio(t1).toFixed(2)}`);
+  }
+
   // ── speed: a 120-step mouse drag of the bayt, Chrome script time ──
   await cdp.send('Performance.enable');
   const scriptTime = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration').value * 1000;

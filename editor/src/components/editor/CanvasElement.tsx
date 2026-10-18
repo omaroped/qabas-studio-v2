@@ -186,7 +186,7 @@ const CanvasElementImpl: React.FC<Props> = ({
     cancelLongPress();
     const ds = dragState.current;
     if (ds && e.pointerId !== ds.pointerId) return;
-    finishDrag(e.type === 'pointerup');
+    finishDrag(e.type === 'pointerup' && !gesture.pinching); // a finger lifted from a two-finger gesture: that was no drag
     // touch: a second tap on the same spot = edit the text (the keyboard opens); a single tap only selects
     if (ds && !ds.moved && ds.touch && e.type === 'pointerup' && isTextType(element.type)) {
       const t = performance.now(), last = lastTap.current;

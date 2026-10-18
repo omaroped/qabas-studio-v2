@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useEditorStore } from '@/lib/editor/store';
-import { FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
+import { FORMAT_DIMENSIONS, AnyElement, Post } from '@/lib/editor/types';
 import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
 import { postsNewestFirst } from '@/lib/editor/postOrder';
@@ -11,11 +11,11 @@ import { runQA, useQA, SAFE } from '@/lib/editor/qa';
 
 import { Guides } from '@/lib/editor/snap';
 import { useLang } from '@/lib/i18n';
-import { useCanvasZoom, gesture, useGestureEnd, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
+import { useCanvasZoom, gesture, useGestureEnd, beginGesture, endGesture, hideAngle, showAngle, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
 import { Gap } from '@/lib/editor/gaps';
 import { elementsInMarquee, pointInElement, Marquee } from '@/lib/editor/marquee';
 import { selectedIds } from '@/lib/editor/store';
-import { SelectionOverlay } from './SelectionHandles';
+import { SelectionOverlay, scaledContent } from './SelectionHandles';
 
 /** Snap guides plus the distance labels shown while dragging. */
 export type CanvasGuides = Guides & { gaps?: Gap[] };
@@ -169,9 +169,26 @@ export const Canvas: React.FC = () => {
   // Capture phase, so the second finger never reaches an element (no accidental select / drag).
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<null | { d0: number; s0: number; ax: number; ay: number }>(null);
+  // two fingers that both land on the selected element scale and turn it (around the fingers' midpoint), one undo step
+  const elPinch = useRef<null | { start: AnyElement; pre: Post; d0: number; a0: number; m0: { x: number; y: number }; raf: number }>(null);
   const pan = useRef<null | { x: number; y: number; sl: number; st: number; moved: boolean }>(null);
   const lastEmptyTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const two = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  // one frame of a two-finger transform: scale by the finger spread, turn by their angle, follow their midpoint
+  const applyElPinch = useCallback((ep: NonNullable<typeof elPinch.current>) => {
+    const [p, q] = [...touches.current.values()];
+    if (!p || !q || !canvasRef.current) return;
+    const s = ep.start, r = canvasRef.current.getBoundingClientRect();
+    const k = Math.max(16 / Math.min((s.width / 100) * nativeW, (Math.max(s.height, 1) / 100) * nativeH), Math.hypot(q.x - p.x, q.y - p.y) / ep.d0);
+    let deg = s.rotation + ((Math.atan2(q.y - p.y, q.x - p.x) - ep.a0) * 180) / Math.PI;
+    deg = ((deg % 360) + 540) % 360 - 180;
+    for (const t of [-180, -90, 0, 90, 180]) if (Math.abs(deg - t) < 3) deg = t; // settle on the square angles
+    deg = Math.round(deg * 10) / 10;
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    const x = r2(s.x + (((p.x + q.x) / 2 - ep.m0.x) / r.width) * 100), y = r2(s.y + (((p.y + q.y) / 2 - ep.m0.y) / r.height) * 100);
+    useEditorStore.getState().updateElement(s.id, { x, y, width: r2(s.width * k), height: r2(s.height * k), rotation: deg, ...scaledContent(s, k) }, { skipHistory: true });
+    showAngle(deg, x, y);
+  }, [nativeW, nativeH]);
   const onTouchDown = useCallback((e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' || !canvasRef.current) return;
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -179,18 +196,28 @@ export const Canvas: React.FC = () => {
     if (touches.current.size === 2) {
       gesture.pinching = true; pan.current = null;
       const m = two(), a = canvasPoint(m.x, m.y);
-      pinch.current = { d0: m.d, s0: scaleRef.current, ax: a.ax, ay: a.ay };
+      const S = useEditorStore.getState(), sel = S.selectedElement(), r = canvasRef.current.getBoundingClientRect();
+      const onSel = (q: { x: number; y: number }) => !!sel && pointInElement(sel, ((q.x - r.left) / r.width) * 100, ((q.y - r.top) / r.height) * 100, nativeW, nativeH);
+      if (sel && !sel.locked && selectedIds(S).length === 1 && [...touches.current.values()].every(onSel)) {
+        const [p, q] = [...touches.current.values()];
+        elPinch.current = { start: sel, pre: S.currentPost()!, d0: m.d, a0: Math.atan2(q.y - p.y, q.x - p.x), m0: { x: m.x, y: m.y }, raf: 0 };
+        beginGesture();
+      } else pinch.current = { d0: m.d, s0: scaleRef.current, ax: a.ax, ay: a.ay };
       c.setPointerCapture(e.pointerId);
       e.preventDefault(); e.stopPropagation();
     } else if (touches.current.size === 1 && isEmptyTarget(e.target)) {
       pan.current = { x: e.clientX, y: e.clientY, sl: c.scrollLeft, st: c.scrollTop, moved: false };
     }
-  }, [canvasPoint]);
+  }, [canvasPoint, nativeW, nativeH]);
   const onTouchMove = useCallback((e: React.PointerEvent) => {
     if (!touches.current.has(e.pointerId)) return;
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const c = containerRef.current!;
-    if (pinch.current && touches.current.size >= 2) {
+    const ep = elPinch.current;
+    if (ep && touches.current.size >= 2) {
+      e.stopPropagation();
+      if (!ep.raf) ep.raf = requestAnimationFrame(() => { ep.raf = 0; if (elPinch.current === ep) applyElPinch(ep); });
+    } else if (pinch.current && touches.current.size >= 2) {
       e.stopPropagation();
       const m = two(), p = pinch.current;
       zoomTo(p.s0 * (m.d / p.d0), { ax: p.ax, ay: p.ay, x: m.x, y: m.y });
@@ -200,9 +227,19 @@ export const Canvas: React.FC = () => {
       pan.current.moved = true;
       c.scrollLeft = pan.current.sl - dx; c.scrollTop = pan.current.st - dy;
     }
-  }, [zoomTo]);
+  }, [zoomTo, applyElPinch]);
   const onTouchUp = useCallback((e: React.PointerEvent) => {
     if (!touches.current.has(e.pointerId)) return;
+    if (touches.current.size === 2 && elPinch.current) { // the first finger off ends the element pinch
+      const ep = elPinch.current;
+      elPinch.current = null;
+      cancelAnimationFrame(ep.raf);
+      const S = useEditorStore.getState(), s = ep.start;
+      if (e.type === 'pointerup') applyElPinch(ep);
+      else S.updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, ...scaledContent(s, 1) }, { skipHistory: true }); // cancelled: put it back
+      hideAngle(); endGesture();
+      if (S.currentPost()?.elements.find((x) => x.id === s.id) !== s) S.commitDrag(ep.pre);
+    }
     touches.current.delete(e.pointerId);
     if (touches.current.size < 2) pinch.current = null;
     if (touches.current.size > 0) return;
@@ -212,7 +249,7 @@ export const Canvas: React.FC = () => {
     const t = performance.now(), last = lastEmptyTap.current;
     if (last && t - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) { lastEmptyTap.current = null; fit(); }
     else lastEmptyTap.current = { t, x: e.clientX, y: e.clientY };
-  }, [fit]);
+  }, [fit, applyElPinch]);
   const onEmptyDoubleClick = useCallback((e: React.MouseEvent) => { if (isEmptyTarget(e.target)) fit(); }, [fit]);
 
   // Global keyboard: undo/redo, escape (delegates element keys to element)

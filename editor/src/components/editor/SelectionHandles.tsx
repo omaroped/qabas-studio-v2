@@ -6,7 +6,7 @@ import { AnyElement, Post } from '@/lib/editor/types';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { snapTargets, snapValue, Guides } from '@/lib/editor/snap';
 import { elementCorners } from '@/lib/editor/marquee';
-import { gesture, beginGesture, endGesture, useCoarsePointer } from '@/lib/editor/touchUi';
+import { gesture, beginGesture, endGesture, useCoarsePointer, useAngleReadout, showAngle, hideAngle } from '@/lib/editor/touchUi';
 
 // Resize (8 handles) and rotate (1 handle) for the selected element.
 // Everything is computed in native canvas px so rotated elements resize along their own axes,
@@ -41,7 +41,7 @@ const handleLook = (scale: number, coarse: boolean) => {
 // Shift + corner scales the whole element, not just its box: every size stored in px is multiplied by k.
 // Auto-fit text needs nothing — it refits to the new box by itself.
 const SCALED_KEYS = ['fontSize', 'letterSpacing', 'strokeWidth', 'boxRadius', 'shadowBlur', 'shadowX', 'shadowY', 'thickness'] as const;
-const scaledContent = (s: AnyElement, k: number): Partial<AnyElement> => {
+export const scaledContent = (s: AnyElement, k: number): Partial<AnyElement> => {
   const src = s as unknown as Record<string, unknown>, out: Record<string, number> = {};
   for (const key of SCALED_KEYS) {
     if (key === 'fontSize' && src.fontSizeAuto) continue;
@@ -94,7 +94,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     if (gesture.pinching) { // a second finger came down: zoom instead, and undo this resize / rotate
       cancelAnimationFrame(d.raf);
       updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, ...scaledContent(s, 1) }, { skipHistory: true });
-      drag.current = null; onGuides(null); endGesture();
+      drag.current = null; onGuides(null); hideAngle(); endGesture();
       return;
     }
     d.last = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey };
@@ -112,6 +112,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
       if (e.shiftKey) deg = Math.round(deg / 15) * 15;
       else for (const t of [-180, -90, 0, 90, 180]) if (Math.abs(deg - t) < 3) deg = t;
       updateElement(s.id, { rotation: Math.round(deg * 10) / 10 }, { skipHistory: true });
+      showAngle(Math.round(deg * 10) / 10, s.x, s.y);
       return;
     }
     // pointer delta in native px, then into the element's own (rotated) axes
@@ -122,7 +123,9 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     const w0 = (s.width / 100) * canvasW, h0 = (s.height / 100) * canvasH;
     let w = d.sx ? Math.max(MIN_PX, w0 + d.sx * lx) : w0;
     let h = d.sy ? Math.max(MIN_PX, h0 + d.sy * ly) : h0;
-    const proportional = e.shiftKey && !!d.sx && !!d.sy; // Shift on a corner: scale box and content together
+    // a corner keeps the proportions: on a photo by default (Shift frees it), on text only with Shift (and the text scales too)
+    const image = s.type === 'image', corner = !!d.sx && !!d.sy;
+    const proportional = corner && (image ? !e.shiftKey : e.shiftKey);
     if (proportional) {
       const k = Math.max(w / w0, h / h0, MIN_PX / Math.min(w0, h0)); w = w0 * k; h = h0 * k;
     }
@@ -147,7 +150,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     }
     const r2 = (v: number) => Math.round(v * 100) / 100;
     // content follows the box only while Shift is held; letting go of Shift mid-drag puts it back
-    updateElement(s.id, { x: r2(xPct), y: r2(yPct), width: r2(wPct), height: r2(hPct), ...scaledContent(s, proportional ? w / w0 : 1) }, { skipHistory: true });
+    updateElement(s.id, { x: r2(xPct), y: r2(yPct), width: r2(wPct), height: r2(hPct), ...scaledContent(s, proportional && !image ? w / w0 : 1) }, { skipHistory: true });
     onGuides(guides.h.length || guides.v.length ? guides : null);
   };
 
@@ -162,6 +165,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     } else apply(d); // the last pointer position may still be waiting for its frame (lost capture keeps it too)
     drag.current = null;
     onGuides(null);
+    hideAngle();
     endGesture();
     const target = e.target as HTMLElement;
     if (target.hasPointerCapture?.(e.pointerId)) target.releasePointerCapture(e.pointerId);
@@ -187,7 +191,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
         <div
           key={h.id}
           data-handle={h.id}
-          title={h.sx && h.sy ? tr('Drag to resize the box (Shift = scale the text with it)') : undefined}
+          title={h.sx && h.sy ? (element.type === 'image' ? tr('Drag to resize (keeps the proportions; Shift = free)') : tr('Drag to resize the box (Shift = scale the text with it)')) : undefined}
           onPointerDown={(e) => begin(e, 'resize', h.sx, h.sy)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
           style={{ ...hitBox, left: `${50 + h.sx * 50}%`, top: `${50 + h.sy * 50}%`, cursor: h.cursor }}
         ><span style={dot} /></div>
@@ -257,13 +261,14 @@ const GroupBox: React.FC<{ members: AnyElement[]; canvasW: number; canvasH: numb
         const dx = (m.x / 100) * canvasW - d.c.x, dy = (m.y / 100) * canvasH - d.c.y;
         return { x: r2(((d.c.x + dx * c - dy * sn) / canvasW) * 100), y: r2(((d.c.y + dx * sn + dy * c) / canvasH) * 100), rotation: Math.round(norm(m.rotation + a) * 10) / 10 };
       });
+      showAngle(Math.round(a * 10) / 10, (d.c.x / canvasW) * 100, (d.c.y / canvasH) * 100);
     }
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
     e.stopPropagation();
-    if (gesture.pinching) { cancelAnimationFrame(d.raf); restore(d); drag.current = null; endGesture(); return; }
+    if (gesture.pinching) { cancelAnimationFrame(d.raf); restore(d); drag.current = null; hideAngle(); endGesture(); return; }
     d.last = { x: e.clientX, y: e.clientY, shift: e.shiftKey };
     if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (drag.current === d) apply(d); });
   };
@@ -274,6 +279,7 @@ const GroupBox: React.FC<{ members: AnyElement[]; canvasW: number; canvasH: numb
     cancelAnimationFrame(d.raf);
     if (e.type === 'pointercancel') restore(d); else apply(d);
     drag.current = null;
+    hideAngle();
     endGesture();
     const target = e.target as HTMLElement;
     if (target.hasPointerCapture?.(e.pointerId)) target.releasePointerCapture(e.pointerId);
@@ -295,6 +301,18 @@ const GroupBox: React.FC<{ members: AnyElement[]; canvasW: number; canvasH: numb
         <div key={h.id} data-handle={`group-${h.id}`} title={tr('Drag to scale the group')} {...on} onPointerDown={(e) => begin(e, 'scale')}
           style={{ ...hitBox, left: `${50 + h.sx * 50}%`, top: `${50 + h.sy * 50}%`, cursor: h.cursor }}><span style={dot} /></div>
       ))}
+    </div>
+  );
+};
+
+/** The angle while turning, in a small pill beside the turning point (never turned itself). */
+const AngleReadout: React.FC<{ ui: number }> = ({ ui }) => {
+  const a = useAngleReadout((s) => s.angle);
+  if (!a) return null;
+  return (
+    <div data-testid="angle-readout" className="absolute rounded bg-blue-500 text-white font-medium tabular-nums select-none whitespace-nowrap"
+      style={{ left: `${a.x}%`, top: `${a.y}%`, transform: `translate(${14 * ui}px, ${14 * ui}px)`, fontSize: 11 * ui, padding: `${2 * ui}px ${5 * ui}px` }}>
+      {a.deg}°
     </div>
   );
 };
@@ -324,6 +342,7 @@ export const SelectionOverlay: React.FC<OverlayProps> = ({ canvasW, canvasH, dis
   const grouped = movable.length > 1 && !editing;
   return (
     <>
+      <AngleReadout ui={ui} />
       {grouped && <GroupBox members={movable} canvasW={canvasW} canvasH={canvasH} displayW={displayW} />}
       {list.length > 1 && elements.filter((e) => list.includes(e.id) && e.id !== primary.id && !e.hidden).map((e) => (
         <div key={e.id} data-multi-frame={e.id} data-testid="multi-select-outline" className="pointer-events-none border-2 border-dashed border-blue-500/80" style={boxStyle(e)} />
