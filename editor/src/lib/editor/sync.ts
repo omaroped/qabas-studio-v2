@@ -58,7 +58,7 @@ async function send(id: string, entry: Pending) {
       signal: AbortSignal.timeout(15000),
     });
     if (!res.ok) {
-      const body = await res.json().catch(() => null);
+      const body = await res.json().catch((e) => { console.warn('Save reply was not JSON', e); return null; });
       entry.blocked = res.status === 409;
       // Invalid input needs an edit or explicit retry, not an endless request loop.
       if (res.status >= 400 && res.status < 500) entry.attempts = 5;

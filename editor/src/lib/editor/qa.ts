@@ -109,7 +109,7 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
   const inkRects: { id: string; l: number; t: number; r: number; b: number }[] = [];
   // with a photo in the post, contrast is measured against the pixels really behind each text
   const hasPhoto = post.elements.some((e) => e.type === 'image' && !e.hidden && (e as { src?: string }).src);
-  const photoPx = hasPhoto ? await backgroundPixels(canvasEl, W, H, 0.25).catch(() => null) : null;
+  const photoPx = hasPhoto ? await backgroundPixels(canvasEl, W, H, 0.25).catch((e) => { console.warn('QA could not read the photo pixels', e); return null; }) : null;
 
   for (const el of post.elements) {
     if (el.hidden) continue;

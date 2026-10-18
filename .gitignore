@@ -1,5 +1,7 @@
 node_modules/
 .next/
+.next-studio/
+*.tsbuildinfo
 editor/data/
 editor/next-env.d.ts
 shots/

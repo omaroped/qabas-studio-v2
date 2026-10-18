@@ -132,7 +132,7 @@ async function deliver(chat, r, sess) {
 
 async function make(chat, text, kind) {
   if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب. شغّل npm run studio ثم أعد الإرسال.');
-  await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {});
+  await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch((e) => console.warn('typing indicator failed:', e.message));
   let r;
   try { r = await makeFromText(text, { defaultStyle: prefs[chat]?.style, kind }); }
   catch (e) {
@@ -148,14 +148,14 @@ async function make(chat, text, kind) {
 
 async function onButton(q) {
   const chat = q.message?.chat?.id, user = String(q.from?.id ?? '');
-  await tg('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
+  await tg('answerCallbackQuery', { callback_query_id: q.id }).catch((e) => console.warn('answerCallbackQuery failed:', e.message));
   if (!ALLOWED.has(user) || chat == null) return;
   const sess = sessions.get(chat), data = String(q.data || '');
   if (data.startsWith('ty:') && sess?.pending) { sessions.delete(chat); return make(chat, sess.pending, data.slice(3)); }
   if (!sess?.post) return say(chat, 'أرسل النص من جديد (بدأ البوت من جديد).');
   if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب.');
-  const redo = async (post) => { sess.post = post; await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {}); const r = await render(post, { again: true }); if (r.style) sess.post.style_hint = r.style; return deliver(chat, r, sess); };
-  if (data === 'next') { await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch(() => {}); return deliver(chat, await nextStyle(sess.post), sess); }
+  const redo = async (post) => { sess.post = post; await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch((e) => console.warn('typing indicator failed:', e.message)); const r = await render(post, { again: true }); if (r.style) sess.post.style_hint = r.style; return deliver(chat, r, sess); };
+  if (data === 'next') { await tg('sendChatAction', { chat_id: chat, action: 'upload_document' }).catch((e) => console.warn('typing indicator failed:', e.message)); return deliver(chat, await nextStyle(sess.post), sess); }
   if (data === 'styles') return tg('sendMessage', { chat_id: chat, text: 'اختر النمط:', reply_markup: kb(STYLES.reduce((rows, id, i) => { if (i % 2 === 0) rows.push([]); rows.at(-1).push({ text: styleName(id), callback_data: `st:${id}` }); return rows; }, [])) });
   if (data.startsWith('st:')) return redo({ ...sess.post, style_hint: data.slice(3) });
   if (data === 'hl') { sess.sel = new Set(); return tg('sendMessage', { chat_id: chat, text: 'اختر الكلمات التي تريد تظليلها (اضغط لتحديد أو إلغاء) ثم «تم»:', reply_markup: wordKeyboard(wordsOf(sess.m), sess.sel) }); }

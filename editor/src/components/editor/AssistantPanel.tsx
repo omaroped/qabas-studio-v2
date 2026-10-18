@@ -22,7 +22,7 @@ export const AssistantPanel: React.FC = () => {
   const needsSetup = direct && ((ai.info.needsKey && !ai.key) || !ai.model || !ai.baseUrl);
   const [showSettings, setShowSettings] = useState(false);
 
-  useEffect(() => { if (open && !direct) fetch('/api/assistant').then((r) => r.json()).then(setStatus).catch(() => {}); }, [open, direct]);
+  useEffect(() => { if (open && !direct) fetch('/api/assistant').then((r) => r.json()).then(setStatus).catch((e) => console.warn('Assistant status check failed', e)); }, [open, direct]);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [messages, open]);
   if (!open) return null;
 

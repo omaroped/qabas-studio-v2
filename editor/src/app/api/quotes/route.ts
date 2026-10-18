@@ -14,7 +14,9 @@ function loadReviews(): Record<string, string> {
     if (fs.existsSync(REVIEW_FILE)) {
       return JSON.parse(fs.readFileSync(REVIEW_FILE, 'utf8'));
     }
-  } catch {}
+  } catch (e) {
+    console.error(`Could not read ${REVIEW_FILE}; starting with no reviews.`, e);
+  }
   return {};
 }
 

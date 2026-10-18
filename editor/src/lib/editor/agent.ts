@@ -287,7 +287,7 @@ export function startAgentBridge() {
   started = true;
   (window as unknown as { __agentPage: string }).__agentPage = PAGE_ID;
   // this tab is the one Omar is using when it gets focus: AI commands go to it
-  const focus = () => { if (document.visibilityState === 'visible') fetch('/api/agent/focus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: PAGE_ID }) }).catch(() => {}); };
+  const focus = () => { if (document.visibilityState === 'visible') fetch('/api/agent/focus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: PAGE_ID }) }).catch((e) => console.warn('Agent focus ping failed', e)); };
   window.addEventListener('focus', focus); document.addEventListener('visibilitychange', focus); window.addEventListener('pointerdown', focus, { once: true });
   let commandQueue: Promise<void> = Promise.resolve();
   const connect = () => {
@@ -307,7 +307,7 @@ export function startAgentBridge() {
       catch (e) { reply = { ok: false, error: (e as Error).message }; }
       // the chat panel already shows what the AI is doing
       if (!['state', 'catalog', 'qa'].includes(cmd.action) && !useAssistant.getState().open) toast({ title: tr('AI agent: {a}', { a: cmd.action.replace(/_/g, ' ') }), description: reply.ok ? undefined : String(reply.error) });
-      await fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmd.id, ...reply }) }).catch(() => {});
+      await fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmd.id, ...reply }) }).catch((e) => console.warn('Sending the agent result failed', e));
       }).catch((error) => console.error('Agent command failed:', error));
     };
     es.onerror = () => { es.close(); setTimeout(connect, 2000); }; // the studio server restarted: reconnect

@@ -401,7 +401,7 @@ export const useEditorStore = create<EditorState>()(
           return { activePresetId: preset?.id ?? null, posts, undoStack };
         });
         guardFonts(pairs);
-        fetch('/api/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activePresetId: preset?.id ?? null }) }).catch(() => {});
+        fetch('/api/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activePresetId: preset?.id ?? null }) }).catch((e) => console.warn('Saving the active look failed', e));
       },
       setPostLook: (mode) => {
         const post = get().currentPost();
@@ -645,9 +645,9 @@ export async function ensureBootstrap() {
   const { hydrateFromDisk } = await import('./sync');
   await Promise.all([
     hydrateFromDisk(),
-    useFonts.getState().loaded ? null : useFonts.getState().load().catch(() => {}),
-    fetch('/api/profile').then((r) => r.json()).then((p) => useEditorStore.setState({ activePresetId: p.activePresetId ?? null })).catch(() => {}),
-    useTaste.getState().load().catch(() => {}),
+    useFonts.getState().loaded ? null : useFonts.getState().load().catch((e) => console.warn('Loading fonts failed', e)),
+    fetch('/api/profile').then((r) => r.json()).then((p) => useEditorStore.setState({ activePresetId: p.activePresetId ?? null })).catch((e) => console.warn('Loading the profile failed', e)),
+    useTaste.getState().load().catch((e) => console.warn('Loading taste failed', e)),
   ]);
   // a font you hid never stays in a post (e.g. hidden from another tab or by an AI agent while this tab was closed)
   if (useFonts.getState().families.length) sweepHidden();

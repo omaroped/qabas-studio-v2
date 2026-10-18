@@ -11,7 +11,7 @@ child.stdout.on('data', (buf) => {
   if (!opened && /Ready|ready in/i.test(buf.toString())) {
     opened = true;
     // warm up the first page so the browser opens on a ready editor
-    fetch(url).catch(() => {}).finally(() => {
+    fetch(url).catch((e) => console.warn('Warm-up request failed:', e.message)).finally(() => {
       const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start ""' : 'xdg-open';
       if (!process.env.NO_OPEN) exec(`${cmd} ${url}`);
       console.log(`\n  Qabas Studio is running at ${url}\n`);
