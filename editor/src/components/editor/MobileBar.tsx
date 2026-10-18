@@ -9,6 +9,7 @@ import {
 import { useEditorStore } from '@/lib/editor/store';
 import { AnyElement, ImageElement, Post, TextAlign, TextElement } from '@/lib/editor/types';
 import { useSheet, SheetId } from '@/lib/editor/touchUi';
+import { useRecents } from '@/lib/editor/recents';
 import { fileToImageSrc } from '@/lib/editor/imageUpload';
 import { assetUrl } from '@/lib/hosted/assets';
 import { toast } from '@/hooks/use-toast';
@@ -17,6 +18,7 @@ import { Slider } from '@/components/ui/slider';
 import { BottomSheet } from './BottomSheet';
 import { FontPicker } from './FontPicker';
 import { Inspector } from './Inspector';
+import { ColorPicker } from './controls/ColorPicker';
 import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
 import { PhoneMenu, newElement, exportWithToast } from './TopBar';
@@ -177,19 +179,42 @@ const SizeSheet: React.FC<{ el: TextElement }> = ({ el }) => {
   );
 };
 
+/** Text colour or tashkeel colour: post colours and recent colours in reach of the thumb, the full picker for anything else. */
 const ColourSheet: React.FC<{ el: TextElement }> = ({ el }) => {
   const updateElement = useEditorStore((s) => s.updateElement);
   const palette = useEditorStore((s) => s.currentPost()?.palette);
+  const recents = useRecents((s) => s.colors);
+  const addColor = useRecents((s) => s.addColor);
+  const [target, setTarget] = useState<'text' | 'tashkeel'>('text');
   const t = useT();
   const swatches = palette ? Array.from(new Set(Object.values(palette).filter((c): c is string => typeof c === 'string' && c.startsWith('#')))) : [];
+  const recent = recents.filter((c) => !swatches.some((w) => w.toLowerCase() === c.toLowerCase())).slice(0, 8);
+  const current = target === 'text' ? el.color : el.tashkeelColor;
+  const pick = (c: string | undefined) => {
+    updateElement(el.id, target === 'text' ? { color: c ?? el.color } : { tashkeelColor: c });
+    if (c) addColor(c);
+  };
+  const swatch = (c: string, testId: string) => (
+    <button key={testId} data-testid={testId} className="studio-swatch" aria-label={c} aria-pressed={!!current && current.toLowerCase() === c.toLowerCase()} style={{ background: c }} onClick={() => pick(c)} />
+  );
   return (
-    <div className="studio-sheet-row flex-wrap">
-      {swatches.map((c) => (
-        <button key={c} className="studio-swatch" aria-label={c} aria-pressed={el.color.toLowerCase() === c.toLowerCase()} style={{ background: c }} onClick={() => updateElement(el.id, { color: c })} />
-      ))}
-      <label className="studio-swatch studio-swatch-custom" aria-label={t('Custom colour')}>
-        <input type="color" value={/^#[0-9a-f]{6}$/i.test(el.color) ? el.color : '#000000'} onChange={(e) => updateElement(el.id, { color: e.target.value })} />
-      </label>
+    <div className="space-y-3">
+      <div className="studio-sheet-row">
+        <button data-testid="colour-target-text" className="studio-seg wide" aria-pressed={target === 'text'} onClick={() => setTarget('text')}>{t('Text')}</button>
+        <button data-testid="colour-target-tashkeel" className="studio-seg wide" aria-pressed={target === 'tashkeel'} onClick={() => setTarget('tashkeel')}>{t('Tashkeel colour')}</button>
+      </div>
+      <div className="studio-sheet-row flex-wrap">
+        {target === 'tashkeel' && (
+          <button data-testid="tashkeel-same" className="studio-seg" aria-pressed={!el.tashkeelColor} onClick={() => pick(undefined)}>{t('Same as text')}</button>
+        )}
+        {swatches.map((c, i) => swatch(c, `colour-swatch-${i}`))}
+        <ColorPicker testId="colour-sheet-picker" value={current ?? el.color} swatches={swatches} against={palette?.paper} onChange={(c) => pick(c)} />
+      </div>
+      {recent.length > 0 && (
+        <div className="studio-sheet-row flex-wrap" aria-label={t('Recent colours')}>
+          {recent.map((c, i) => swatch(c, `colour-recent-${i}`))}
+        </div>
+      )}
     </div>
   );
 };

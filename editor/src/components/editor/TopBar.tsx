@@ -125,8 +125,8 @@ export const PhoneMenu: React.FC = () => {
           <button key={p.id} data-testid={`menu-${p.id}`} onClick={() => openSheet(p.id)}>{p.icon}<span>{t(p.label)}</span></button>
         ))}
       </div>
-      <div className="studio-menu-row"><span>{t('Format')}</span>
-        <div className="studio-segs">
+      <div className="studio-menu-row stacked" data-testid="menu-format-row"><span>{t('Format')}</span>
+        <div className="studio-segs studio-format-segs">
           {(Object.keys(FORMAT_DIMENSIONS) as PostFormat[]).map((f) => (
             <button key={f} aria-label={t(FORMAT_DIMENSIONS[f].label)} aria-pressed={post?.format === f} data-testid={`menu-format-${f}`} className={seg(post?.format === f)} onClick={() => setFormat(f)}>{FORMAT_ICONS[f]}</button>
           ))}

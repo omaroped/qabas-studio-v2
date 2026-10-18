@@ -9,7 +9,7 @@ import { useQA } from '@/lib/editor/qa';
 import { snapTargets, snapBox } from '@/lib/editor/snap';
 import { SelectionHandles } from './SelectionHandles';
 import { stripMarkers } from '@/lib/editor/markers';
-import { gesture } from '@/lib/editor/touchUi';
+import { gesture, openKeyboardNow } from '@/lib/editor/touchUi';
 import { nearestGaps } from '@/lib/editor/gaps';
 import type { CanvasGuides } from './Canvas';
 
@@ -149,7 +149,7 @@ export const CanvasElement: React.FC<Props> = ({
     if (ds && !ds.moved && ds.touch && e.type === 'pointerup' && isTextType(element.type)) {
       const t = performance.now(), last = lastTap.current;
       if (last && t - last.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
-        lastTap.current = null; setEditPoint({ x: e.clientX, y: e.clientY }); setEditing(true);
+        lastTap.current = null; openKeyboardNow(e.clientX, e.clientY); setEditPoint({ x: e.clientX, y: e.clientY }); setEditing(true);
       } else lastTap.current = { t, x: e.clientX, y: e.clientY };
     }
     dragState.current = null;

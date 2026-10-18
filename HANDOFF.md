@@ -244,3 +244,15 @@ Plan: `ROADMAP-V2.md`. Three tracks built in parallel worktrees, all merged into
 - Proof after the final merge, studio on 8765: click 64/64, track-a 20/20, track-b 23/23 (one 22/23 on the first run against a cold server, then 4 clean runs), track-c 23/23; tsc + eslint clean; `build:web` ok; scrub, one-step undo and colour picker checked by hand in the web edition.
 - Left over: box-select (drag a rectangle) needs a hook in `Canvas.tsx`; Layers row hover buttons are invisible but still clickable; the inspector is hidden at phone width, so Track A's controls reach phones only through Track B's bottom sheets.
 - Next: ROADMAP-V2 Phase 2.
+
+## Stage 13 — Open problems fixed (2026-10-18)
+A sweep for errors and loose ends left after Phase 1. Test for all of it: `npm run test:fixes` (18 checks, desktop + 375×812 touch phone).
+- **Studio stuck on "Loading studio…"**: `npm run build:web` replaced the `.next` folder of a running studio. The laptop studio now builds into `.next-studio` (`next.config.ts`), the web edition keeps `.next` → `out/`. After pulling this, run `npm run build` once before `npm start`.
+- **No silent errors**: every empty `catch {}` / `.catch(() => {})` now logs what failed (store, sync, agent, qa, AssistantPanel, quotes route, studio.mjs, telegram-bot.mjs). `tsconfig.tsbuildinfo` is no longer tracked.
+- **Box-select** (`lib/editor/marquee.ts`, `Canvas.tsx`): drag with the mouse from empty paper or the grey workspace to select every element the box touches; Shift adds; a backdrop that covers the whole box is skipped; the front-most pick is primary. A plain click on the grey workspace now clears the selection too. Events from portals (the text style toolbar) are no longer treated as empty space — before, a double-click on the toolbar could trigger "fit" and a drag on it could start a pan.
+- **Layers rows**: Forward / Backward / Duplicate / Delete take no room and cannot be clicked until the row is hovered, focused or selected, so names show in full.
+- **iPhone keyboard on double-tap** (`touchUi.ts` `openKeyboardNow`): a hidden 16px textarea is focused inside the tap itself (iOS only opens the keyboard from a user gesture), then the text editor takes the focus.
+- **Phone Colour sheet**: Text / Tashkeel colour tabs, "Same as text", post colours, the full colour picker and recent colours.
+- **Phone More menu**: the six Format buttons sat beside their label and wrapped at 375px; now the label is on top and the buttons fill one even row.
+- Proof, worktree studio on 8765: fixes 18/18, click 64/64, track-a 20/20, track-b 23/23, track-c 23/23; tsc + eslint clean; `build:web` ok while the studio kept serving. Screenshots: `editor/data/test-shots/fixes/`.
+- Still open: woff/woff2 fonts can't take a tashkeel colour (needs a font converter); the QA background render blocks ~1 s on photo styles; Carousel Part 3; Telegram on other ports and a real AI-key chat test need Omar.

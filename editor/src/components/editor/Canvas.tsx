@@ -12,12 +12,16 @@ import { Guides } from '@/lib/editor/snap';
 import { useLang } from '@/lib/i18n';
 import { useCanvasZoom, gesture, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
 import { Gap } from '@/lib/editor/gaps';
+import { elementsInMarquee, Marquee } from '@/lib/editor/marquee';
+import { selectedIds } from '@/lib/editor/store';
 
 /** Snap guides plus the distance labels shown while dragging. */
 export type CanvasGuides = Guides & { gaps?: Gap[] };
 const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // a pointer-down on the paper or the grey workspace around it (not on an element)
-const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el');
+// Empty = not on an element, and really inside the workspace: React also bubbles events from portals
+// (the text style toolbar, menus) through here, and those are not empty space.
+const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !!t.closest('.studio-canvas-workspace');
 
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -27,6 +31,7 @@ export const Canvas: React.FC = () => {
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
   const [guides, setGuides] = useState<CanvasGuides | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [marquee, setMarquee] = useState<Marquee | null>(null);
 
   const post = useEditorStore((s) => s.currentPost());
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
@@ -231,13 +236,46 @@ export const Canvas: React.FC = () => {
     selectElement(stack[(i + 1) % stack.length].id);
   }, [post, selectedElementId, selectElement]);
 
-  // click on empty canvas -> deselect
+  // click on empty canvas -> deselect (Shift keeps the selection: it starts an adding box-select)
   const onCanvasPointerDown = useCallback((e: React.PointerEvent) => {
     if (e.target === e.currentTarget) {
-      selectElement(null);
+      if (!e.shiftKey) selectElement(null);
       setEditingId(null);
     }
   }, [selectElement]);
+
+  // Box-select (mouse): drag from an empty spot on the paper or the workspace around it to select every
+  // element the box touches; Shift adds to the current selection. A plain click there (no drag) clears the
+  // selection, like a click on the empty paper. On touch a drag there pans instead.
+  const onMarqueeDown = useCallback((e: React.PointerEvent) => {
+    const c = containerRef.current, cv = canvasRef.current;
+    if (e.pointerType !== 'mouse' || e.button !== 0 || e.ctrlKey || e.metaKey || !c || !cv || !isEmptyTarget(e.target)) return;
+    const cr = c.getBoundingClientRect();
+    if (e.clientX - cr.left >= c.clientWidth || e.clientY - cr.top >= c.clientHeight) return; // on a scrollbar
+    const base = e.shiftKey ? selectedIds(useEditorStore.getState()) : [];
+    const pct = (x: number, y: number) => { const r = cv.getBoundingClientRect(); return { x: ((x - r.left) / r.width) * 100, y: ((y - r.top) / r.height) * 100 }; };
+    const start = pct(e.clientX, e.clientY), sx = e.clientX, sy = e.clientY;
+    let box: Marquee | null = null;
+    const move = (ev: PointerEvent) => {
+      if (!box && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+      const p = pct(ev.clientX, ev.clientY);
+      box = { x0: start.x, y0: start.y, x1: p.x, y1: p.y };
+      setMarquee(box);
+      const post = useEditorStore.getState().currentPost();
+      if (!post) return;
+      const hit = elementsInMarquee(post.elements, box);
+      const ids = [...base.filter((id) => !hit.includes(id)), ...hit];
+      useEditorStore.getState().setSelection(ids, hit[hit.length - 1] ?? base[base.length - 1]);
+    };
+    const end = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      setMarquee(null);
+      if (!box && ev.type === 'pointerup' && !e.shiftKey) { useEditorStore.getState().selectElement(null); setEditingId(null); }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }, []);
 
   if (!post) {
     return <div ref={containerRef} className="studio-canvas-workspace min-w-0 flex-1 flex items-center justify-center text-sm text-[var(--studio-muted)]">No post selected.</div>;
@@ -252,6 +290,7 @@ export const Canvas: React.FC = () => {
     <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
       className="studio-canvas-workspace min-w-0 flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex p-6"
       onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp}
+      onPointerDown={onMarqueeDown}
       onDoubleClick={onEmptyDoubleClick}>
       {/* m-auto centres the canvas but, unlike justify-center, keeps all of it reachable by scrolling when zoomed in */}
       <div style={{ width: displayW, height: displayH }} className="relative shrink-0 m-auto">
@@ -321,6 +360,11 @@ export const Canvas: React.FC = () => {
           {guides?.v.map((x, i) => (
             <div key={`v${i}`} data-editor-only className="guide-line v" style={{ left: `${x}%` }} />
           ))}
+          {/* Box-select rectangle */}
+          {marquee && (
+            <div data-editor-only data-testid="marquee" className="absolute pointer-events-none border border-sky-500 bg-sky-500/10"
+              style={{ left: `${Math.min(marquee.x0, marquee.x1)}%`, top: `${Math.min(marquee.y0, marquee.y1)}%`, width: `${Math.abs(marquee.x1 - marquee.x0)}%`, height: `${Math.abs(marquee.y1 - marquee.y0)}%`, borderWidth: 'calc(1px * var(--ui))', zIndex: 10000 }} />
+          )}
           {/* Distance to the nearest neighbour / canvas edge, in canvas px */}
           {guides?.gaps?.map((g, i) => (
             <div key={`g${i}`} data-editor-only data-testid="guide-gap" className={`guide-gap ${g.axis}`}

@@ -47,3 +47,25 @@ export const PHONE_QUERY = '(max-width: 767px)';
 export const useIsPhone = () => useMedia(PHONE_QUERY);
 /** Finger input: bigger handle hit areas. */
 export const useCoarsePointer = () => useMedia('(pointer: coarse)');
+
+/**
+ * iPhone Safari opens the keyboard only when focus happens inside the tap itself, but the text editor
+ * appears one render later. So the tap focuses this hidden field (the keyboard opens), and the editor
+ * takes the focus over when it mounts; iOS keeps the keyboard up when focus moves field to field.
+ * 16px text: smaller text makes iOS zoom the page. Placed at the tap so the page does not scroll.
+ */
+export function openKeyboardNow(x: number, y: number) {
+  if (typeof document === 'undefined') return;
+  let el = document.getElementById('qabas-keyboard-proxy') as HTMLTextAreaElement | null;
+  if (!el) {
+    el = document.createElement('textarea');
+    el.id = 'qabas-keyboard-proxy';
+    el.setAttribute('aria-hidden', 'true');
+    el.tabIndex = -1;
+    el.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;font-size:16px;padding:0;border:0;pointer-events:none;';
+    document.body.appendChild(el);
+  }
+  el.style.left = `${Math.round(x)}px`;
+  el.style.top = `${Math.round(y)}px`;
+  el.focus({ preventScroll: true });
+}

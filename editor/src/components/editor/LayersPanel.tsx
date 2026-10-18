@@ -76,6 +76,7 @@ export const LayersPanel: React.FC = () => {
           {layers.map((el, index) => {
             const sel = selectedElementId === el.id;
             const inGroup = !sel && group.split(' ').includes(el.id);
+            const rowActions = sel ? 'flex' : 'hidden group-hover:flex group-focus-within:flex';
             return (
               <div
                 key={el.id}
@@ -120,7 +121,8 @@ export const LayersPanel: React.FC = () => {
                   <span data-testid="layer-name" title={tr('Double-click to rename')} onDoubleClick={(e) => { e.stopPropagation(); setRenaming(el.id); }}
                     className={`flex-1 truncate text-xs ${sel ? 'text-white' : 'text-neutral-800'}`} dir="rtl">{elementLabel(el)}</span>
                 )}
-                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                {/* row actions take no room (and cannot be clicked) until the row is hovered, focused or selected */}
+                <div data-testid="layer-actions" className={`${rowActions} items-center gap-0.5`}>
                   <button
                     onClick={(e) => { e.stopPropagation(); moveElementForward(el.id); }}
                     className={`p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
@@ -131,12 +133,12 @@ export const LayersPanel: React.FC = () => {
                     className={`p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
                     title={tr('Backward')}
                   ><ArrowDown className="h-3 w-3" /></button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); duplicateElement(el.id); }}
+                    className={`p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
+                    title={tr('Duplicate')}
+                  ><Copy className="h-3 w-3" /></button>
                 </div>
-                <button
-                  onClick={(e) => { e.stopPropagation(); duplicateElement(el.id); }}
-                  className={`p-1 rounded hover:bg-white/10 opacity-0 group-hover:opacity-100 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
-                  title={tr('Duplicate')}
-                ><Copy className="h-3 w-3" /></button>
                 <button
                   data-testid="layer-hide"
                   onClick={(e) => { e.stopPropagation(); toggleHidden(el.id); }}
@@ -150,8 +152,9 @@ export const LayersPanel: React.FC = () => {
                   title={el.locked ? 'Unlock' : 'Lock'}
                 >{el.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}</button>
                 <button
+                  data-testid="layer-delete"
                   onClick={(e) => { e.stopPropagation(); removeElement(el.id); }}
-                  className={`p-1 rounded hover:bg-white/10 opacity-0 group-hover:opacity-100 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
+                  className={`${rowActions} p-1 rounded hover:bg-white/10 ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
                   title={tr('Delete')}
                 ><Trash2 className="h-3 w-3" /></button>
               </div>
