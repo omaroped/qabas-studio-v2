@@ -505,20 +505,30 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
   );
 };
 
-const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }> = ({ value, onSelect }) => {
-  const [photos, setPhotos] = useState<Array<{ id: string; fileName: string; label: string; url: string; category: string }>>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+export type LibraryPhoto = { id: string; fileName: string; label: string; url: string; category: string };
 
+/** The photo library (/api/photos): null while loading, [] when there are none or it could not be read. */
+export function useLibraryPhotos(): LibraryPhoto[] | null {
+  const [photos, setPhotos] = useState<LibraryPhoto[] | null>(null);
   React.useEffect(() => {
+    let live = true;
     fetch('/api/photos')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.photos) setPhotos(data.photos);
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<{ photos?: LibraryPhoto[] }>;
       })
-      .catch((err) => console.error('Failed to load photos:', err))
-      .finally(() => setLoading(false));
+      .then((data) => { if (live) setPhotos(data.photos ?? []); })
+      .catch((err) => { console.error('Failed to load photos:', err); if (live) setPhotos([]); });
+    return () => { live = false; };
   }, []);
+  return photos;
+}
+
+const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }> = ({ value, onSelect }) => {
+  const loaded = useLibraryPhotos();
+  const loading = loaded === null;
+  const photos = loaded ?? [];
+  const [search, setSearch] = useState('');
 
   const filtered = photos.filter((p) => (p.label || p.fileName || '').toLowerCase().includes(search.toLowerCase()) || (p.category || '').toLowerCase().includes(search.toLowerCase()));
 
@@ -551,7 +561,7 @@ const PhotoPicker: React.FC<{ value?: string; onSelect: (url: string) => void }>
                 isSelected ? 'border-amber-600 ring-2 ring-amber-600/30' : 'border-[var(--studio-border)] hover:border-neutral-400'
               } bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:6px_6px]`}
             >
-              <img src={p.url} alt={p.label || p.fileName} className="w-full h-full object-contain p-0.5" />
+              <img src={assetUrl(p.url)} alt={p.label || p.fileName} loading="lazy" className="w-full h-full object-contain p-0.5" />
             </button>
           );
         })}
