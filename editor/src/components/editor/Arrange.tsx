@@ -1,16 +1,15 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { tr } from '@/lib/i18n';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { AlignMode, DistributeAxis } from '@/lib/editor/arrange';
-import { FORMAT_DIMENSIONS } from '@/lib/editor/types';
 import {
   AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter,
 } from 'lucide-react';
 
-// Align / distribute buttons (context menu + Layers panel) and the copy-style / paste-style keys (Ctrl+Alt+C / Ctrl+Alt+V).
+// Align / distribute buttons (context menu + Layers panel). Their keys live in lib/editor/keymap.ts.
 
 const I = 'h-3.5 w-3.5';
 export const ALIGN: { mode: AlignMode; label: string; icon: React.ReactNode }[] = [
@@ -41,37 +40,4 @@ export const ArrangeBar: React.FC = () => {
       {DISTRIBUTE.map((d) => <button key={d.axis} data-testid={`distribute-${d.axis}`} disabled={count < 3} className={btn} title={tr(d.label)} onClick={() => distributeSelected(d.axis)}>{d.icon}</button>)}
     </div>
   );
-};
-
-/** The group keys: arrows move the group after a panel click, copy-style / paste-style. */
-export const MultiSelectLayer: React.FC = () => {
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // arrows after a menu/panel click (focus left the element, so its own key handler is not reached): move the group
-      const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-      if (arrow && !e.ctrlKey && !e.metaKey && !e.altKey && (!document.activeElement || document.activeElement === document.body)) {
-        const s = useEditorStore.getState(), post = s.currentPost();
-        if (!post || !s.selectedElementId || selectedIds(s).length < 2 || document.querySelector('[data-testid="palette"]')) return;
-        const { w: width, h: height } = FORMAT_DIMENSIONS[post.format], px = e.shiftKey ? 20 : 2; // same step as CanvasElement
-        e.preventDefault();
-        s.nudgeElement(s.selectedElementId, (arrow[0] * px / width) * 100, (arrow[1] * px / height) * 100);
-        return;
-      }
-      if (!(e.ctrlKey || e.metaKey) || !e.altKey) return;
-      const k = e.code === 'KeyC' ? 'c' : e.code === 'KeyV' ? 'v' : null; // e.code: Alt changes e.key on some layouts
-      if (!k) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      const s = useEditorStore.getState();
-      if (!s.selectedElementId) return;
-      // capture phase + stop: the element's own Ctrl+C / Ctrl+V (copy the element) must not also run
-      e.preventDefault(); e.stopPropagation();
-      if (k === 'c') s.copyStyle(s.selectedElementId); else s.pasteStyle();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
-
-  return null; // the group outlines are drawn in the canvas overlay (SelectionOverlay)
 };

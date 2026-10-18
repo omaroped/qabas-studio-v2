@@ -1,6 +1,6 @@
 // Canvas interaction checks (Photopea-style plan, session A): one overlay layer for handles / outlines / guides /
 // marquee, smooth drag (speed measured), lost pointer capture, rotation-aware hit tests, group transform box,
-// two-finger scale + rotate, image aspect lock, angle readout, flip, one keymap.
+// two-finger scale + rotate, image aspect lock, angle readout, one keymap.
 // Real mouse and touch input (Playwright mouse + CDP touch), checked in the DOM, in the saved post and on screenshots.
 // Called from scripts/click-test.mjs, or on its own: STUDIO_URL=http://127.0.0.1:<port> node scripts/click/canvas-interaction.mjs
 // It works only on posts it makes itself; they are moved to data/_to_delete/ at the end.
@@ -376,6 +376,66 @@ export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
     const t1 = await el(vid);
     await S(() => { const s = window.__studio.getState(); s.undo(); s.removeElement('ci-photo'); s.selectElement(null); }); await wait(300);
     check('A text corner (no Shift) stays free: width and height change on their own', Math.abs(ratio(t1) - ratio(t0)) > 0.05 && t1.fontSize === t0.fontSize, `ratio ${ratio(t0).toFixed(2)} → ${ratio(t1).toFixed(2)}`);
+  }
+
+  // ── 7. keys: one table, one window listener — arrows move the selection once, wherever the focus is ──
+  {
+    const step = 2 / 1080 * 100, near = (a, b) => Math.abs(a - b) < 1e-6;
+    // a single element, focused by a click: one arrow = one 2px step, one undo step (the element and the window both listened before)
+    let c = await centre(verse); await p.mouse.click(c.x - 30, c.y); await wait(200);
+    const v0 = await el(vid), u0 = await undoLen();
+    await p.keyboard.press('ArrowRight'); await wait(150);
+    const v1 = await el(vid);
+    // focus nowhere (after a panel click): the arrows still move it, Shift = 20px
+    await S(() => document.activeElement?.blur()); await p.keyboard.press('Shift+ArrowDown'); await wait(150);
+    const v2 = await el(vid);
+    check('Arrow on the selected element: one 2px step and one undo step; with the focus nowhere Shift+arrow moves 20px',
+      near(v1.x - v0.x, step) && (await undoLen()) === u0 + 2 && near(v2.y - v1.y, 20 / 1350 * 100) && v2.x === v1.x, `dx ${((v1.x - v0.x) / step).toFixed(2)} steps, dy ${((v2.y - v1.y) / 100 * 1350).toFixed(1)}px`);
+    // in a text field the arrows are the field's
+    const field = p.locator('input[type="text"], input:not([type]), textarea').first();
+    let typed = 'no text field';
+    if (await field.count()) { await field.focus(); await p.keyboard.press('ArrowLeft'); await wait(150); typed = (await el(vid)).x === v2.x ? 'kept' : 'moved'; await field.blur(); }
+    check('Arrows in a text field move the caret, not the element', typed === 'kept', typed);
+
+    // a group (two labels), focus on the primary: the whole group moves once (the group layer and the element both moved it before)
+    const pair = await S(() => {
+      const s = window.__studio.getState(), row = s.currentPost().elements.filter((e) => e.width === 12 && !e.role && !e.hidden && e.rotation === 0 && Math.abs(e.y - 34) < 0.5).sort((a, b) => a.x - b.x);
+      s.updateElement(row[1].id, { opacity: 0.5 }, { skipHistory: true });
+      s.setSelection([row[1].id, row[3].id], row[1].id); return [row[1].id, row[3].id];
+    });
+    await wait(300);
+    await p.locator(`.canvas-el[data-el-id="${pair[0]}"]`).focus();
+    const a0 = await el(pair[0]), b0 = await el(pair[1]), u1 = await undoLen();
+    await p.keyboard.press('ArrowLeft'); await wait(150);
+    const a1 = await el(pair[0]), b1 = await el(pair[1]);
+    check('Arrow on a group: every member moves one 2px step, one undo step', near(a0.x - a1.x, step) && near(b0.x - b1.x, step) && (await undoLen()) === u1 + 1,
+      `${((a0.x - a1.x) / step).toFixed(2)} / ${((b0.x - b1.x) / step).toFixed(2)} steps, undo +${(await undoLen()) - u1}`);
+
+    // Ctrl+Alt+C / Ctrl+Alt+V copy and paste the style, and do not copy the element
+    const clip0 = await S(() => JSON.stringify(window.__studio.getState().clipboard));
+    await p.keyboard.press('Control+Alt+KeyC'); await wait(100);
+    await S((id) => window.__studio.getState().selectElement(id), vid); await wait(150);
+    await p.locator(`.canvas-el[data-el-id="${vid}"]`).focus();
+    const vo = (await el(vid)).opacity;
+    await p.keyboard.press('Control+Alt+KeyV'); await wait(200);
+    const vp = (await el(vid)).opacity, clip1 = await S(() => JSON.stringify(window.__studio.getState().clipboard));
+    check('Ctrl+Alt+C / Ctrl+Alt+V copy the style onto the bayt (opacity 0.5) and leave the element clipboard alone', vp === 0.5 && clip1 === clip0, `opacity ${vo} → ${vp}, clipboard ${clip1 === clip0 ? 'unchanged' : 'changed'}`);
+    await S(() => window.__studio.getState().undo()); await wait(200);
+
+    // Enter edits the text in place (no caret point), Escape leaves it; Delete removes, Ctrl+Z brings it back
+    await p.keyboard.press('Enter'); await wait(300);
+    const editing = await p.locator(`.canvas-el[data-el-id="${vid}"][data-editing-el]`).count();
+    await p.keyboard.press('Escape'); await wait(200);
+    const left = await p.locator('[data-editing-el]').count();
+    await shot('10-keys');
+    await S((id) => window.__studio.getState().selectElement(id), pair[1]); await wait(150);
+    await S(() => document.activeElement?.blur()); await p.keyboard.press('Delete'); await wait(200);
+    const gone = !(await el(pair[1]));
+    await p.keyboard.press('Control+z'); await wait(200);
+    const back = !!(await el(pair[1]));
+    check('Enter edits the bayt, Escape ends it; Delete removes the selected element and Ctrl+Z brings it back', editing === 1 && left === 0 && gone && back,
+      `editing ${editing}, after Escape ${left}, deleted ${gone}, back ${back}`);
+    await S(() => window.__studio.getState().selectElement(null)); await wait(200);
   }
 
   // ── speed: a 120-step mouse drag of the bayt, Chrome script time ──

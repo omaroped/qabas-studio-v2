@@ -6,7 +6,7 @@ import { useEditorStore } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, AnyElement, Post } from '@/lib/editor/types';
 import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
-import { postsNewestFirst } from '@/lib/editor/postOrder';
+import { useCanvasKeymap } from '@/lib/editor/keymap';
 import { runQA, useQA, SAFE } from '@/lib/editor/qa';
 
 import { Guides } from '@/lib/editor/snap';
@@ -62,7 +62,10 @@ export const Canvas: React.FC = () => {
   const qaInFlight = useRef<Promise<unknown> | null>(null);
   const setIssues = useQA((s) => s.set);
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // the element being edited in place, and the point the edit began at (double-click / double-tap; null from Enter)
+  const [editing, setEditing] = useState<{ id: string; at: { x: number; y: number } | null } | null>(null);
+  const editingId = editing?.id ?? null;
+  const setEditingId = useCallback((id: string | null, at: { x: number; y: number } | null = null) => setEditing(id ? { id, at } : null), []);
   const gestureEnd = useGestureEnd((s) => s.n);
   const [marquee, setMarquee] = useState<Marquee | null>(null);
 
@@ -74,11 +77,6 @@ export const Canvas: React.FC = () => {
   const manualScale = useCanvasZoom((s) => s.scale);
   const setManualScale = useCanvasZoom((s) => s.setScale);
   const showSafeArea = useEditorStore((s) => s.showSafeArea);
-  const undo = useEditorStore((s) => s.undo);
-  const redo = useEditorStore((s) => s.redo);
-  const setShowShortcuts = useEditorStore((s) => s.setShowShortcuts);
-  const showShortcuts = useEditorStore((s) => s.showShortcuts);
-  const setContextMenu = useEditorStore((s) => s.setContextMenu);
   const lang = useLang((s) => s.lang);
 
   useEffect(() => {
@@ -252,27 +250,8 @@ export const Canvas: React.FC = () => {
   }, [fit, applyElPinch]);
   const onEmptyDoubleClick = useCallback((e: React.MouseEvent) => { if (isEmptyTarget(e.target)) fit(); }, [fit]);
 
-  // Global keyboard: undo/redo, escape (delegates element keys to element)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // ignore when typing in an input/textarea/contenteditable
-      const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (document.querySelector('[data-testid="palette"]')) return; // the Ctrl+K switcher is open: its keys are its own
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-      else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
-      else if (e.key === 'Escape') { selectElement(null); setEditingId(null); setContextMenu(null); }
-      else if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); setShowShortcuts(!showShortcuts); }
-      else if (e.key === 'PageDown' || e.key === 'PageUp') { // next / previous post (newest first, like the Posts panel)
-        e.preventDefault();
-        const S = useEditorStore.getState(), order = postsNewestFirst(S.posts), i = order.findIndex((x) => x.id === S.currentPostId);
-        const next = order[Math.min(order.length - 1, Math.max(0, i + (e.key === 'PageDown' ? 1 : -1)))];
-        if (next && next.id !== S.currentPostId) S.selectPost(next.id);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, selectElement, setShowShortcuts, showShortcuts, setContextMenu]);
+  // every canvas key (undo/redo, Escape, ?, PageUp/Down, and the selected element's keys): one window listener
+  useCanvasKeymap({ setEditingId, toggleShortcuts: () => { const S = useEditorStore.getState(); S.setShowShortcuts(!S.showShortcuts); } });
 
   // QA: re-check the real rendered canvas shortly after every change (and after fonts load)
   useEffect(() => {
@@ -408,6 +387,7 @@ export const Canvas: React.FC = () => {
               onSelect={selectElement}
               onGuides={setGuides}
               editing={editingId === el.id}
+              editPoint={editingId === el.id ? editing!.at : null}
               setEditingId={setEditingId}
               palette={post.palette}
               safeSidePct={(SAFE[post.format].side / nativeW) * 100}
