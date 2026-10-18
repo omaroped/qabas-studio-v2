@@ -18,6 +18,7 @@ import { alignElements, distributeElements, copyStyleOf, pasteStyleOnto, reorder
 import { useTaste, orderFavorites } from './taste';
 
 import { applyQuoteToPost, QuoteItem, ScholarInfo } from './quotes';
+import { slidesOf, numberSet, slideFrom } from './carousel';
 
 export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'presets' | 'render' | 'layers';
 export type ZoomMode = 'fit' | '50' | '100';
@@ -67,6 +68,12 @@ interface EditorState {
   duplicatePost: (id: string) => void;
   /** Add posts from a backup file; ids that already exist get a fresh id. Returns how many were added. */
   importPosts: (posts: Post[]) => number;
+  /** Carousel: a new slide after the open one, with its look (the open post becomes a set when it is not one yet). Returns the new id. */
+  addSlide: (text?: string, title?: string) => string | null;
+  /** Carousel: move a slide to another place in its set (0 = first). */
+  moveSlide: (id: string, toIndex: number) => void;
+  /** Carousel: a new set from texts, one slide each, with a style's look (default: the open post's look). Returns the slide ids. */
+  makeCarousel: (parts: { text: string; title?: string }[], opts?: { styleId?: string; format?: PostFormat }) => string[];
   selectPost: (id: string) => void;
   setLeftDock: (d: LeftDock) => void;
   toggleLeftDock: () => void;
@@ -254,10 +261,16 @@ export const useEditorStore = create<EditorState>()(
       },
       deletePost: (id) => {
         set((s) => {
-          const posts = s.posts.filter((p) => p.id !== id);
-          const currentPostId = s.currentPostId === id ? (posts[0]?.id ?? null) : s.currentPostId;
+          const gone = s.posts.find((p) => p.id === id);
+          let posts = s.posts.filter((p) => p.id !== id);
           const undoStack = { ...s.undoStack }; delete undoStack[id];
           const redoStack = { ...s.redoStack }; delete redoStack[id];
+          // a deleted slide: the next one of its set opens and the rest of the set is numbered again
+          const rest = slidesOf(posts, gone?.carousel?.id);
+          const renumbered = numberSet(rest, gone?.carousel?.id ?? '');
+          posts = posts.map((p) => { const next = renumbered.get(p.id); if (!next) return p; undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)]; return next; });
+          const neighbour = rest[Math.min(gone?.carousel?.index ?? 0, rest.length - 1)]?.id;
+          const currentPostId = s.currentPostId === id ? (neighbour ?? posts[0]?.id ?? null) : s.currentPostId;
           return { posts, currentPostId, selectedElementId: null, undoStack, redoStack };
         });
       },
@@ -270,6 +283,7 @@ export const useEditorStore = create<EditorState>()(
           title: src.title + ' (copy)',
           createdAt: Date.now(), revision: 0,
         };
+        delete copy.carousel; // a copy is a post of its own, not a second slide at the same place (Add slide makes slides)
         // give every element a fresh id so they don't collide
         copy.elements = copy.elements.map((e) => ({ ...e, id: uid() }));
         set((s) => ({ posts: [...s.posts, copy], currentPostId: copy.id, selectedElementId: null, undoStack: { ...s.undoStack, [copy.id]: [] }, redoStack: { ...s.redoStack, [copy.id]: [] } }));
@@ -289,6 +303,45 @@ export const useEditorStore = create<EditorState>()(
           redoStack: { ...s.redoStack, ...Object.fromEntries(added.map((p) => [p.id, []])) },
         }));
         return added.length;
+      },
+      addSlide: (text = '', title) => {
+        const post = get().currentPost();
+        if (!post) return null;
+        const setId = post.carousel?.id ?? uid();
+        const slides = post.carousel ? slidesOf(get().posts, setId) : [post];
+        const slide = slideFrom(post, text, title);
+        slides.splice(slides.findIndex((p) => p.id === post.id) + 1, 0, slide);
+        commitSet(slides, setId, slide.id);
+        return slide.id;
+      },
+      moveSlide: (id, toIndex) => {
+        const post = get().posts.find((p) => p.id === id);
+        if (!post?.carousel) return;
+        const slides = slidesOf(get().posts, post.carousel.id).filter((p) => p.id !== id);
+        slides.splice(Math.max(0, Math.min(slides.length, Math.round(toIndex))), 0, post);
+        commitSet(slides, post.carousel.id, get().currentPostId);
+      },
+      makeCarousel: (parts, opts = {}) => {
+        if (!parts.length) return [];
+        const style = opts.styleId ? styleById(opts.styleId) : null;
+        const open = get().currentPost();
+        const format = opts.format ?? (style ? style.defaultFormat : open?.format) ?? 'feed';
+        // the look every slide copies: a fresh post of the style (with the profile look), else the open post
+        const st = style ?? (open ? null : styleById('hairline-classic'));
+        const template: Post = st
+          ? dropHidden({ ...makePost(st.id, { ...st.palette }, st.buildElements(format), format, st.defaultTextureId), createdAt: Date.now(), followProfile: !st.keepsOwnLook })
+          : { ...open!, format };
+        const look = st && !st.keepsOwnLook ? presetById(get().activePresetId) : null;
+        const pairs: { before: Post; after: Post }[] = [];
+        const slides = parts.map((part) => {
+          const before = slideFrom(template, part.text, part.title);
+          const after = look ? withLook(before, look, fontsAvail()) : before;
+          if (look) pairs.push({ before, after });
+          return after;
+        });
+        commitSet(slides, uid(), slides[0].id);
+        if (pairs.length) setTimeout(() => guardFonts(pairs), 0);
+        return slides.map((p) => p.id);
       },
       selectPost: (id) => { if (get().posts.some((p) => p.id === id)) set({ currentPostId: id, selectedElementId: null, workspacePanel: 'canvas' }); },
 
@@ -364,9 +417,17 @@ export const useEditorStore = create<EditorState>()(
         if (!Object.hasOwn(FORMAT_DIMENSIONS, format)) return;
         const post = get().currentPost();
         if (!post) return;
-        const prev = snapshot(post);
-        const next = { ...post, format };
-        set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
+        // every slide of a carousel has the same size: changing one changes the whole set
+        const ids = new Set(post.carousel ? slidesOf(get().posts, post.carousel.id).map((p) => p.id) : [post.id]);
+        set((s) => {
+          const undoStack = { ...s.undoStack }, redoStack = { ...s.redoStack };
+          const posts = s.posts.map((p) => {
+            if (!ids.has(p.id) || p.format === format) return p;
+            undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)]; redoStack[p.id] = [];
+            return { ...p, format };
+          });
+          return { posts, undoStack, redoStack };
+        });
       },
       updatePalette: (patch) => {
         const post = get().currentPost();
@@ -673,6 +734,22 @@ function movingIds(s: EditorState, id: string): string[] {
   if (!ids.includes(id)) return [id];
   const post = s.currentPost();
   return ids.filter((x) => x === id || !post?.elements.find((e) => e.id === x)?.locked);
+}
+/** Save a carousel set in this order: new slides are added, every slide is numbered (one undo step per changed slide), `open` is opened. */
+function commitSet(slides: Post[], setId: string, open: string | null) {
+  const changed = numberSet(slides, setId);
+  const fresh = slides.filter((p) => !useEditorStore.getState().posts.some((x) => x.id === p.id)).map((p) => changed.get(p.id) ?? p);
+  useEditorStore.setState((s) => {
+    const undoStack = { ...s.undoStack }, redoStack = { ...s.redoStack };
+    const posts = s.posts.map((p) => {
+      const next = changed.get(p.id);
+      if (!next) return p;
+      undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)]; redoStack[p.id] = [];
+      return next;
+    });
+    for (const p of fresh) { undoStack[p.id] = []; redoStack[p.id] = []; }
+    return { posts: [...posts, ...fresh], undoStack, redoStack, ...(open && open !== s.currentPostId ? { currentPostId: open, selectedElementId: null, selectedElementIds: [] } : {}) };
+  });
 }
 /** Replace the open post's elements as ONE undo step (nothing happens when nothing changed). */
 function commitElements(post: Post, elements: AnyElement[]) {

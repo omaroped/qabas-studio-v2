@@ -15,6 +15,8 @@ export function validatePost(value: unknown, id?: string): asserts value is Post
   if (!record(value.palette) || ['paper', 'ink', 'accent', 'muted'].some((k) => typeof (value.palette as Record<string, unknown>)[k] !== 'string')) throw new Error('Invalid post palette.');
   const tex = value.textureConfig;
   if (!record(tex) || !finite(tex.intensity) || !finite(tex.scale) || typeof tex.tint !== 'string' || typeof tex.blend !== 'string') throw new Error('Invalid texture settings.');
+  const c = value.carousel;
+  if (c !== undefined && (!record(c) || typeof c.id !== 'string' || !validPostId(c.id) || !Number.isInteger(c.index) || (c.index as number) < 0)) throw new Error('Invalid carousel slide settings.');
   if (!Array.isArray(value.elements) || value.elements.length > 500) throw new Error('A post must have an elements list with at most 500 items.');
   const ids = new Set<string>();
   for (const el of value.elements) {

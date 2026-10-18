@@ -177,6 +177,7 @@ export interface Post {
   presetId?: string | null;   // profile preset whose look this post has (null = the style's own colours)
   followProfile?: boolean;    // false = this post keeps its own look when the profile preset changes
   content?: { id: string; day: number; type: string }; // made from this content-library post (caption lives there)
+  carousel?: { id: string; index: number }; // a slide of a carousel set (lib/editor/carousel.ts): set id + place in the set (0 = first)
 }
 
 export interface StylePreset {
