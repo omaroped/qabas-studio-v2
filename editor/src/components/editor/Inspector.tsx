@@ -23,6 +23,8 @@ import { tr, useLang } from '@/lib/i18n';
 import { STYLE_AR } from '@/lib/styles/presets';
 import { FORMAT_DIMENSIONS, AnyElement, TextElement, PostFormat, TextAlign, BaytLayout, Post } from '@/lib/editor/types';
 import { assetUrl } from '@/lib/hosted/assets';
+import { fileToImageSrc } from '@/lib/editor/imageUpload';
+import { toast } from '@/hooks/use-toast';
 
 function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -556,9 +558,9 @@ const ImageSection: React.FC<{ element: any; updateElement: (id: string, patch: 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => updateElement(element.id, { src: reader.result as string });
-    reader.readAsDataURL(file);
+    fileToImageSrc(file)
+      .then((src) => updateElement(element.id, { src }))
+      .catch((err) => { console.error('Image upload failed:', err); toast({ title: tr('Could not use this image'), description: (err as Error).message }); });
   };
   return (
     <Section title="Image">

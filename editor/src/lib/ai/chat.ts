@@ -1,0 +1,126 @@
+'use client';
+
+import { HOSTED } from '../hosted/mode';
+import { activeProvider } from './settings';
+
+// The studio's AI chat, straight from the browser to the chosen model (no extra program in between):
+// the model gets the same five tools the MCP server offers and drives the live editor through them.
+type Json = Record<string, unknown>;
+export interface ChatTurn { role: 'user' | 'assistant'; text: string }
+
+const TOOLS: { name: string; description: string; schema: Json }[] = [
+  { name: 'studio_state', description: 'Read the open post: format, style, look, palette, texture, every element (id, type, text, font, size, colour, position), QA issues, the list of posts and the user\'s taste (hidden fonts + rules, which you must follow). Call this first.', schema: { type: 'object', properties: {} } },
+  { name: 'studio_catalog', description: 'List what can be chosen: styles, profile presets, textures, available fonts, formats, element types, text markers and every action with its arguments.', schema: { type: 'object', properties: {} } },
+  { name: 'studio_do', description: 'Run ONE action on the live editor (it updates instantly and can be undone). Common: new_post {style,format}, apply_style {style}, set_profile_preset {preset}, set_texture {texture,intensity,scale,tint,blend}, set_palette {paper,ink,accent,muted}, update_element {id or type+index, text/fontFamily/fontSize/color/x/y/width/height/rotation/baytLayout/hideTashkeel…}, set_text, mark_text {type,find,mark}, add_element {type,…}, remove_element, set_tashkeel {hide}, undo, redo, qa, rate_post {rating,note}, add_rule {rule}, hide_font {family}. studio_catalog lists all actions.', schema: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object', description: 'Arguments for the action' } }, required: ['action'] } },
+  { name: 'studio_batch', description: 'Run several actions in order in one call (faster, one undo step). commands = [{ action, args }, …]. Stops at the first error.', schema: { type: 'object', properties: { commands: { type: 'array', items: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object' } }, required: ['action'] } } }, required: ['commands'] } },
+  { name: 'studio_layout_report', description: 'MEASURE the open post instead of guessing: real ink boxes, px gaps to edges and neighbours, font sizes, line counts, contrast, empty space, balance, safe-zone problems. Call it before and after a layout change.', schema: { type: 'object', properties: {} } },
+  { name: 'studio_export', description: 'Export the open post as a PNG download (scale 1 = 1080px wide, 2 = 2160px). Refused while the quality check has errors (they are returned).', schema: { type: 'object', properties: { scale: { type: 'number', enum: [1, 2] } } } },
+];
+
+const SYSTEM = `You are the design assistant inside Qabas Studio, an editor for Arabic poetry and quote posts (Instagram sizes).
+You change the open post only through the studio tools. Start with studio_state: it includes the user's taste (fonts they hid, their rules) — obey it.
+Design rules: keep at least 50px between text and the canvas edges; never let elements touch or overlap (at least 24px apart); keep high contrast between text and what is behind it; image halos at most 85% size. Never use the Amiri font.
+Keep Arabic tashkeel unless asked. Use only fonts listed by studio_catalog. Use studio_batch for several changes, and check big layout changes with studio_layout_report.
+When the user says they like or dislike something, record it (rate_post, hide_font, favorite_font or add_rule).
+Answer in one or two short sentences, in the language the user writes in.${HOSTED ? '' : '\nThe user is Omar, the studio owner.'}`;
+
+const MAX_STEPS = 16;
+const clip = (v: unknown) => { const s = JSON.stringify(v); return s.length > 24000 ? `${s.slice(0, 24000)}… (cut: ask for less)` : s; };
+
+async function callTool(name: string, input: Json): Promise<{ ok: boolean; result?: unknown; error?: string }> {
+  const { runAgentAction } = await import('../editor/agent');
+  try {
+    switch (name) {
+      case 'studio_state': return { ok: true, result: await runAgentAction('state') };
+      case 'studio_catalog': return { ok: true, result: await runAgentAction('catalog') };
+      case 'studio_layout_report': return { ok: true, result: await runAgentAction('layout_report') };
+      case 'studio_export': return { ok: true, result: await runAgentAction('export', { scale: input.scale ?? 1 }) };
+      case 'studio_do': return { ok: true, result: await runAgentAction(String(input.action), (input.args as Json) ?? {}) };
+      case 'studio_batch': {
+        const r = (await runAgentAction('batch', { commands: input.commands ?? [] })) as { ok: boolean };
+        return { ok: r.ok, result: r, ...(r.ok ? {} : { error: 'The batch stopped at a failed command. Earlier edits are kept.' }) };
+      }
+      default: return { ok: false, error: `Unknown tool ${name}` };
+    }
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+async function post(url: string, headers: Record<string, string>, body: Json, signal: AbortSignal) {
+  let res: Response;
+  try { res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal }); }
+  catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new Error(`Could not reach ${new URL(url).host}. Check the address, your internet, or (for Ollama) that it is running and allows this site. (${(e as Error).message})`);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = (data as { error?: { message?: string } | string }).error;
+    const text = typeof msg === 'string' ? msg : msg?.message;
+    throw new Error(res.status === 401 ? 'The API key was refused. Check it in AI settings.' : res.status === 429 ? `Rate limit reached — wait a minute or choose another model. ${text ?? ''}` : `${res.status}: ${text ?? 'request failed'}`);
+  }
+  return data as Json;
+}
+
+export interface ChatEvents { onTool: (name: string) => void; signal: AbortSignal }
+
+/** Send one user message (with the earlier turns) and let the model work the studio until it answers. */
+export async function chat(history: ChatTurn[], message: string, ev: ChatEvents): Promise<{ text: string; tokens: number }> {
+  const p = activeProvider();
+  if (p.info.needsKey && !p.key) throw new Error(`Add your ${p.info.name} key in AI settings (the gear button).`);
+  if (!p.model) throw new Error('Choose a model in AI settings (the gear button).');
+  if (!p.baseUrl) throw new Error('Enter the server address in AI settings.');
+  return p.info.id === 'anthropic' ? anthropic(p, history, message, ev) : openAi(p, history, message, ev);
+}
+
+type P = ReturnType<typeof activeProvider>;
+
+async function anthropic(p: P, history: ChatTurn[], message: string, ev: ChatEvents) {
+  type Block = { type: string; text?: string; id?: string; name?: string; input?: Json };
+  const messages: { role: string; content: unknown }[] = [...history.map((t) => ({ role: t.role, content: t.text })), { role: 'user', content: message }];
+  const tools = TOOLS.map((t, i) => ({ name: t.name, description: t.description, input_schema: t.schema, ...(i === TOOLS.length - 1 ? { cache_control: { type: 'ephemeral' } } : {}) }));
+  let tokens = 0;
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const data = await post(`${p.baseUrl}/messages`, { 'x-api-key': p.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      { model: p.model, max_tokens: 2048, system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }], tools, messages }, ev.signal);
+    const usage = data.usage as { input_tokens?: number; output_tokens?: number } | undefined;
+    tokens += (usage?.input_tokens ?? 0) + (usage?.output_tokens ?? 0);
+    const content = (data.content as Block[]) ?? [];
+    messages.push({ role: 'assistant', content });
+    const uses = content.filter((b) => b.type === 'tool_use');
+    if (!uses.length) return { text: content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim(), tokens };
+    const results: Json[] = [];
+    for (const u of uses) {
+      ev.onTool(u.name!);
+      const r = await callTool(u.name!, u.input ?? {});
+      results.push({ type: 'tool_result', tool_use_id: u.id, content: clip(r.ok ? r.result : { error: r.error }), ...(r.ok ? {} : { is_error: true }) });
+    }
+    messages.push({ role: 'user', content: results });
+  }
+  throw new Error(`Stopped after ${MAX_STEPS} steps. Ask for a smaller change.`);
+}
+
+async function openAi(p: P, history: ChatTurn[], message: string, ev: ChatEvents) {
+  type Call = { id: string; function: { name: string; arguments: string } };
+  const messages: Json[] = [{ role: 'system', content: SYSTEM }, ...history.map((t) => ({ role: t.role, content: t.text })), { role: 'user', content: message }];
+  const tools = TOOLS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } }));
+  const headers: Record<string, string> = p.key ? { Authorization: `Bearer ${p.key}` } : {};
+  if (p.info.id === 'openrouter') { headers['HTTP-Referer'] = location.origin; headers['X-Title'] = 'Qabas Studio'; }
+  let tokens = 0;
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const data = await post(`${p.baseUrl}/chat/completions`, headers, { model: p.model, messages, tools, tool_choice: 'auto', max_tokens: 2048 }, ev.signal);
+    tokens += (data.usage as { total_tokens?: number } | undefined)?.total_tokens ?? 0;
+    const msg = ((data.choices as { message: Json }[] | undefined)?.[0]?.message) ?? {};
+    const calls = (msg.tool_calls as Call[] | undefined) ?? [];
+    messages.push({ role: 'assistant', content: msg.content ?? '', ...(calls.length ? { tool_calls: calls } : {}) });
+    if (!calls.length) return { text: String(msg.content ?? '').trim(), tokens };
+    for (const c of calls) {
+      ev.onTool(c.function.name);
+      let input: Json = {};
+      try { input = c.function.arguments ? JSON.parse(c.function.arguments) : {}; }
+      catch (e) { messages.push({ role: 'tool', tool_call_id: c.id, content: clip({ error: `Arguments were not valid JSON: ${(e as Error).message}` }) }); continue; }
+      const r = await callTool(c.function.name, input);
+      messages.push({ role: 'tool', tool_call_id: c.id, content: clip(r.ok ? r.result : { error: r.error }) });
+    }
+  }
+  throw new Error(`Stopped after ${MAX_STEPS} steps. Ask for a smaller change.`);
+}

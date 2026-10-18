@@ -7,6 +7,7 @@ import { useTaste, isFavorite, orderFavorites } from '@/lib/editor/taste';
 import { useFonts, familyName, SCRIPT_LABEL, TASHKEEL_SAMPLE, FontFamily } from '@/lib/editor/fonts';
 import { useEditorStore } from '@/lib/editor/store';
 import { toast } from '@/hooks/use-toast';
+import { HOSTED } from '@/lib/hosted/mode';
 
 // Font picker that lists ONLY Omar's local fonts. Each row previews the font itself.
 // Rows use content-visibility so fonts are only downloaded for rows actually scrolled into view.
@@ -72,7 +73,7 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
           <div className="flex items-center gap-2 px-2.5 py-2 border-b border-[var(--studio-border)]">
             <Search className="h-3.5 w-3.5 text-neutral-400" />
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search {n} fonts', { n: families.length - bannedFonts.length })} className="flex-1 text-xs outline-none bg-transparent" />
-            <button title={tr('Rescan font folder')} onClick={() => load(true)} className="text-neutral-400 hover:text-neutral-700"><RefreshCw className="h-3.5 w-3.5" /></button>
+            {!HOSTED && <button title={tr('Rescan font folder')} onClick={() => load(true)} className="text-neutral-400 hover:text-neutral-700"><RefreshCw className="h-3.5 w-3.5" /></button>}
           </div>
           <div className="overflow-y-auto studio-scroll">
             {groups.map((g) => (

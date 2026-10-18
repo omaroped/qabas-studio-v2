@@ -241,6 +241,12 @@ async function run(action: string, a: Args): Promise<unknown> {
   }
 }
 
+/** Run one studio action in this tab (used by the in-studio AI chat; outside agents go through /api/agent). */
+export async function runAgentAction(action: string, args: Args = {}): Promise<unknown> {
+  if (!Object.hasOwn(AGENT_ACTIONS, action)) throw new Error(`Unknown action ${action}. Actions: ${Object.keys(AGENT_ACTIONS).join(', ')}`);
+  return run(action, args);
+}
+
 let started = false;
 // this page's id for the agent bridge (a bot page gets it from its URL so the bot can address it)
 const PAGE_ID = typeof window === 'undefined' ? '' : new URLSearchParams(location.search).get('page') || (() => {

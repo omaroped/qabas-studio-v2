@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useAssistant, sendToAssistant, stopAssistant, toolLabel } from '@/lib/editor/assistant';
-import { Sparkles, X, Send, Square, RotateCcw, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { useAssistant, sendToAssistant, stopAssistant, toolLabel, usesDirectAi } from '@/lib/editor/assistant';
+import { useAiSettings, activeProvider } from '@/lib/ai/settings';
+import { AiSettings } from './AiSettings';
+import { Sparkles, X, Send, Square, RotateCcw, ShieldCheck, AlertTriangle, Settings2 } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 
 // The AI chat panel (logic in lib/editor/assistant.ts).
@@ -14,8 +16,13 @@ export const AssistantPanel: React.FC = () => {
   const [status, setStatus] = useState<{ installed: boolean; version: string | null; allowed: boolean; settingsFile: string; rule: string } | null>(null);
   const [allowErr, setAllowErr] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  useAiSettings((s) => s.provider); // re-render when the provider changes
+  const direct = usesDirectAi();
+  const ai = activeProvider();
+  const needsSetup = direct && ((ai.info.needsKey && !ai.key) || !ai.model || !ai.baseUrl);
+  const [showSettings, setShowSettings] = useState(false);
 
-  useEffect(() => { if (open) fetch('/api/assistant').then((r) => r.json()).then(setStatus).catch(() => {}); }, [open]);
+  useEffect(() => { if (open && !direct) fetch('/api/assistant').then((r) => r.json()).then(setStatus).catch(() => {}); }, [open, direct]);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [messages, open]);
   if (!open) return null;
 
@@ -33,13 +40,16 @@ export const AssistantPanel: React.FC = () => {
         <Sparkles className="h-4 w-4" />
         <div className="flex-1 min-w-0">
           <div className="text-[12px] font-semibold">{t('AI assistant')}</div>
-          <div className="text-[10px] text-[var(--studio-muted)] truncate">{t('Antigravity CLI on this computer')}{status?.version ? ` · ${status.version}` : ''}</div>
+          <div data-testid="assistant-engine" className="text-[10px] text-[var(--studio-muted)] truncate">{direct ? `${ai.info.name}${ai.model ? ` · ${ai.model}` : ''}` : <>{t('Antigravity CLI on this computer')}{status?.version ? ` · ${status.version}` : ''}</>}</div>
         </div>
+        <button data-testid="assistant-settings" title={t('AI settings')} onClick={() => setShowSettings((v) => !v)} className="p-1.5 rounded hover:bg-black/5"><Settings2 className="h-3.5 w-3.5" /></button>
         <button data-testid="assistant-new" title={t('New chat')} onClick={reset} disabled={busy} className="p-1.5 rounded hover:bg-black/5 disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" /></button>
         <button data-testid="assistant-close" title={t('Close')} onClick={() => setOpen(false)} className="p-1.5 rounded hover:bg-black/5"><X className="h-3.5 w-3.5" /></button>
       </div>
 
-      {status && (!status.installed || !status.allowed) && (
+      {(showSettings || needsSetup) && <AiSettings onDone={() => setShowSettings(false)} />}
+
+      {!direct && status && (!status.installed || !status.allowed) && (
         <div className="px-3 py-2 border-b border-[var(--studio-border)] bg-amber-50 text-[11px] leading-snug space-y-1.5">
           {!status.installed && (
             <div className="flex gap-1.5 text-amber-900"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />

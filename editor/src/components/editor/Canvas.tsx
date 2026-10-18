@@ -66,7 +66,7 @@ export const Canvas: React.FC = () => {
   const svgDataUrl = useMemo(() => {
     if (!post || !tcx) return '';
     return textureDataUrl(post.textureId, nativeW, nativeH, tcx);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [post?.textureId, tcx?.tint, tcx?.intensity, tcx?.scale, tcx?.blend, nativeW, nativeH]);
   const displayW = nativeW * scale;
   const displayH = nativeH * scale;

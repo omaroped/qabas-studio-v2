@@ -2,9 +2,13 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { useAiSettings } from '../ai/settings';
+import { chat } from '../ai/chat';
 
-// Chat with the AI right inside the studio. Messages go to the Antigravity CLI (agy) on this computer,
-// which changes the open post through the studio's MCP tools (see /api/assistant).
+// Chat with the AI right inside the studio. Two engines:
+//  - direct (default): the browser talks to the model the user chose with their own key (lib/ai/chat.ts)
+//    and the model drives this tab through the studio tools — works on the web edition too;
+//  - agy (local studio only): the Antigravity CLI on this computer, through the MCP tools (see /api/assistant).
 
 export interface Msg { role: 'user' | 'assistant'; text: string; tools: string[]; error?: string; meta?: string }
 interface AssistantState {
@@ -26,6 +30,9 @@ export const TOOL_LABEL: Record<string, string> = {
 };
 export const toolLabel = (name: string) => { const k = Object.keys(TOOL_LABEL).find((x) => name.endsWith(x)); return k ? TOOL_LABEL[k] : name; };
 
+/** The click test pins the agy engine with its bundled stand-in (window.__qabasAgyStub). */
+export const usesDirectAi = () => useAiSettings.getState().provider !== 'agy' && !(typeof window !== 'undefined' && (window as unknown as { __qabasAgyStub?: boolean }).__qabasAgyStub);
+
 let abort: AbortController | null = null;
 export const stopAssistant = () => abort?.abort();
 
@@ -35,6 +42,17 @@ export async function sendToAssistant(text: string) {
   S.setState((s) => ({ busy: true, messages: [...s.messages, { role: 'user', text: text.trim(), tools: [] }, { role: 'assistant', text: '', tools: [] }] }));
   const patch = (fn: (m: Msg) => Msg) => S.setState((s) => ({ messages: s.messages.map((m, i) => (i === s.messages.length - 1 ? fn(m) : m)) }));
   abort = new AbortController();
+  if (usesDirectAi()) {
+    const history = S.getState().messages.slice(0, -2).filter((m) => m.text && !m.error).slice(-12).map((m) => ({ role: m.role, text: m.text }));
+    const started = performance.now();
+    try {
+      const r = await chat(history, text.trim(), { signal: abort.signal, onTool: (name) => patch((m) => ({ ...m, tools: [...m.tools, name] })) });
+      patch((m) => ({ ...m, text: r.text || '✓', meta: `${Math.round((performance.now() - started) / 1000)} s${r.tokens ? ` · ${r.tokens} tokens` : ''}` }));
+    } catch (e) {
+      patch((m) => ({ ...m, error: (e as Error).name === 'AbortError' ? 'Stopped.' : (e as Error).message }));
+    } finally { abort = null; S.setState({ busy: false }); }
+    return;
+  }
   try {
     const res = await fetch('/api/assistant', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
