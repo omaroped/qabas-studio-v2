@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = process.env.PORT || 8765;
-export const STUDIO = `http://localhost:${PORT}`;
+// STUDIO_URL: the studio the tests run (npm run test:click on another port); without it the bot drove the studio on 8765
+export const STUDIO = (process.env.STUDIO_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 
 export const STYLES = ['night-archive', 'hairline-classic', 'highlighter-quote', 'coral-glossary', 'explainer-bayt', 'calligraphic-watermark', 'reflection-question', 'panel-card', 'carousel-cover', 'cinematic-midnight', 'luxury-parchment', 'maroon-blush'];
 // short Arabic names you can type instead of the id
