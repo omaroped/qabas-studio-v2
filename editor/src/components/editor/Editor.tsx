@@ -18,6 +18,8 @@ import { ShortcutsOverlay } from './ShortcutsOverlay';
 import { SaveRecovery } from './SaveIndicator';
 import { HOSTED } from '@/lib/hosted/mode';
 import { BrowserNotice } from './BrowserNotice';
+import { MobileBar, MobileSheets } from './MobileBar';
+import { useIsPhone, useSheet } from '@/lib/editor/touchUi';
 import { installBrowserApi } from '@/lib/hosted/browserApi';
 import { LayoutTemplate, SlidersHorizontal, Frame, Loader2, RotateCcw } from 'lucide-react';
 
@@ -41,6 +43,7 @@ export const Editor: React.FC = () => {
   const assistantOpen = useAssistant((s) => s.open);
   const lang = useLang((s) => s.lang);
   const t = useT();
+  const phone = useIsPhone();
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
 
   const boot = async () => {
@@ -53,6 +56,7 @@ export const Editor: React.FC = () => {
   };
   useEffect(() => { void Promise.resolve().then(boot); }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  useEffect(() => { if (!phone) useSheet.getState().close(); }, [phone]); // sheets are phone-only
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -106,6 +110,8 @@ export const Editor: React.FC = () => {
           <Canvas />
           <div className="studio-inspector flex min-h-0"><Inspector /></div>
         </main>
+        {phone && <MobileBar />}
+        {phone && <MobileSheets />}
         <ContextMenu />
         <ShortcutsOverlay />
         <ProfileGrid />

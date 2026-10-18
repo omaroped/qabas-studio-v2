@@ -6,9 +6,18 @@ import { AnyElement } from '@/lib/editor/types';
 import { ElementContent } from './ElementContent';
 import { useEditorStore } from '@/lib/editor/store';
 import { useQA } from '@/lib/editor/qa';
-import { snapTargets, snapBox, Guides } from '@/lib/editor/snap';
+import { snapTargets, snapBox } from '@/lib/editor/snap';
 import { SelectionHandles } from './SelectionHandles';
 import { stripMarkers } from '@/lib/editor/markers';
+import { gesture } from '@/lib/editor/touchUi';
+import { nearestGaps } from '@/lib/editor/gaps';
+import type { CanvasGuides } from './Canvas';
+
+const DRAG_START_PX = 4;     // a tap (mouse) never moves the element
+const DRAG_START_TOUCH = 6;  // fingers wobble a little more
+const LONG_PRESS_MS = 500;   // touch and hold = the context menu
+const DOUBLE_TAP_MS = 350;
+const isTextType = (t: AnyElement['type']) => t !== 'image' && t !== 'rule' && t !== 'dots' && t !== 'seal';
 
 /** Background panels, frames and full-page photos: clicks pass through them to what you can see (text, pictures).
  *  Select them from Layers or with Ctrl+click (which walks down through everything at that spot). */
@@ -29,7 +38,7 @@ interface Props {
   displayH: number;
   selected: boolean;
   onSelect: () => void;
-  onGuides: (g: Guides | null) => void;
+  onGuides: (g: CanvasGuides | null) => void;
   editing: boolean;
   setEditing: (b: boolean) => void;
   palette: ReturnType<typeof useEditorStore.getState>['posts'][number]['palette'];
@@ -43,7 +52,10 @@ export const CanvasElement: React.FC<Props> = ({
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [editPoint, setEditPoint] = React.useState<{ x: number; y: number } | null>(null);
-  const dragState = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean; preDrag: any } | null>(null);
+  const dragState = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean; preDrag: any; touch: boolean } | null>(null);
+  const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const cancelLongPress = () => { if (longPress.current) { clearTimeout(longPress.current.timer); longPress.current = null; } };
   const moveElement = useEditorStore((s) => s.moveElement);
   const nudgeElement = useEditorStore((s) => s.nudgeElement);
   const selectElement = useEditorStore((s) => s.selectElement);
@@ -64,33 +76,56 @@ export const CanvasElement: React.FC<Props> = ({
     return mine.some((i) => i.severity === 'error') ? 'error' : mine.length ? 'warning' : null;
   });
 
-  // Snap targets: canvas edges/centre/safe margins + edges and centres of other elements
-  const targets = React.useMemo(() => snapTargets(otherElements, safeSidePct), [otherElements, safeSidePct]);
+  // Snap targets: canvas edges/centre/safe margins + edges and centres of other elements, plus the 50px margins
+  const targets = React.useMemo(() => {
+    const t = snapTargets(otherElements, safeSidePct), mx = (50 / canvasW) * 100, my = (50 / canvasH) * 100;
+    return { x: [...t.x, mx, 100 - mx], y: [...t.y, my, 100 - my] };
+  }, [otherElements, safeSidePct, canvasW, canvasH]);
+  // neighbours for the distance labels (full-page backdrops would always be "nearest")
+  const neighbours = React.useMemo(() => otherElements.filter((o) => !o.hidden && !isBackdrop(o)), [otherElements]);
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (editing) return; // let text editing handle its own pointer events
-    if (element.locked) return;
     if (e.button !== 0) return;
+    if (e.pointerType !== 'mouse') { // touch and hold: the context menu (also on locked elements, to unlock them)
+      cancelLongPress();
+      const x = e.clientX, y = e.clientY;
+      longPress.current = { x, y, timer: window.setTimeout(() => {
+        longPress.current = null; lastTap.current = null;
+        if (dragState.current?.moved || gesture.pinching) return;
+        dragState.current = null;
+        selectElement(element.id);
+        setContextMenu({ elementId: element.id, x, y });
+      }, LONG_PRESS_MS) };
+    }
+    if (element.locked) return;
     e.stopPropagation();
     onSelect();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     const preDrag = JSON.parse(JSON.stringify(useEditorStore.getState().currentPost()!));
-    dragState.current = { startX: e.clientX, startY: e.clientY, origX: element.x, origY: element.y, moved: false, preDrag };
-  }, [editing, element.locked, element.x, element.y, onSelect]);
+    dragState.current = { startX: e.clientX, startY: e.clientY, origX: element.x, origY: element.y, moved: false, preDrag, touch: e.pointerType !== 'mouse' };
+  }, [editing, element.locked, element.id, element.x, element.y, onSelect, selectElement, setContextMenu]);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
+    const lp = longPress.current;
+    if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > DRAG_START_TOUCH) cancelLongPress();
     const ds = dragState.current;
     if (!ds) return;
+    if (gesture.pinching) { // a second finger came down: this is a pinch, not a drag — put the element back
+      if (ds.moved) moveElement(element.id, ds.origX - element.x, ds.origY - element.y);
+      dragState.current = null; cancelLongPress(); onGuides(null);
+      return;
+    }
     const dxScreen = e.clientX - ds.startX;
     const dyScreen = e.clientY - ds.startY;
-    if (Math.abs(dxScreen) < 2 && Math.abs(dyScreen) < 2) return;
+    if (!ds.moved && Math.hypot(dxScreen, dyScreen) < (ds.touch ? DRAG_START_TOUCH : DRAG_START_PX)) return;
     ds.moved = true;
     let dxPct = (dxScreen / displayW) * 100;
     let dyPct = (dyScreen / displayH) * 100;
     let newX = ds.origX + dxPct;
     let newY = ds.origY + dyPct;
     // x/y are the element CENTER (percent of canvas); snap its centre or edges to targets (Alt = no snapping)
-    const guides: Guides = { h: [], v: [] };
+    const guides: CanvasGuides = { h: [], v: [] };
     if (!e.altKey) {
       const sx = snapBox(newX, element.width, targets.x), sy = snapBox(newY, element.height, targets.y);
       newX = sx.center; newY = sy.center;
@@ -100,18 +135,28 @@ export const CanvasElement: React.FC<Props> = ({
     newX = Math.max(0, Math.min(100, newX));
     newY = Math.max(0, Math.min(100, newY));
     moveElement(element.id, newX - element.x, newY - element.y);
+    guides.gaps = nearestGaps({ x: newX, y: newY, width: element.width, height: element.height }, neighbours, canvasW, canvasH);
     onGuides(guides);
-  }, [displayW, displayH, element.id, element.x, element.y, element.width, element.height, moveElement, onGuides, targets]);
+  }, [displayW, displayH, canvasW, canvasH, element.id, element.x, element.y, element.width, element.height, moveElement, onGuides, targets, neighbours]);
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {
+    cancelLongPress();
     const ds = dragState.current;
     if (ds && ds.moved && ds.preDrag) {
       commitDrag(ds.preDrag);
     }
+    // touch: a second tap on the same spot = edit the text (the keyboard opens); a single tap only selects
+    if (ds && !ds.moved && ds.touch && e.type === 'pointerup' && isTextType(element.type)) {
+      const t = performance.now(), last = lastTap.current;
+      if (last && t - last.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
+        lastTap.current = null; setEditPoint({ x: e.clientX, y: e.clientY }); setEditing(true);
+      } else lastTap.current = { t, x: e.clientX, y: e.clientY };
+    }
     dragState.current = null;
     onGuides(null);
-    try { (e.target as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
-  }, [commitDrag, onGuides]);
+    const target = e.target as HTMLElement;
+    if (target.hasPointerCapture?.(e.pointerId)) target.releasePointerCapture(e.pointerId);
+  }, [commitDrag, onGuides, element.type, setEditing]);
 
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (editing) return;
@@ -131,11 +176,11 @@ export const CanvasElement: React.FC<Props> = ({
     else if (e.key.toLowerCase() === 'l' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleLock(element.id); }
     else if (e.key.toLowerCase() === 'h' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleHidden(element.id); }
     else if (e.key.toLowerCase() === 'r' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); resetElementPosition(element.id); }
-    else if (e.key === 'Enter' && element.type !== 'image' && element.type !== 'rule' && element.type !== 'dots' && element.type !== 'seal') { e.preventDefault(); setEditPoint(null); setEditing(true); }
+    else if (e.key === 'Enter' && isTextType(element.type)) { e.preventDefault(); setEditPoint(null); setEditing(true); }
   }, [editing, selected, element.id, element.type, canvasW, canvasH, nudgeElement, removeElement, selectElement, setEditing, duplicateElement, copyElement, pasteElement, toggleLock, toggleHidden, resetElementPosition]);
 
   const onDoubleClick = useCallback((e: React.MouseEvent) => {
-    if (element.type === 'image' || element.type === 'rule' || element.type === 'dots' || element.type === 'seal') return;
+    if (!isTextType(element.type)) return;
     setEditPoint({ x: e.clientX, y: e.clientY }); // the word under the pointer gets selected
     setEditing(true);
   }, [element.type, setEditing]);
@@ -167,12 +212,14 @@ export const CanvasElement: React.FC<Props> = ({
       data-el-id={element.id}
       data-el-type={element.type}
       data-qa={qaLevel ?? undefined}
-      className={`canvas-el ${selected ? 'el-selected' : ''} ${qaLevel === 'error' ? 'qa-error' : ''}`}
+      data-editing-el={editing || undefined}
+      className={`canvas-el ${selected ? 'el-selected' : ''} ${editing ? 'el-editing' : ''} ${qaLevel === 'error' ? 'qa-error' : ''}`}
       style={style}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
       onKeyDown={onKeyDown}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
@@ -194,6 +241,11 @@ export const CanvasElement: React.FC<Props> = ({
         <div data-editor-only className="absolute left-0 font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5" style={{ fontSize: 10 * canvasW / displayW, top: -16 * canvasW / displayW }}>
           <span>{tr(element.role && ROLE_LABEL[element.role] ? ROLE_LABEL[element.role] : element.type)}</span>
           {element.locked && <span title={tr('Locked')} className="text-amber-600">🔒</span>}
+        </div>
+      )}
+      {editing && (
+        <div data-editor-only data-testid="editing-label" className="el-editing-label absolute left-0 select-none" style={{ fontSize: 10 * canvasW / displayW, bottom: -20 * canvasW / displayW }}>
+          {tr('Editing text')}
         </div>
       )}
     </div>

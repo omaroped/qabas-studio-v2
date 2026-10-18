@@ -5,6 +5,7 @@ import React, { useRef } from 'react';
 import { AnyElement } from '@/lib/editor/types';
 import { useEditorStore } from '@/lib/editor/store';
 import { snapTargets, snapValue, Guides } from '@/lib/editor/snap';
+import { gesture, useCoarsePointer } from '@/lib/editor/touchUi';
 
 // Resize (8 handles) and rotate (1 handle) for the selected element.
 // Everything is computed in native canvas px so rotated elements resize along their own axes,
@@ -17,6 +18,7 @@ const HANDLES: { id: string; sx: -1 | 0 | 1; sy: -1 | 0 | 1; cursor: string }[] 
 ];
 
 const MIN_PX = 16;
+const TOUCH_HIT = 44; // finger-sized grab area (on-screen px); the visible square stays small
 
 interface Props {
   element: AnyElement;
@@ -31,6 +33,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
   const updateElement = useEditorStore((s) => s.updateElement);
   const commitDrag = useEditorStore((s) => s.commitDrag);
   const scale = displayW / canvasW;
+  const coarse = useCoarsePointer();
   const drag = useRef<null | { kind: 'resize' | 'rotate'; sx: number; sy: number; startX: number; startY: number; start: AnyElement; pre: unknown; cx: number; cy: number }>(null);
 
   const begin = (e: React.PointerEvent, kind: 'resize' | 'rotate', sx = 0, sy = 0) => {
@@ -51,6 +54,11 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     if (!d) return;
     e.stopPropagation();
     const s = d.start;
+    if (gesture.pinching) { // a second finger came down: zoom instead, and undo this resize / rotate
+      updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation }, { skipHistory: true });
+      drag.current = null; onGuides(null);
+      return;
+    }
     if (d.kind === 'rotate') {
       let deg = (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180) / Math.PI + 90;
       deg = ((deg % 360) + 540) % 360 - 180; // -180..180
@@ -100,34 +108,44 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     e.stopPropagation();
     drag.current = null;
     onGuides(null);
-    try { (e.target as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* already released */ }
+    const target = e.target as HTMLElement;
+    if (target.hasPointerCapture?.(e.pointerId)) target.releasePointerCapture(e.pointerId);
     const now = useEditorStore.getState().currentPost()?.elements.find((x) => x.id === d.start.id);
     if (now && JSON.stringify(now) !== JSON.stringify(d.start)) commitDrag(d.pre as never);
   };
 
-  const size = 10 / scale;      // handles stay ~10px on screen at any zoom
+  const size = (coarse ? 14 : 10) / scale;      // handles stay ~10px on screen at any zoom (14px for fingers)
+  const hit = Math.max(size, (coarse ? TOUCH_HIT : 10) / scale);
+  const stem = (coarse ? 40 : 26) / scale;     // rotate knob sits further out on touch, clear of the corner handles
   const stroke = 1.5 / scale;
-  const common: React.CSSProperties = {
-    position: 'absolute', width: size, height: size, background: '#fff', border: `${stroke}px solid #4a90e2`,
-    borderRadius: 2 / scale, transform: 'translate(-50%, -50%)', touchAction: 'none', zIndex: 2,
+  // the grab area (invisible, finger-sized on touch) holds the small visible square
+  const hitBox: React.CSSProperties = {
+    position: 'absolute', width: hit, height: hit, transform: 'translate(-50%, -50%)', touchAction: 'none', zIndex: 2,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto',
   };
+  const dot: React.CSSProperties = {
+    width: size, height: size, background: '#fff', border: `${stroke}px solid #4a90e2`, borderRadius: 2 / scale, pointerEvents: 'none', flexShrink: 0,
+  };
+  // on touch, side handles on a small box would cover the corners: keep only the corners there
+  const wPx = (element.width / 100) * displayW, hPx = (element.height / 100) * (canvasH * scale);
+  const shown = HANDLES.filter((h) => !coarse || ((h.sx !== 0 || hPx >= 3 * TOUCH_HIT) && (h.sy !== 0 || wPx >= 3 * TOUCH_HIT)));
   return (
     <div data-editor-only style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
       {/* rotate stem + knob above the top edge */}
-      <div style={{ position: 'absolute', left: '50%', top: -26 / scale, width: stroke, height: 26 / scale, background: '#4a90e2', transform: 'translateX(-50%)' }} />
+      <div style={{ position: 'absolute', left: '50%', top: -stem, width: stroke, height: stem, background: '#4a90e2', transform: 'translateX(-50%)' }} />
       <div
         data-handle="rotate"
         title={tr('Drag to rotate (Shift = 15° steps)')}
-        onPointerDown={(e) => begin(e, 'rotate')} onPointerMove={move} onPointerUp={end}
-        style={{ ...common, left: '50%', top: -26 / scale, borderRadius: '50%', cursor: 'grab', pointerEvents: 'auto' }}
-      />
-      {HANDLES.map((h) => (
+        onPointerDown={(e) => begin(e, 'rotate')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+        style={{ ...hitBox, left: '50%', top: -stem, cursor: 'grab' }}
+      ><span style={{ ...dot, borderRadius: '50%' }} /></div>
+      {shown.map((h) => (
         <div
           key={h.id}
           data-handle={h.id}
-          onPointerDown={(e) => begin(e, 'resize', h.sx, h.sy)} onPointerMove={move} onPointerUp={end}
-          style={{ ...common, left: `${50 + h.sx * 50}%`, top: `${50 + h.sy * 50}%`, cursor: h.cursor, pointerEvents: 'auto' }}
-        />
+          onPointerDown={(e) => begin(e, 'resize', h.sx, h.sy)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+          style={{ ...hitBox, left: `${50 + h.sx * 50}%`, top: `${50 + h.sy * 50}%`, cursor: h.cursor }}
+        ><span style={dot} /></div>
       ))}
     </div>
   );

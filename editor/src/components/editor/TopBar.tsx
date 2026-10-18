@@ -7,7 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   Undo2, Redo2, ZoomIn, ZoomOut, Square, Maximize, RectangleHorizontal, RectangleVertical,
   Download, Plus, LayoutGrid, Eye, AlertTriangle, Keyboard,
-  CircleUser, Smartphone, Film, Search, PanelLeftClose,
+  CircleUser, Smartphone, Film, Search, PanelLeftClose, MoreHorizontal,
+  LayoutTemplate, Palette, Type, Layers, BookmarkCheck, ShieldCheck,
 } from 'lucide-react';
 import { usePalette } from '@/lib/editor/palette';
 import { useEditorStore, ZoomMode } from '@/lib/editor/store';
@@ -20,6 +21,7 @@ import { FeedbackButtons } from './FeedbackButtons';
 import { AssistantButton } from './AssistantButton';
 import { useT, tr, useLang, plural } from '@/lib/i18n';
 import { toast } from '@/hooks/use-toast';
+import { useIsPhone, useSheet, useCanvasZoom, SheetId } from '@/lib/editor/touchUi';
 
 const FORMAT_ICONS: Record<PostFormat, React.ReactNode> = {
   feed: <RectangleVertical className="h-3.5 w-3.5" />,
@@ -30,7 +32,147 @@ const FORMAT_ICONS: Record<PostFormat, React.ReactNode> = {
   avatar: <CircleUser className="h-3.5 w-3.5" />,
 };
 
+/** A new element of this kind, placed like the Add menu always did. */
+export function newElement(kind: AnyElement['type']): AnyElement | null {
+  switch (kind) {
+    case 'verse': return verse({ text: 'بَيْتٌ جَدِيدٌ', x: 50, y: 50, width: 70, height: 14 });
+    case 'headline': return headline({ text: 'عُنْوَانٌ', x: 50, y: 30, width: 80, height: 12 });
+    case 'paragraph': return paragraph({ text: 'نَصٌّ جَدِيدٌ.', x: 50, y: 50, width: 70, height: 20 });
+    case 'label': return label({ text: 'LABEL', x: 50, y: 10, width: 40, height: 4 });
+    case 'logo': return logo({ text: 'قَبَس', x: 88, y: 6 });
+    case 'footer': return footer({ text: '@QABAS', x: 50, y: 95 });
+    case 'counter': return counter({ text: '01 / 11', x: 14, y: 95 });
+    case 'rule': return rule({ x: 50, y: 50, width: 60 });
+    case 'dots': return dots({ x: 50, y: 95 });
+    case 'seal': return seal({ text: 'قَبَس', x: 12, y: 92 });
+    case 'image': return imageSlot({ x: 50, y: 50, width: 60, height: 40 });
+    default: return null;
+  }
+}
+
+/** Export the current post with the usual toasts; onBlocked runs when the checker stops the export. */
+export async function exportWithToast(onBlocked: () => void) {
+  try {
+    const r = await exportCurrentPost();
+    if (!r.ok) {
+      onBlocked();
+      toast({ title: tr('Export blocked'), description: plural('{n} problem(s) to fix first — see the list on the left.', r.issues.length), variant: 'destructive' });
+    } else {
+      toast({ title: tr('Exported'), description: tr('Saved {file} to data/exports', { file: r.fileName }) });
+    }
+  } catch (e) {
+    toast({ title: tr('Export failed'), description: (e as Error).message, variant: 'destructive' });
+  }
+}
+
 export const TopBar: React.FC = () => {
+  return useIsPhone() ? <PhoneTopBar /> : <DesktopTopBar />;
+};
+
+/** Phone: Undo · Redo · title · Export, everything else behind "More". */
+const PhoneTopBar: React.FC = () => {
+  const post = useEditorStore((s) => s.currentPost());
+  const undo = useEditorStore((s) => s.undo);
+  const redo = useEditorStore((s) => s.redo);
+  const canUndo = useEditorStore((s) => s.canUndo());
+  const canRedo = useEditorStore((s) => s.canRedo());
+  const openSheet = useSheet((s) => s.open);
+  const [rendering, setRendering] = useState(false);
+  const t = useT();
+  const onExport = async () => { setRendering(true); await exportWithToast(() => openSheet('render')); setRendering(false); };
+  return (
+    <header className="studio-topbar studio-topbar-phone" data-testid="phone-topbar">
+      <button className="studio-icon-btn" aria-label={t('Undo (Ctrl+Z)')} onClick={undo} disabled={!canUndo}><Undo2 className="h-5 w-5" /></button>
+      <button className="studio-icon-btn" aria-label={t('Redo (Ctrl+Shift+Z)')} onClick={redo} disabled={!canRedo}><Redo2 className="h-5 w-5" /></button>
+      <h1 className="studio-phone-title" title={post?.title}>{post?.title || t('Untitled')}</h1>
+      <button className="studio-icon-btn" data-testid="phone-more" aria-label={t('More')} onClick={() => openSheet('menu')}><MoreHorizontal className="h-5 w-5" /></button>
+      <Button data-testid="topbar-export" onClick={onExport} size="sm" className="h-9" disabled={rendering || !post}>
+        <Download className="h-4 w-4 me-1.5" /> {rendering ? t('Rendering…') : t('Export')}
+      </Button>
+    </header>
+  );
+};
+
+/** What the desktop top bar holds, for the phone "More" sheet: format, add, library panels, view, language, AI. */
+export const PhoneMenu: React.FC = () => {
+  const post = useEditorStore((s) => s.currentPost());
+  const setFormat = useEditorStore((s) => s.setFormat);
+  const addElement = useEditorStore((s) => s.addElement);
+  const zoomMode = useEditorStore((s) => s.zoomMode);
+  const setZoomMode = useEditorStore((s) => s.setZoomMode);
+  const showSafeArea = useEditorStore((s) => s.showSafeArea);
+  const setShowSafeArea = useEditorStore((s) => s.setShowSafeArea);
+  const exportScale = useEditorStore((s) => s.exportScale);
+  const setExportScale = useEditorStore((s) => s.setExportScale);
+  const openSheet = useSheet((s) => s.open);
+  const close = useSheet((s) => s.close);
+  const t = useT();
+  const lang = useLang((s) => s.lang);
+  const setLang = useLang((s) => s.setLang);
+  const seg = (on: boolean) => `studio-seg ${on ? 'on' : ''}`;
+  const panels: { id: SheetId; label: string; icon: React.ReactNode }[] = [
+    { id: 'posts', label: 'Posts', icon: <LayoutTemplate className="h-4 w-4" /> },
+    { id: 'style', label: 'Styles', icon: <Palette className="h-4 w-4" /> },
+    { id: 'content', label: 'Content', icon: <Type className="h-4 w-4" /> },
+    { id: 'presets', label: 'Looks', icon: <BookmarkCheck className="h-4 w-4" /> },
+    { id: 'layers', label: 'Layers', icon: <Layers className="h-4 w-4" /> },
+    { id: 'render', label: 'Check & export', icon: <ShieldCheck className="h-4 w-4" /> },
+  ];
+  return (
+    <div className="studio-phone-menu" data-testid="phone-menu">
+      <div className="studio-menu-grid">
+        {panels.map((p) => (
+          <button key={p.id} data-testid={`menu-${p.id}`} onClick={() => openSheet(p.id)}>{p.icon}<span>{t(p.label)}</span></button>
+        ))}
+      </div>
+      <div className="studio-menu-row"><span>{t('Format')}</span>
+        <div className="studio-segs">
+          {(Object.keys(FORMAT_DIMENSIONS) as PostFormat[]).map((f) => (
+            <button key={f} aria-label={t(FORMAT_DIMENSIONS[f].label)} aria-pressed={post?.format === f} data-testid={`menu-format-${f}`} className={seg(post?.format === f)} onClick={() => setFormat(f)}>{FORMAT_ICONS[f]}</button>
+          ))}
+        </div>
+      </div>
+      <div className="studio-menu-row"><span>{t('Add')}</span>
+        <Select onValueChange={(v) => { const el = newElement(v as AnyElement['type']); if (el) { addElement(el); close(); } }}>
+          <SelectTrigger aria-label={t('Add element')} data-testid="menu-add-element" className="h-9 w-40 text-xs"><SelectValue placeholder={t('Add element')} /></SelectTrigger>
+          <SelectContent>
+            {(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter', 'rule', 'dots', 'seal', 'image'] as AnyElement['type'][]).map((k) => (
+              <SelectItem key={k} value={k}><span className="text-xs capitalize">{t(k)}</span></SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="studio-menu-row"><span>{t('Zoom')}</span>
+        <div className="studio-segs">
+          {(['fit', '50', '100'] as ZoomMode[]).map((z) => (
+            <button key={z} aria-pressed={zoomMode === z} className={seg(zoomMode === z)} onClick={() => { setZoomMode(z); useCanvasZoom.getState().setScale(null); }}>{z === 'fit' ? t('Fit') : `${z}%`}</button>
+          ))}
+        </div>
+      </div>
+      <div className="studio-menu-row"><span>{t('Export size')}</span>
+        <div className="studio-segs">
+          {([1, 2] as const).map((k) => (
+            <button key={k} aria-pressed={exportScale === k} className={seg(exportScale === k)} onClick={() => setExportScale(k)}>{k === 1 ? '1080' : '2×'}</button>
+          ))}
+        </div>
+      </div>
+      <div className="studio-menu-row"><span>{t('Toggle safe-area overlay')}</span>
+        <button aria-pressed={showSafeArea} className={seg(showSafeArea)} onClick={() => setShowSafeArea(!showSafeArea)}><Eye className="h-4 w-4" /></button>
+      </div>
+      <div className="studio-menu-row"><span>{t('Interface language')}</span>
+        <div className="studio-segs">
+          {(['en', 'ar'] as const).map((l) => (
+            <button key={l} aria-pressed={lang === l} className={seg(lang === l)} onClick={() => setLang(l)}>{l === 'en' ? 'EN' : 'ع'}</button>
+          ))}
+        </div>
+      </div>
+      <div className="studio-menu-row"><SaveIndicator /><QABadge onClick={() => openSheet('render')} /></div>
+      <div className="studio-menu-row"><AssistantButton /><FeedbackButtons /></div>
+    </div>
+  );
+};
+
+const DesktopTopBar: React.FC = () => {
   const focusMode = useEditorStore((s) => s.focusMode);
   const toggleFocusMode = useEditorStore((s) => s.toggleFocusMode);
   const post = useEditorStore((s) => s.currentPost());
@@ -56,40 +198,15 @@ export const TopBar: React.FC = () => {
   const setLang = useLang((s) => s.setLang);
 
   const onAdd = (kind: AnyElement['type']) => {
-    let el: AnyElement;
-    switch (kind) {
-      case 'verse': el = verse({ text: 'بَيْتٌ جَدِيدٌ', x: 50, y: 50, width: 70, height: 14 }); break;
-      case 'headline': el = headline({ text: 'عُنْوَانٌ', x: 50, y: 30, width: 80, height: 12 }); break;
-      case 'paragraph': el = paragraph({ text: 'نَصٌّ جَدِيدٌ.', x: 50, y: 50, width: 70, height: 20 }); break;
-      case 'label': el = label({ text: 'LABEL', x: 50, y: 10, width: 40, height: 4 }); break;
-      case 'logo': el = logo({ text: 'قَبَس', x: 88, y: 6 }); break;
-      case 'footer': el = footer({ text: '@QABAS', x: 50, y: 95 }); break;
-      case 'counter': el = counter({ text: '01 / 11', x: 14, y: 95 }); break;
-      case 'rule': el = rule({ x: 50, y: 50, width: 60 }); break;
-      case 'dots': el = dots({ x: 50, y: 95 }); break;
-      case 'seal': el = seal({ text: 'قَبَس', x: 12, y: 92 }); break;
-      case 'image': el = imageSlot({ x: 50, y: 50, width: 60, height: 40 }); break;
-      default: return;
-    }
-    addElement(el);
+    const el = newElement(kind);
+    if (el) addElement(el);
   };
 
   const onRender = async () => {
     if (!post) return;
     setRendering(true);
-    try {
-      const r = await exportCurrentPost();
-      if (!r.ok) {
-        setLeftDock('render');
-        toast({ title: tr('Export blocked'), description: plural('{n} problem(s) to fix first — see the list on the left.', r.issues.length), variant: 'destructive' });
-      } else {
-        toast({ title: tr('Exported'), description: tr('Saved {file} to data/exports', { file: r.fileName }) });
-      }
-    } catch (e) {
-      toast({ title: tr('Export failed'), description: (e as Error).message, variant: 'destructive' });
-    } finally {
-      setRendering(false);
-    }
+    await exportWithToast(() => setLeftDock('render'));
+    setRendering(false);
   };
 
   return (
@@ -176,7 +293,7 @@ export const TopBar: React.FC = () => {
 
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5 ms-1">
             {(['fit', '50', '100'] as ZoomMode[]).map((z) => (
-              <button key={z} aria-pressed={zoomMode === z} onClick={() => setZoomMode(z)} className={`h-7 px-2 rounded text-[11px] ${zoomMode === z ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
+              <button key={z} aria-pressed={zoomMode === z} onClick={() => { setZoomMode(z); useCanvasZoom.getState().setScale(null); }} className={`h-7 px-2 rounded text-[11px] ${zoomMode === z ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
                 {z === 'fit' ? t('Fit') : `${z}%`}
               </button>
             ))}

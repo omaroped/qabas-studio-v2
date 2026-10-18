@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useEditorStore } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
 import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
@@ -10,6 +10,14 @@ import { runQA, useQA, SAFE } from '@/lib/editor/qa';
 
 import { Guides } from '@/lib/editor/snap';
 import { useLang } from '@/lib/i18n';
+import { useCanvasZoom, gesture, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
+import { Gap } from '@/lib/editor/gaps';
+
+/** Snap guides plus the distance labels shown while dragging. */
+export type CanvasGuides = Guides & { gaps?: Gap[] };
+const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
+// a pointer-down on the paper or the grey workspace around it (not on an element)
+const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el');
 
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -17,13 +25,16 @@ export const Canvas: React.FC = () => {
   const qaInFlight = useRef<Promise<unknown> | null>(null);
   const setIssues = useQA((s) => s.set);
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
-  const [guides, setGuides] = useState<Guides | null>(null);
+  const [guides, setGuides] = useState<CanvasGuides | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const post = useEditorStore((s) => s.currentPost());
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const selectElement = useEditorStore((s) => s.selectElement);
   const zoomMode = useEditorStore((s) => s.zoomMode);
+  const setZoomMode = useEditorStore((s) => s.setZoomMode);
+  const manualScale = useCanvasZoom((s) => s.scale);
+  const setManualScale = useCanvasZoom((s) => s.setScale);
   const showSafeArea = useEditorStore((s) => s.showSafeArea);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
@@ -48,8 +59,12 @@ export const Canvas: React.FC = () => {
   const dims = post ? FORMAT_DIMENSIONS[post.format] : FORMAT_DIMENSIONS.square;
   const nativeW = dims.w, nativeH = dims.h;
 
+  // a zoom button (Fit / 50% / 100%), another post or another format drops the pinch / Ctrl+wheel zoom
+  useEffect(() => { setManualScale(null); }, [zoomMode, post?.id, post?.format, setManualScale]);
+
   // compute scale
   const scale = useMemo(() => {
+    if (manualScale != null) return manualScale;
     if (!containerSize.w || !containerSize.h) return 0.1;
     if (zoomMode === '100') return 1;
     if (zoomMode === '50') return 0.5;
@@ -58,7 +73,7 @@ export const Canvas: React.FC = () => {
     const sx = (containerSize.w - pad) / nativeW;
     const sy = (containerSize.h - pad) / nativeH;
     return Math.max(0.05, Math.min(sx, sy, 1.2));
-  }, [containerSize, nativeW, nativeH, zoomMode]);
+  }, [containerSize, nativeW, nativeH, zoomMode, manualScale]);
 
   // The texture image only depends on these values — build it once, not on every mouse move / keystroke
   // (Fine Dark Grain alone is ~12,000 SVG circles, encoded to a ~1 MB string).
@@ -70,6 +85,97 @@ export const Canvas: React.FC = () => {
   }, [post?.textureId, tcx?.tint, tcx?.intensity, tcx?.scale, tcx?.blend, nativeW, nativeH]);
   const displayW = nativeW * scale;
   const displayH = nativeH * scale;
+  const scaleRef = useRef(scale);
+  useLayoutEffect(() => { scaleRef.current = scale; }, [scale]);
+
+  // Zoom around a point: the canvas point under the fingers / cursor stays under them.
+  // ax/ay = that point in native canvas px, x/y = where it must be on screen.
+  const anchor = useRef<{ ax: number; ay: number; x: number; y: number } | null>(null);
+  const keepAnchor = useCallback(() => {
+    const a = anchor.current, c = containerRef.current, cv = canvasRef.current;
+    if (!a || !c || !cv) return;
+    const r = cv.getBoundingClientRect(), s = r.width / nativeW;
+    c.scrollLeft += r.left + a.ax * s - a.x;
+    c.scrollTop += r.top + a.ay * s - a.y;
+  }, [nativeW]);
+  useLayoutEffect(() => { keepAnchor(); anchor.current = null; }, [scale, keepAnchor]);
+  const zoomTo = useCallback((next: number, a: { ax: number; ay: number; x: number; y: number }) => {
+    next = clampZoom(next);
+    anchor.current = a;
+    keepAnchor(); // the pan part (same zoom): move now
+    if (Math.abs(next - scaleRef.current) > 1e-4) setManualScale(next); // the zoom part: after the re-render (layout effect above)
+    else anchor.current = null;
+  }, [keepAnchor, setManualScale]);
+  const canvasPoint = useCallback((x: number, y: number) => {
+    const r = canvasRef.current!.getBoundingClientRect(), s = r.width / nativeW;
+    return { ax: (x - r.left) / s, ay: (y - r.top) / s, x, y };
+  }, [nativeW]);
+  const fit = useCallback(() => { anchor.current = null; setManualScale(null); setZoomMode('fit'); }, [setManualScale, setZoomMode]);
+
+  // Ctrl/⌘ + wheel (and a trackpad pinch, which the browser sends as Ctrl+wheel) zooms at the cursor
+  const hasPost = !!post;
+  useEffect(() => {
+    const c = containerRef.current;
+    if (!c || !hasPost) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !canvasRef.current) return;
+      e.preventDefault();
+      const d = Math.max(-50, Math.min(50, e.deltaY));
+      zoomTo(scaleRef.current * Math.exp(-d * 0.006), canvasPoint(e.clientX, e.clientY));
+    };
+    c.addEventListener('wheel', onWheel, { passive: false });
+    return () => c.removeEventListener('wheel', onWheel);
+  }, [hasPost, zoomTo, canvasPoint]);
+
+  // Touch: two fingers pinch-zoom and pan; one finger on an empty spot pans; double-tap an empty spot = fit.
+  // Capture phase, so the second finger never reaches an element (no accidental select / drag).
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<null | { d0: number; s0: number; ax: number; ay: number }>(null);
+  const pan = useRef<null | { x: number; y: number; sl: number; st: number; moved: boolean }>(null);
+  const lastEmptyTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const two = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  const onTouchDown = useCallback((e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' || !canvasRef.current) return;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const c = containerRef.current!;
+    if (touches.current.size === 2) {
+      gesture.pinching = true; pan.current = null;
+      const m = two(), a = canvasPoint(m.x, m.y);
+      pinch.current = { d0: m.d, s0: scaleRef.current, ax: a.ax, ay: a.ay };
+      c.setPointerCapture(e.pointerId);
+      e.preventDefault(); e.stopPropagation();
+    } else if (touches.current.size === 1 && isEmptyTarget(e.target)) {
+      pan.current = { x: e.clientX, y: e.clientY, sl: c.scrollLeft, st: c.scrollTop, moved: false };
+    }
+  }, [canvasPoint]);
+  const onTouchMove = useCallback((e: React.PointerEvent) => {
+    if (!touches.current.has(e.pointerId)) return;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const c = containerRef.current!;
+    if (pinch.current && touches.current.size >= 2) {
+      e.stopPropagation();
+      const m = two(), p = pinch.current;
+      zoomTo(p.s0 * (m.d / p.d0), { ax: p.ax, ay: p.ay, x: m.x, y: m.y });
+    } else if (pan.current) {
+      const dx = e.clientX - pan.current.x, dy = e.clientY - pan.current.y;
+      if (!pan.current.moved && Math.hypot(dx, dy) < 6) return;
+      pan.current.moved = true;
+      c.scrollLeft = pan.current.sl - dx; c.scrollTop = pan.current.st - dy;
+    }
+  }, [zoomTo]);
+  const onTouchUp = useCallback((e: React.PointerEvent) => {
+    if (!touches.current.has(e.pointerId)) return;
+    touches.current.delete(e.pointerId);
+    if (touches.current.size < 2) pinch.current = null;
+    if (touches.current.size > 0) return;
+    const wasPinch = gesture.pinching, p = pan.current;
+    gesture.pinching = false; pan.current = null;
+    if (wasPinch || !p || p.moved || e.type !== 'pointerup') return;
+    const t = performance.now(), last = lastEmptyTap.current;
+    if (last && t - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) { lastEmptyTap.current = null; fit(); }
+    else lastEmptyTap.current = { t, x: e.clientX, y: e.clientY };
+  }, [fit]);
+  const onEmptyDoubleClick = useCallback((e: React.MouseEvent) => { if (isEmptyTarget(e.target)) fit(); }, [fit]);
 
   // Global keyboard: undo/redo, escape (delegates element keys to element)
   useEffect(() => {
@@ -143,8 +249,12 @@ export const Canvas: React.FC = () => {
   const sorted = [...post.elements].sort((a, b) => a.zIndex - b.zIndex);
 
   return (
-    <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" className="studio-canvas-workspace min-w-0 flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex items-center justify-center p-6">
-      <div style={{ width: displayW, height: displayH }} className="relative shrink-0">
+    <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
+      className="studio-canvas-workspace min-w-0 flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex p-6"
+      onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp}
+      onDoubleClick={onEmptyDoubleClick}>
+      {/* m-auto centres the canvas but, unlike justify-center, keeps all of it reachable by scrolling when zoomed in */}
+      <div style={{ width: displayW, height: displayH }} className="relative shrink-0 m-auto">
         <div
           ref={canvasRef}
           data-format={post.format}
@@ -155,6 +265,7 @@ export const Canvas: React.FC = () => {
             transformOrigin: 'top left',
             isolation: 'isolate', // own stacking context: elements sent to the back (negative layer) stay above the paper, also in the export (which drops the scale transform)
             background: post.palette.paper,
+            ['--ui' as string]: 1 / scale, // outlines and labels keep their on-screen size at any zoom
           }}
           onPointerDownCapture={onDeepSelect}
           onPointerDown={onCanvasPointerDown}
@@ -210,10 +321,17 @@ export const Canvas: React.FC = () => {
           {guides?.v.map((x, i) => (
             <div key={`v${i}`} data-editor-only className="guide-line v" style={{ left: `${x}%` }} />
           ))}
+          {/* Distance to the nearest neighbour / canvas edge, in canvas px */}
+          {guides?.gaps?.map((g, i) => (
+            <div key={`g${i}`} data-editor-only data-testid="guide-gap" className={`guide-gap ${g.axis}`}
+              style={g.axis === 'x' ? { left: `${g.from}%`, width: `${g.to - g.from}%`, top: `${g.at}%` } : { top: `${g.from}%`, height: `${g.to - g.from}%`, left: `${g.at}%` }}>
+              <span>{g.px}</span>
+            </div>
+          ))}
         </div>
 
         {/* Zoom badge */}
-        <div className="absolute -bottom-7 left-0 text-[11px] text-[var(--studio-muted)] tracking-wide">
+        <div data-testid="zoom-badge" className="absolute -bottom-7 left-0 text-[11px] text-[var(--studio-muted)] tracking-wide">
           {Math.round(scale * 100)}% · {nativeW}×{nativeH}
         </div>
       </div>
