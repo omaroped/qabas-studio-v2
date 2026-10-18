@@ -13,11 +13,16 @@ export interface StudioConfig {
 }
 
 const ROOT = process.cwd();
+let warned = false;
 
 export function loadConfig(): StudioConfig {
   const file = path.join(ROOT, 'studio.config.json');
   let raw: Partial<StudioConfig> & { fontsDir?: string; photosDir?: string; agy?: { command?: string; args?: string[] } } = {};
-  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* defaults */ }
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); }
+  catch (e) {
+    // no file = defaults; a broken file also falls back, but say so once (posts would be saved under ./data)
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT' && !warned) { warned = true; console.warn('studio.config.json cannot be read; using the default folders', e); }
+  }
   const dirs = raw.fontsDirs ?? (raw.fontsDir ? [raw.fontsDir] : ['./fonts']);
   const pDirs = raw.photosDirs ?? (raw.photosDir ? [raw.photosDir] : ['./templates']);
   return {
