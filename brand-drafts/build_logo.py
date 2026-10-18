@@ -92,4 +92,6 @@ gs[qn].draw(TransformPen(qpen, (qs, 0, 0, -qs, 256 - (qx0 + qx1) / 2 * qs, 256 +
 Q = qpen.getCommands()
 (OUT / "qabas-logo-E-icon-qaf-dark.svg").write_text(svg(512, 512, (0, 0, 512, 512), f'<path d="{Q}" fill="{MINT}"/>', INK, 112))
 (OUT / "qabas-logo-F-icon-qaf-paper.svg").write_text(svg(512, 512, (0, 0, 512, 512), f'<path d="{Q}" fill="{MINT}"/><path d="M256 452 l10 10 -10 10 -10 -10z" fill="{RED}"/>', PAPER, 112))
+# E full-bleed square (no rounded corners): phones apply their own icon mask.
+(OUT / "qabas-logo-E-icon-qaf-dark-square.svg").write_text(svg(512, 512, (0, 0, 512, 512), f'<path d="{Q}" fill="{MINT}"/>', INK, 0))
 print("ok", [p.name for p in OUT.glob("qabas-logo-*.svg")])
