@@ -141,6 +141,9 @@ export const Canvas: React.FC = () => {
   const two = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   const onTouchDown = useCallback((e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' || !canvasRef.current) return;
+    // the first finger down: no other finger is on the screen, so drop any that lifted outside the workspace
+    // (their pointerup never reached it) — or the next single touch would count as a pinch
+    if (e.isPrimary) { touches.current.clear(); pinch.current = null; pan.current = null; gesture.pinching = false; }
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const c = containerRef.current!;
     if (touches.current.size === 2) {
