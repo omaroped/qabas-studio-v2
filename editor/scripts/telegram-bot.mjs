@@ -49,10 +49,17 @@ const ALLOWED = new Set(String(env.TELEGRAM_ALLOWED_USER_IDS || '').split(',').m
 const BASE = env.TELEGRAM_API_BASE || 'https://api.telegram.org'; // overridden only by the click test's stand-in server
 const API = (method) => `${BASE}/bot${TOKEN}/${method}`; // never logged
 
+// a network error can carry the request URL (and so the token) in its message or cause: errors leave tg() without it
+const hideToken = (text) => String(text ?? '').split(TOKEN).join('<token>');
 async function tg(method, body) {
   const isForm = body instanceof FormData;
-  const r = await fetch(API(method), { method: 'POST', body: isForm ? body : JSON.stringify(body ?? {}), headers: isForm ? undefined : { 'Content-Type': 'application/json' } });
-  const j = await r.json();
+  let j;
+  try {
+    const r = await fetch(API(method), { method: 'POST', body: isForm ? body : JSON.stringify(body ?? {}), headers: isForm ? undefined : { 'Content-Type': 'application/json' } });
+    j = await r.json();
+  } catch (e) {
+    throw new Error(`Telegram ${method}: ${hideToken(e.message)}${e.cause?.message ? ` (${hideToken(e.cause.message)})` : ''}`);
+  }
   if (!j.ok) throw new Error(`Telegram ${method}: ${j.description}`);
   return j.result;
 }
@@ -67,8 +74,16 @@ async function sendFile(chat_id, file, caption, reply_markup) {
   return tg('sendDocument', form);
 }
 
-const prefs = (() => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } })();
-const savePrefs = () => fs.writeFileSync(PREFS, JSON.stringify(prefs, null, 2));
+const prefs = (() => {
+  try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); }
+  catch (e) { if (e.code !== 'ENOENT') console.error(`Could not read ${PREFS}; starting with no saved styles.`, e.message); return {}; }
+})();
+const savePrefs = () => { // temp file then rename: stopping the bot mid-write never leaves a broken telegram.json
+  fs.mkdirSync(path.dirname(PREFS), { recursive: true });
+  const tmp = `${PREFS}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(prefs, null, 2));
+  fs.renameSync(tmp, PREFS);
+};
 
 const HELP = `أرسل بيتًا وسأرسل لك التصميم جاهزًا.
 
