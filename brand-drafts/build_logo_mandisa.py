@@ -48,6 +48,8 @@ files = {
     "mandisa-D-swash-dark.svg": svg(1000, 560, swash, INK),
     "mandisa-E-icon-qaf-dark.svg": svg(512, 512, qaf, INK, 112),
     "mandisa-F-icon-qaf-paper.svg": svg(512, 512, qaf, PAPER, 112),
+    # E full-bleed square: phones apply their own icon mask.
+    "mandisa-E-icon-qaf-dark-square.svg": svg(512, 512, qaf, INK, 0),
 }
 for name, text in files.items(): (OUT / name).write_text(text)
 print("ok", sorted(files))
