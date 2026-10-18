@@ -5,19 +5,20 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useEditorStore, LeftDock } from '@/lib/editor/store';
 import { useT, useLang } from '@/lib/i18n';
 import { HOSTED } from '@/lib/hosted/mode';
-import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen } from 'lucide-react';
+import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library } from 'lucide-react';
 
 const ALL_ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
   { id: 'posts', icon: <FileText className="h-4 w-4" />, label: 'Posts' },
   { id: 'styles', icon: <LayoutTemplate className="h-4 w-4" />, label: 'Styles' },
   { id: 'content', icon: <BookOpen className="h-4 w-4" />, label: 'Content' },
   { id: 'quotes', icon: <Quote className="h-4 w-4" />, label: 'Quotes' },
+  { id: 'turath', icon: <Library className="h-4 w-4" />, label: 'Find a verse' },
   { id: 'presets', icon: <Palette className="h-4 w-4" />, label: 'Profile look (presets)' },
   { id: 'layers', icon: <Layers className="h-4 w-4" />, label: 'Layers' },
   { id: 'render', icon: <Download className="h-4 w-4" />, label: 'Render' },
 ];
-// the scholar quote collection lives on Omar's computer only
-const ITEMS = HOSTED ? ALL_ITEMS.filter((i) => i.id !== 'quotes') : ALL_ITEMS;
+// the scholar quote collection and the Turath search (a server route with its cache) live on Omar's computer only
+const ITEMS = HOSTED ? ALL_ITEMS.filter((i) => i.id !== 'quotes' && i.id !== 'turath') : ALL_ITEMS;
 
 export const LeftRail: React.FC = () => {
   const leftDockOpen = useEditorStore((s) => s.leftDockOpen);

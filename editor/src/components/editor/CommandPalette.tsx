@@ -9,6 +9,7 @@ import { FORMAT_DIMENSIONS, PostFormat } from '@/lib/editor/types';
 import { postsNewestFirst } from '@/lib/editor/postOrder';
 import { useContent } from '@/lib/content/store';
 import { useT, useLang, tr } from '@/lib/i18n';
+import { HOSTED } from '@/lib/hosted/mode';
 
 // Ctrl+K: jump anywhere by typing — a post, a style (your words are kept), a format, a panel, an action,
 // or a content-library post (makes it). Arabic or English, tashkeel and alef forms ignored.
@@ -24,7 +25,7 @@ const KIND_ICON: Record<Kind, React.ReactNode> = {
 };
 const KIND_LABEL: Record<Kind, string> = { post: 'Post', style: 'Style', format: 'Format', panel: 'Panel', action: 'Action', content: 'Content' };
 const PANELS: { id: LeftDock; label: string }[] = [
-  { id: 'posts', label: 'Posts' }, { id: 'styles', label: 'Styles' }, { id: 'content', label: 'Content' }, { id: 'quotes', label: 'Quotes' },
+  { id: 'posts', label: 'Posts' }, { id: 'styles', label: 'Styles' }, { id: 'content', label: 'Content' }, { id: 'quotes', label: 'Quotes' }, { id: 'turath', label: 'Find a verse' },
   { id: 'presets', label: 'Profile look (presets)' }, { id: 'layers', label: 'Layers' }, { id: 'render', label: 'Render' },
 ];
 
@@ -62,7 +63,7 @@ export const CommandPalette: React.FC = () => {
       { id: 'a-keys', kind: 'action', label: tr('Keyboard shortcuts'), hint: '?', run: () => S().setShowShortcuts(true) },
       { id: 'a-import', kind: 'action', label: tr('Import content'), run: () => { S().setLeftDock('content'); setTimeout(() => click('content-toggle-import'), 50); } },
     ];
-    const panels: Item[] = PANELS.map((p) => ({ id: `p-${p.id}`, kind: 'panel', label: tr(p.label), run: () => S().setLeftDock(p.id) }));
+    const panels: Item[] = PANELS.filter((p) => !(HOSTED && p.id === 'turath')).map((p) => ({ id: `p-${p.id}`, kind: 'panel', label: tr(p.label), run: () => S().setLeftDock(p.id) }));
     const formats: Item[] = (Object.keys(FORMAT_DIMENSIONS) as PostFormat[]).map((f) => ({ id: `f-${f}`, kind: 'format', label: tr(FORMAT_DIMENSIONS[f].label), run: () => S().setFormat(f) }));
     const styles: Item[] = STYLE_PRESETS.map((s) => ({ id: `s-${s.id}`, kind: 'style', label: ar ? STYLE_AR[s.id]?.name ?? s.name : s.name, hint: ar ? s.name : STYLE_AR[s.id]?.name, run: () => S().applyStyle(s.id) }));
     const postItems: Item[] = postsNewestFirst(posts).map((p) => {

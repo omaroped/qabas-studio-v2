@@ -20,7 +20,8 @@
     "mcp": "node scripts/mcp-server.mjs",
     "telegram": "node scripts/telegram-bot.mjs",
     "typecheck": "tsc --noEmit --incremental false",
-    "test:upgrade": "node scripts/upgrade-test.mjs"
+    "test:upgrade": "node scripts/upgrade-test.mjs",
+    "test:turath": "node scripts/turath-test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "^1.1.11",

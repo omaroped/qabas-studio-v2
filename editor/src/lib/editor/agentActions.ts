@@ -47,6 +47,8 @@ export const AGENT_ACTIONS: Record<string, string> = {
   qa: 'Run the quality check now and return the issues (errors block export).',
   export: '{ scale? } — export PNG to data/exports (scale 1 = 1080px, 2 = 2160px). Blocked while QA finds errors.',
   list_quotes: '{ scholar?, category?, search? } — list scholar quotes from the library (50 Tarefe quotes, Dr. Nayef quotes).',
+  turath_search: '{ query, all?, page? } — find classical Arabic verses in Turath (turath.io, ~8,000 books; poetry/adab shelf unless all:true). Returns verses [{ sadr, ajuz, poet, bookName, authorName, vol, page, url }] (20 book pages per page; cached on disk). Quote verses only from here, never from memory.',
+  use_turath_verse: '{ sadr, ajuz, poet?, bookName, authorName?, vol?, page? } — pass one verse from turath_search as is: it goes into the bayt (the selected one, else the first; a new one if none), the poet into the poet slot, and the book + page on a source line under the verse. One undo step.',
   use_quote: '{ id, scholar? } — fill the open post with quote #id (applies Scholar Portrait layout if not a scholar post, auto-highlights punchline, sets scholar info).',
   batch: '{ commands: [{ action, args }, ...] } — run several actions in one go.',
 };

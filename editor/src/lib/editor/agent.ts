@@ -238,6 +238,23 @@ async function run(action: string, a: Args): Promise<unknown> {
       }
       return { count: list.length, quotes: list.slice(0, 50) };
     }
+    case 'turath_search': {
+      const query = String(a.query ?? a.q ?? '').trim();
+      if (query.length < 2) throw new Error('Give query: a word or a line of poetry (Arabic).');
+      const params = new URLSearchParams({ q: query, page: String(Number(a.page) || 1), ...(a.all ? { all: '1' } : {}) });
+      const res = await fetch(`/api/turath?${params}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `Turath search failed (${res.status}).`);
+      return { query: data.query, pagesFound: data.total, page: data.page, verses: data.verses };
+    }
+    case 'use_turath_verse': {
+      const sadr = String(a.sadr ?? '').trim(), ajuz = String(a.ajuz ?? '').trim();
+      if (!sadr || !ajuz) throw new Error('Give sadr and ajuz: one verse from turath_search, as it came.');
+      if (!a.bookName) throw new Error('Give bookName (and vol, page) from turath_search: the verse needs its source.');
+      const r = s.useTurathVerse({ sadr, ajuz, poet: String(a.poet ?? ''), bookName: String(a.bookName), authorName: String(a.authorName ?? ''), vol: String(a.vol ?? ''), page: Number(a.page) || 0 });
+      if (!r) throw new Error('No post is open.');
+      return r;
+    }
     case 'use_quote': {
       const qRes = await (await fetch('/api/quotes')).json();
       const all = qRes.quotes || [];

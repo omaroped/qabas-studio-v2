@@ -29,6 +29,7 @@ if (HOSTED && typeof window !== 'undefined') installBrowserApi();
 const CommandPalette = dynamic(() => import('./CommandPalette').then((m) => m.CommandPalette));
 const ContentPanel = dynamic(() => import('./ContentPanel').then((m) => m.ContentPanel));
 const QuotesPanel = dynamic(() => import('./LeftDock').then((m) => m.QuotesPanel));
+const TurathPanel = dynamic(() => import('./TurathPanel').then((m) => m.TurathPanel));
 const AssistantPanel = dynamic(() => import('./AssistantPanel').then((m) => m.AssistantPanel));
 
 export const Editor: React.FC = () => {
@@ -102,6 +103,7 @@ export const Editor: React.FC = () => {
               {leftDock === 'styles' && <StylesPanel />}
               {leftDock === 'content' && <ContentPanel />}
               {leftDock === 'quotes' && <QuotesPanel />}
+              {leftDock === 'turath' && <TurathPanel />}
               {leftDock === 'presets' && <PresetsPanel />}
               {leftDock === 'layers' && <LayersPanel />}
               {leftDock === 'render' && <RenderPanel />}

@@ -18,8 +18,9 @@ import { alignElements, distributeElements, copyStyleOf, pasteStyleOnto, reorder
 import { useTaste, orderFavorites } from './taste';
 
 import { applyQuoteToPost, QuoteItem, ScholarInfo } from './quotes';
+import { withTurathVerse } from './turathVerse';
 
-export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'presets' | 'render' | 'layers';
+export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers';
 export type ZoomMode = 'fit' | '50' | '100';
 
 interface EditorState {
@@ -76,6 +77,8 @@ interface EditorState {
   selectElement: (id: string | null) => void;
 
   useQuote: (quote: QuoteItem, scholar?: ScholarInfo) => void;
+  /** Put a Turath verse (sadr, ajuz, poet, book) in the open post as one undo step; returns the bayt's and source line's ids. */
+  useTurathVerse: (v: Parameters<typeof withTurathVerse>[1]) => { verseId: string; sourceId: string } | null;
   applyStyle: (styleId: string) => void;
   applyTexture: (textureId: string) => void;
   updateTextureConfig: (patch: Partial<TextureConfig>) => void;
@@ -321,6 +324,15 @@ export const useEditorStore = create<EditorState>()(
           undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] },
           redoStack: { ...s.redoStack, [post.id]: [] },
         }));
+      },
+
+      useTurathVerse: (v) => {
+        const post = get().currentPost();
+        if (!post) return null;
+        const { elements, verseId, sourceId } = withTurathVerse(post, v, get().selectedElementId);
+        commitElements(post, elements);
+        set({ selectedElementId: verseId, selectedElementIds: [verseId] });
+        return { verseId, sourceId };
       },
 
       applyStyle: (styleId) => {
