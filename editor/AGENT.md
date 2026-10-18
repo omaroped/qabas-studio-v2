@@ -70,6 +70,13 @@ Actions: new post, switch style / format / profile preset / per-post look, textu
 style a word (bold / accent / highlight / tag / colour), add or remove elements, undo / redo, run QA, export.
 Full list: `npm run agent -- help`.
 
+## How the AI makes a post (the post protocol)
+
+Every studio AI (MCP server, ✦ AI chat, Antigravity chat) gets the same step-by-step plan from
+`src/lib/ai/postProtocol.json`, so it builds instead of reading forever:
+brief → read (2 calls) → one idea → layout plan (like a storyboard frame) → build in one batch → check and fix (2 rounds at most) → finish.
+It aims for 6 tool calls and stops at 10, telling you what is still wrong. Edit that file to change the plan for all of them.
+
 ## Example prompts
 
 - "Make a new feed post in the Hairline Classic style with this bayt by al-Mutanabbi: … Use Amiri at 70, export at 2×."

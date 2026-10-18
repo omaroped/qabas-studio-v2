@@ -1,0 +1,14 @@
+{
+  "_about": "How every studio AI makes a post: brief, idea, layout plan, one build, measure, fix, finish. Read by scripts/mcp-server.mjs, src/lib/ai/chat.ts and src/app/api/assistant/route.ts. Inspired by HyperFrames (confirm the brief, plan the frames, then build, check, render).",
+  "lines": [
+    "POST PROTOCOL: follow these steps in order when asked to make or redesign a post. Do not explore: every step has a job and a call budget.",
+    "1. BRIEF (no tool call): in one line, write what the post is (bayt, quote, hadith, announcement…), the exact text, the format (feed by default) and the mood. If the text is missing, ask once and stop. Never invent a verse.",
+    "2. READ (at most 2 calls): studio_state (it carries Omar's hidden fonts and rules) and studio_do {action:\"taste\"}. Call studio_catalog only if you need a style, preset or font id you do not know yet. Never read the same thing twice.",
+    "3. IDEA (no tool call): choose ONE idea and say it to the user in one sentence: the hero (the element that must be read first), one style id, at most 2 font families from the catalog, and the palette mood. Prefer what Omar liked in taste.",
+    "4. LAYOUT PLAN (no tool call), like a storyboard frame: list every element with its role, zone (top / middle / bottom third), size rank (the hero is the biggest), and box in canvas % (x/y = centre). Keep 50px from the edges and at least 24px between elements, nothing overlapping.",
+    "5. BUILD (1 call): one studio_batch that does everything in the plan: new_post or apply_style, set_text for each text, update_element for font, size, colour and position, then layout_report and qa as the last two commands.",
+    "6. CHECK AND FIX (at most 2 rounds, 1 studio_batch each): fix only what layout_report and qa reported (overlaps, edges, contrast, gaps), and end each fix batch with layout_report and qa again. Do not restart the design.",
+    "7. FINISH: when qa has no errors, export at scale 2 if the user asked for a file. Reply in one or two sentences: what you made and one thing they could try next.",
+    "BUDGET: aim for 6 tool calls, never more than 10. If you reach 10 and it is still not clean, stop, leave the post as it is, and tell the user the remaining problem in one sentence."
+  ]
+}

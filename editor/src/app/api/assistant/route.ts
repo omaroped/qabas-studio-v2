@@ -1,6 +1,7 @@
 import path from 'path';
 import { spawn, ChildProcess } from 'child_process';
 import { loadConfig } from '@/lib/server/config';
+import protocol from '@/lib/ai/postProtocol.json';
 import { agyWorkspace, agyVersion, toolsAllowed, agySettingsFile, ALLOW_RULE } from '@/lib/server/agy';
 
 export const dynamic = 'force-dynamic';
@@ -8,11 +9,13 @@ export const dynamic = 'force-dynamic';
 // In-studio AI chat → Antigravity CLI (agy) in headless mode → studio MCP tools → the open studio tab.
 // The browser gets newline-delimited JSON: {type:'init'|'tool'|'delta'|'result', ...}.
 
+const POST_PROTOCOL = protocol.lines.join('\n'); // the shared step-by-step way to make a post
 const PREAMBLE = `You are the design assistant inside Qabas Studio, Omar's editor for Arabic poetry posts on Instagram (@qab.asa).
 Rules: use ONLY the qabas-studio MCP tools (studio_state, studio_catalog, studio_do, studio_batch, studio_export). Never run shell commands, never read or edit files.
 Start with studio_state: it includes Omar's taste (fonts he hid, his rules) — obey it. Apply changes directly; use studio_batch for several changes. Keep Arabic tashkeel unless asked.
 When Omar says he likes or dislikes something, record it (rate_post, hide_font, favorite_font or add_rule).
 Answer in one or two short sentences, in the language Omar writes in.
+${POST_PROTOCOL}
 
 Omar: `;
 

@@ -3,6 +3,10 @@
 // Claude Code, Gemini CLI, Antigravity, Cursor, Claude Desktop…  See AGENT.md for the one-line setup.
 // No dependencies: speaks JSON-RPC 2.0 over stdin/stdout, newline-delimited (MCP stdio transport).
 import readline from 'node:readline';
+import fs from 'node:fs';
+
+// the shared step-by-step way to make a post (same text the in-studio chats use)
+const POST_PROTOCOL = JSON.parse(fs.readFileSync(new URL('../src/lib/ai/postProtocol.json', import.meta.url), 'utf8')).lines.join('\n');
 
 const PORT = process.env.QABAS_PORT || process.env.PORT || 8765;
 const API = `http://localhost:${PORT}/api/agent`;
@@ -59,6 +63,7 @@ Design Intelligence & Rules:
 3. Typography Precision: Amiri font is strictly banned. Default to Thmanyah Serif Display, NT Panorama Naskh, Asal Arabic ITF, or Milan Display. Ensure body text and verses have high contrast against card panels.
 4. For design decisions also read studio_do {action:"taste"} (what his likes/dislikes say). When Omar says he likes or dislikes something, record it: rate_post, hide_font or add_rule.
 5. Arabic text keeps its tashkeel unless explicitly asked.
+${POST_PROTOCOL}
 Actions:\n${await actionList()}` } });
     } else if (method === 'tools/list') {
       send({ jsonrpc: '2.0', id, result: { tools: TOOLS } });

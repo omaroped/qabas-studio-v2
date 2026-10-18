@@ -2,10 +2,12 @@
 
 import { HOSTED } from '../hosted/mode';
 import { activeProvider } from './settings';
+import protocol from './postProtocol.json';
 
 // The studio's AI chat, straight from the browser to the chosen model (no extra program in between):
 // the model gets the same five tools the MCP server offers and drives the live editor through them.
 type Json = Record<string, unknown>;
+const POST_PROTOCOL = protocol.lines.join('\n'); // the shared step-by-step way to make a post
 export interface ChatTurn { role: 'user' | 'assistant'; text: string }
 
 const TOOLS: { name: string; description: string; schema: Json }[] = [
@@ -22,7 +24,8 @@ You change the open post only through the studio tools. Start with studio_state:
 Design rules: keep at least 50px between text and the canvas edges; never let elements touch or overlap (at least 24px apart); keep high contrast between text and what is behind it; image halos at most 85% size. Never use the Amiri font.
 Keep Arabic tashkeel unless asked. Use only fonts listed by studio_catalog. Use studio_batch for several changes, and check big layout changes with studio_layout_report.
 When the user says they like or dislike something, record it (rate_post, hide_font, favorite_font or add_rule).
-Answer in one or two short sentences, in the language the user writes in.${HOSTED ? '' : '\nThe user is Omar, the studio owner.'}`;
+Answer in one or two short sentences, in the language the user writes in.${HOSTED ? '' : '\nThe user is Omar, the studio owner.'}
+${POST_PROTOCOL}`;
 
 const MAX_STEPS = 16;
 const clip = (v: unknown) => { const s = JSON.stringify(v); return s.length > 24000 ? `${s.slice(0, 24000)}… (cut: ask for less)` : s; };
