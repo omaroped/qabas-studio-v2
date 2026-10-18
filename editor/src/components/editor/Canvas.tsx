@@ -1,30 +1,62 @@
 'use client';
 
+import { create } from 'zustand';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useEditorStore } from '@/lib/editor/store';
-import { FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
+import { FORMAT_DIMENSIONS, AnyElement, Post } from '@/lib/editor/types';
 import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
-import { SelectionHandles } from './SelectionHandles';
-import { postsNewestFirst } from '@/lib/editor/postOrder';
+import { useCanvasKeymap } from '@/lib/editor/keymap';
 import { runQA, useQA, SAFE } from '@/lib/editor/qa';
 
 import { Guides } from '@/lib/editor/snap';
 import { useLang } from '@/lib/i18n';
-import { useCanvasZoom, gesture, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
+import { useCanvasZoom, gesture, useGestureEnd, beginGesture, endGesture, hideAngle, showAngle, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
 import { Gap } from '@/lib/editor/gaps';
-import { elementsInMarquee, Marquee } from '@/lib/editor/marquee';
+import { elementsInMarquee, pointInElement, Marquee } from '@/lib/editor/marquee';
 import { selectedIds } from '@/lib/editor/store';
 import { CarouselStrip, STRIP_HEIGHT } from './CarouselStrip';
+import { SelectionOverlay, scaledContent } from './SelectionHandles';
 
 /** Snap guides plus the distance labels shown while dragging. */
 export type CanvasGuides = Guides & { gaps?: Gap[] };
+/** Stacking order, in one place. Inside the canvas the elements use their own zIndex (the layer order; it can be
+ *  negative). Everything the editor draws over them — selection frame, handles, group outlines, snap guides,
+ *  distance labels, box-select, safe area — lives in ONE overlay above all of them, in that DOM order.
+ *  The context menu floats over the whole page. */
+export const Z = { overlay: 1_000_000, menu: 10_000 } as const;
 const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // a pointer-down on the paper or the grey workspace around it (not on an element)
 // Empty = not on an element, and really inside the workspace: React also bubbles events from portals
 // (the text style toolbar, menus) through here, and those are not empty space.
-const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el, [data-handles-for]') && !t.closest('[data-carousel-strip]') && !!t.closest('.studio-canvas-workspace');
+const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !t.closest('[data-carousel-strip]') && !!t.closest('.studio-canvas-workspace');
 const NO_ELEMENTS: AnyElement[] = [];
+
+/** The guides shown during a drag live in their own little store: a drag frame re-renders only GuideLayer, not the canvas. */
+const useGuides = create<{ g: CanvasGuides | null }>(() => ({ g: null }));
+const setGuides = (g: CanvasGuides | null) => useGuides.setState({ g });
+
+function GuideLayer() {
+  const guides = useGuides((s) => s.g);
+  return (
+    <>
+      {/* Alignment guides */}
+      {guides?.h.map((y, i) => (
+        <div key={`h${i}`} className="guide-line h" style={{ top: `${y}%` }} />
+      ))}
+      {guides?.v.map((x, i) => (
+        <div key={`v${i}`} className="guide-line v" style={{ left: `${x}%` }} />
+      ))}
+      {/* Distance to the nearest neighbour / canvas edge, in canvas px */}
+      {guides?.gaps?.map((g, i) => (
+        <div key={`g${i}`} data-testid="guide-gap" className={`guide-gap ${g.axis}`}
+          style={g.axis === 'x' ? { left: `${g.from}%`, width: `${g.to - g.from}%`, top: `${g.at}%` } : { top: `${g.from}%`, height: `${g.to - g.from}%`, left: `${g.at}%` }}>
+          <span>{g.px}</span>
+        </div>
+      ))}
+    </>
+  );
+}
 
 export const Canvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -32,8 +64,11 @@ export const Canvas: React.FC = () => {
   const qaInFlight = useRef<Promise<unknown> | null>(null);
   const setIssues = useQA((s) => s.set);
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
-  const [guides, setGuides] = useState<CanvasGuides | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // the element being edited in place, and the point the edit began at (double-click / double-tap; null from Enter)
+  const [editing, setEditing] = useState<{ id: string; at: { x: number; y: number } | null } | null>(null);
+  const editingId = editing?.id ?? null;
+  const setEditingId = useCallback((id: string | null, at: { x: number; y: number } | null = null) => setEditing(id ? { id, at } : null), []);
+  const gestureEnd = useGestureEnd((s) => s.n);
   const [marquee, setMarquee] = useState<Marquee | null>(null);
 
   const post = useEditorStore((s) => s.currentPost());
@@ -44,10 +79,6 @@ export const Canvas: React.FC = () => {
   const manualScale = useCanvasZoom((s) => s.scale);
   const setManualScale = useCanvasZoom((s) => s.setScale);
   const showSafeArea = useEditorStore((s) => s.showSafeArea);
-  const undo = useEditorStore((s) => s.undo);
-  const redo = useEditorStore((s) => s.redo);
-  const setShowShortcuts = useEditorStore((s) => s.setShowShortcuts);
-  const setContextMenu = useEditorStore((s) => s.setContextMenu);
   const lang = useLang((s) => s.lang);
 
   useEffect(() => {
@@ -138,9 +169,26 @@ export const Canvas: React.FC = () => {
   // Capture phase, so the second finger never reaches an element (no accidental select / drag).
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<null | { d0: number; s0: number; ax: number; ay: number }>(null);
+  // two fingers that both land on the selected element scale and turn it (around the fingers' midpoint), one undo step
+  const elPinch = useRef<null | { start: AnyElement; pre: Post; d0: number; a0: number; m0: { x: number; y: number }; raf: number }>(null);
   const pan = useRef<null | { x: number; y: number; sl: number; st: number; moved: boolean }>(null);
   const lastEmptyTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const two = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  // one frame of a two-finger transform: scale by the finger spread, turn by their angle, follow their midpoint
+  const applyElPinch = useCallback((ep: NonNullable<typeof elPinch.current>) => {
+    const [p, q] = [...touches.current.values()];
+    if (!p || !q || !canvasRef.current) return;
+    const s = ep.start, r = canvasRef.current.getBoundingClientRect();
+    const k = Math.max(16 / Math.min((s.width / 100) * nativeW, (Math.max(s.height, 1) / 100) * nativeH), Math.hypot(q.x - p.x, q.y - p.y) / ep.d0);
+    let deg = s.rotation + ((Math.atan2(q.y - p.y, q.x - p.x) - ep.a0) * 180) / Math.PI;
+    deg = ((deg % 360) + 540) % 360 - 180;
+    for (const t of [-180, -90, 0, 90, 180]) if (Math.abs(deg - t) < 3) deg = t; // settle on the square angles
+    deg = Math.round(deg * 10) / 10;
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    const x = r2(s.x + (((p.x + q.x) / 2 - ep.m0.x) / r.width) * 100), y = r2(s.y + (((p.y + q.y) / 2 - ep.m0.y) / r.height) * 100);
+    useEditorStore.getState().updateElement(s.id, { x, y, width: r2(s.width * k), height: r2(s.height * k), rotation: deg, ...scaledContent(s, k) }, { skipHistory: true });
+    showAngle(deg, x, y);
+  }, [nativeW, nativeH]);
   const onTouchDown = useCallback((e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' || !canvasRef.current) return;
     // the first finger down: no other finger is on the screen, so drop any that lifted outside the workspace
@@ -151,18 +199,28 @@ export const Canvas: React.FC = () => {
     if (touches.current.size === 2) {
       gesture.pinching = true; pan.current = null;
       const m = two(), a = canvasPoint(m.x, m.y);
-      pinch.current = { d0: m.d, s0: scaleRef.current, ax: a.ax, ay: a.ay };
+      const S = useEditorStore.getState(), sel = S.selectedElement(), r = canvasRef.current.getBoundingClientRect();
+      const onSel = (q: { x: number; y: number }) => !!sel && pointInElement(sel, ((q.x - r.left) / r.width) * 100, ((q.y - r.top) / r.height) * 100, nativeW, nativeH);
+      if (sel && !sel.locked && selectedIds(S).length === 1 && [...touches.current.values()].every(onSel)) {
+        const [p, q] = [...touches.current.values()];
+        elPinch.current = { start: sel, pre: S.currentPost()!, d0: m.d, a0: Math.atan2(q.y - p.y, q.x - p.x), m0: { x: m.x, y: m.y }, raf: 0 };
+        beginGesture();
+      } else pinch.current = { d0: m.d, s0: scaleRef.current, ax: a.ax, ay: a.ay };
       c.setPointerCapture(e.pointerId);
       e.preventDefault(); e.stopPropagation();
     } else if (touches.current.size === 1 && isEmptyTarget(e.target)) {
       pan.current = { x: e.clientX, y: e.clientY, sl: c.scrollLeft, st: c.scrollTop, moved: false };
     }
-  }, [canvasPoint]);
+  }, [canvasPoint, nativeW, nativeH]);
   const onTouchMove = useCallback((e: React.PointerEvent) => {
     if (!touches.current.has(e.pointerId)) return;
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const c = containerRef.current!;
-    if (pinch.current && touches.current.size >= 2) {
+    const ep = elPinch.current;
+    if (ep && touches.current.size >= 2) {
+      e.stopPropagation();
+      if (!ep.raf) ep.raf = requestAnimationFrame(() => { ep.raf = 0; if (elPinch.current === ep) applyElPinch(ep); });
+    } else if (pinch.current && touches.current.size >= 2) {
       e.stopPropagation();
       const m = two(), p = pinch.current;
       zoomTo(p.s0 * (m.d / p.d0), { ax: p.ax, ay: p.ay, x: m.x, y: m.y });
@@ -172,9 +230,19 @@ export const Canvas: React.FC = () => {
       pan.current.moved = true;
       c.scrollLeft = pan.current.sl - dx; c.scrollTop = pan.current.st - dy;
     }
-  }, [zoomTo]);
+  }, [zoomTo, applyElPinch]);
   const onTouchUp = useCallback((e: React.PointerEvent) => {
     if (!touches.current.has(e.pointerId)) return;
+    if (touches.current.size === 2 && elPinch.current) { // the first finger off ends the element pinch
+      const ep = elPinch.current;
+      elPinch.current = null;
+      cancelAnimationFrame(ep.raf);
+      const S = useEditorStore.getState(), s = ep.start;
+      if (e.type === 'pointerup') applyElPinch(ep);
+      else S.updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, ...scaledContent(s, 1) }, { skipHistory: true }); // cancelled: put it back
+      hideAngle(); endGesture();
+      if (S.currentPost()?.elements.find((x) => x.id === s.id) !== s) S.commitDrag(ep.pre);
+    }
     touches.current.delete(e.pointerId);
     if (touches.current.size < 2) pinch.current = null;
     if (touches.current.size > 0) return;
@@ -184,34 +252,15 @@ export const Canvas: React.FC = () => {
     const t = performance.now(), last = lastEmptyTap.current;
     if (last && t - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) { lastEmptyTap.current = null; fit(); }
     else lastEmptyTap.current = { t, x: e.clientX, y: e.clientY };
-  }, [fit]);
+  }, [fit, applyElPinch]);
   const onEmptyDoubleClick = useCallback((e: React.MouseEvent) => { if (isEmptyTarget(e.target)) fit(); }, [fit]);
 
-  // Global keyboard: undo/redo, escape (delegates element keys to element)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // ignore when typing in an input/textarea/contenteditable
-      const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (document.querySelector('[data-testid="palette"]')) return; // the Ctrl+K switcher is open: its keys are its own
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-      else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
-      else if (e.key === 'Escape') { selectElement(null); setEditingId(null); setContextMenu(null); }
-      else if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); setShowShortcuts(!useEditorStore.getState().showShortcuts); }
-      else if (e.key === 'PageDown' || e.key === 'PageUp') { // next / previous post (newest first, like the Posts panel)
-        e.preventDefault();
-        const S = useEditorStore.getState(), order = postsNewestFirst(S.posts), i = order.findIndex((x) => x.id === S.currentPostId);
-        const next = order[Math.min(order.length - 1, Math.max(0, i + (e.key === 'PageDown' ? 1 : -1)))];
-        if (next && next.id !== S.currentPostId) S.selectPost(next.id);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, selectElement, setShowShortcuts, setContextMenu]);
+  // every canvas key (undo/redo, Escape, ?, PageUp/Down, and the selected element's keys): one window listener
+  useCanvasKeymap({ setEditingId, toggleShortcuts: () => { const S = useEditorStore.getState(); S.setShowShortcuts(!S.showShortcuts); } });
 
   // QA: re-check the real rendered canvas shortly after every change (and after fonts load)
   useEffect(() => {
-    if (!post) return;
+    if (!post || gesture.active) return; // mid-drag: check once, when the gesture ends
     let cancelled = false;
     useQA.getState().setChecking(true); // the post changed: the shown issues are from before until this check finishes
     const run = async () => {
@@ -225,7 +274,7 @@ export const Canvas: React.FC = () => {
     document.fonts?.addEventListener?.('loadingdone', onFonts);
     return () => { cancelled = true; clearTimeout(t); document.fonts?.removeEventListener?.('loadingdone', onFonts); };
 
-  }, [post, scale, setIssues, lang]);
+  }, [post, scale, setIssues, lang, gestureEnd]);
 
   // Ctrl/⌘ + click: select the next element underneath (walks through every layer at that spot, backdrops too)
   const onDeepSelect = useCallback((e: React.PointerEvent) => {
@@ -233,13 +282,13 @@ export const Canvas: React.FC = () => {
     const r = canvasRef.current.getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * 100, py = ((e.clientY - r.top) / r.height) * 100;
     const stack = post.elements
-      .filter((el) => !el.hidden && Math.abs(px - el.x) <= el.width / 2 && Math.abs(py - el.y) <= Math.max(el.height, 1) / 2)
+      .filter((el) => !el.hidden && pointInElement(el, px, py, nativeW, nativeH)) // rotated boxes: their real shape
       .sort((a, b) => b.zIndex - a.zIndex);
     if (!stack.length) return;
     e.preventDefault(); e.stopPropagation();
     const i = stack.findIndex((el) => el.id === selectedElementId);
     selectElement(stack[(i + 1) % stack.length].id);
-  }, [post, selectedElementId, selectElement]);
+  }, [post, selectedElementId, selectElement, nativeW, nativeH]);
 
   // click on empty canvas -> deselect (Shift keeps the selection: it starts an adding box-select)
   const onCanvasPointerDown = useCallback((e: React.PointerEvent) => {
@@ -270,7 +319,7 @@ export const Canvas: React.FC = () => {
       setMarquee(box);
       const post = useEditorStore.getState().currentPost();
       if (!post) return;
-      const hit = elementsInMarquee(post.elements, box), key = hit.join(' ');
+      const hit = elementsInMarquee(post.elements, box, cv.offsetWidth, cv.offsetHeight), key = hit.join(' ');
       if (key === lastHit) return; // same elements as the last move: the selection is already right
       lastHit = key;
       const ids = [...base.filter((id) => !hit.includes(id)), ...hit];
@@ -278,6 +327,8 @@ export const Canvas: React.FC = () => {
     };
     const stop = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      c.removeEventListener('lostpointercapture', end);
+      if (c.hasPointerCapture(e.pointerId)) c.releasePointerCapture(e.pointerId);
       stopMarquee.current = null;
     };
     const end = (ev: PointerEvent) => {
@@ -287,6 +338,9 @@ export const Canvas: React.FC = () => {
     };
     stopMarquee.current?.();
     stopMarquee.current = stop;
+    // capture: a release outside the browser window still ends the box; a lost capture ends it too
+    c.setPointerCapture(e.pointerId);
+    c.addEventListener('lostpointercapture', end);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
@@ -297,7 +351,6 @@ export const Canvas: React.FC = () => {
   const elements = post?.elements ?? NO_ELEMENTS;
   const sorted = useMemo(() => [...elements].sort((a, b) => a.zIndex - b.zIndex), [elements]);
   // the resize handles snap to the other elements: only the selected element needs that list
-  const othersOfSelected = useMemo(() => elements.filter((e) => e.id !== selectedElementId), [elements, selectedElementId]);
 
   if (!post) {
     return <div ref={containerRef} className="studio-canvas-workspace min-w-0 flex-1 flex items-center justify-center text-sm text-[var(--studio-muted)]">No post selected.</div>;
@@ -305,12 +358,11 @@ export const Canvas: React.FC = () => {
 
   const tc = post.textureConfig;
   const safeSidePct = (SAFE[post.format].side / nativeW) * 100;
-  const handlesFor = elements.find((el) => el.id === selectedElementId && el.id !== editingId && !el.locked && !el.hidden);
 
   return (
     <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
       className="studio-canvas-workspace min-w-0 flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex p-6"
-      onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp}
+      onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp} onLostPointerCapture={onTouchUp}
       onPointerDown={onMarqueeDown}
       onDoubleClick={onEmptyDoubleClick}
       style={post.carousel ? { paddingBottom: STRIP_HEIGHT + 24 } : undefined}>
@@ -356,55 +408,34 @@ export const Canvas: React.FC = () => {
               onSelect={selectElement}
               onGuides={setGuides}
               editing={editingId === el.id}
+              editPoint={editingId === el.id ? editing!.at : null}
               setEditingId={setEditingId}
               palette={post.palette}
-              otherElements={selectedElementId === el.id ? othersOfSelected : NO_ELEMENTS}
               safeSidePct={safeSidePct}
             />
           ))}
 
-          {/* Resize / rotate handles: a layer above every element, placed and rotated like the selected one,
-              so an element stacked higher (e.g. the poet line over the bayt's corners) never takes the drag */}
-          {handlesFor && (
-            <div data-editor-only data-handles-for={handlesFor.id} className="absolute pointer-events-none"
-              style={{ left: `${handlesFor.x - handlesFor.width / 2}%`, top: `${handlesFor.y - handlesFor.height / 2}%`, width: `${handlesFor.width}%`, height: `${handlesFor.height}%`, transform: `rotate(${handlesFor.rotation}deg)`, zIndex: 9998 }}>
-              <SelectionHandles element={handlesFor} canvasW={nativeW} canvasH={nativeH} displayW={displayW} displayH={displayH}
-                others={post.elements.filter((e) => e.id !== handlesFor.id)} safeSidePct={(SAFE[post.format].side / nativeW) * 100} onGuides={setGuides} />
-            </div>
-          )}
-
-          {/* Profile picture: Instagram shows it as a circle (guide only, never exported) */}
-          {post.format === 'avatar' && (
-            <div data-editor-only data-testid="avatar-circle-guide" className="absolute inset-0 rounded-full border-2 border-dashed border-sky-500/80 pointer-events-none" style={{ zIndex: 9999 }} />
-          )}
-
-          {/* Safe-area overlay */}
-          {showSafeArea && (
-            <>
-              <div data-editor-only className="absolute border border-dashed border-rose-500/70 pointer-events-none" style={{ top: SAFE[post.format].top, bottom: SAFE[post.format].bottom, left: SAFE[post.format].side, right: SAFE[post.format].side }} />
-              <div data-editor-only className="absolute top-2 left-2 text-[18px] text-rose-500/80 font-medium tracking-wide pointer-events-none">SAFE AREA</div>
-            </>
-          )}
-
-          {/* Alignment guides */}
-          {guides?.h.map((y, i) => (
-            <div key={`h${i}`} data-editor-only className="guide-line h" style={{ top: `${y}%` }} />
-          ))}
-          {guides?.v.map((x, i) => (
-            <div key={`v${i}`} data-editor-only className="guide-line v" style={{ left: `${x}%` }} />
-          ))}
-          {/* Box-select rectangle */}
-          {marquee && (
-            <div data-editor-only data-testid="marquee" className="absolute pointer-events-none border border-sky-500 bg-sky-500/10"
-              style={{ left: `${Math.min(marquee.x0, marquee.x1)}%`, top: `${Math.min(marquee.y0, marquee.y1)}%`, width: `${Math.abs(marquee.x1 - marquee.x0)}%`, height: `${Math.abs(marquee.y1 - marquee.y0)}%`, borderWidth: 'calc(1px * var(--ui))', zIndex: 10000 }} />
-          )}
-          {/* Distance to the nearest neighbour / canvas edge, in canvas px */}
-          {guides?.gaps?.map((g, i) => (
-            <div key={`g${i}`} data-editor-only data-testid="guide-gap" className={`guide-gap ${g.axis}`}
-              style={g.axis === 'x' ? { left: `${g.from}%`, width: `${g.to - g.from}%`, top: `${g.at}%` } : { top: `${g.from}%`, height: `${g.to - g.from}%`, left: `${g.at}%` }}>
-              <span>{g.px}</span>
-            </div>
-          ))}
+          {/* Editor-only overlay above every element (see Z): never exported, only the handles take the pointer */}
+          <div data-editor-only data-testid="canvas-overlay" className="canvas-overlay absolute inset-0 pointer-events-none" style={{ zIndex: Z.overlay }}>
+            {/* Profile picture: Instagram shows it as a circle (guide only) */}
+            {post.format === 'avatar' && (
+              <div data-testid="avatar-circle-guide" className="absolute inset-0 rounded-full border-2 border-dashed border-sky-500/80" />
+            )}
+            {showSafeArea && (
+              <>
+                <div className="absolute border border-dashed border-rose-500/70" style={{ top: SAFE[post.format].top, bottom: SAFE[post.format].bottom, left: SAFE[post.format].side, right: SAFE[post.format].side }} />
+                <div className="absolute top-2 left-2 text-[18px] text-rose-500/80 font-medium tracking-wide">SAFE AREA</div>
+              </>
+            )}
+            <SelectionOverlay canvasW={nativeW} canvasH={nativeH} displayW={displayW} displayH={displayH} editingId={editingId}
+              safeSidePct={safeSidePct} onGuides={setGuides} />
+            <GuideLayer />
+            {/* Box-select rectangle */}
+            {marquee && (
+              <div data-testid="marquee" className="absolute border border-sky-500 bg-sky-500/10"
+                style={{ left: `${Math.min(marquee.x0, marquee.x1)}%`, top: `${Math.min(marquee.y0, marquee.y1)}%`, width: `${Math.abs(marquee.x1 - marquee.x0)}%`, height: `${Math.abs(marquee.y1 - marquee.y0)}%`, borderWidth: 'calc(1px * var(--ui))' }} />
+            )}
+          </div>
         </div>
 
         {/* Zoom badge */}

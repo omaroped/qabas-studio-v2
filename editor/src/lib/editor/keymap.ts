@@ -1,0 +1,97 @@
+'use client';
+
+// Every canvas key in one table, read by one window keydown listener (useCanvasKeymap, mounted once by the Canvas).
+// Before this the keys lived in three places (the Canvas, each focused element, the group layer) and the group
+// arrow-nudge ran twice depending on where the focus was.
+import { useEffect, useRef } from 'react';
+import { useEditorStore } from './store';
+import { FORMAT_DIMENSIONS, AnyElement } from './types';
+import { postsNewestFirst } from './postOrder';
+
+/** Text elements can be edited in place (Enter, double-click). */
+export const isTextType = (t: AnyElement['type']) => t !== 'image' && t !== 'rule' && t !== 'dots' && t !== 'seal';
+
+/** What the keys need from the canvas that is not in the store. */
+export type KeymapHost = {
+  setEditingId: (id: string | null) => void;
+  toggleShortcuts: () => void;
+};
+
+type S = ReturnType<typeof useEditorStore.getState>;
+type Binding = {
+  /** matches the key event (modifiers included) */
+  test: (e: KeyboardEvent) => boolean;
+  /** where the key works (never while typing in a text field): 'global' anywhere; 'selection' needs a selected element;
+   *  'element' also needs the focus on the canvas or nowhere, so a panel's own buttons and lists keep their arrows and letters */
+  scope: 'global' | 'selection' | 'element';
+  run: (e: KeyboardEvent, s: S, host: KeymapHost, id: string) => void;
+  /** leave the browser's default alone (Escape: dialogs and menus see it too) */
+  keepDefault?: boolean;
+};
+
+const mod = (e: KeyboardEvent) => e.ctrlKey || e.metaKey;
+const plain = (e: KeyboardEvent, k: string) => !mod(e) && !e.altKey && e.key.toLowerCase() === k;
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+// order matters: the first match wins (Ctrl+Alt+C before Ctrl+C)
+export const KEYMAP: Binding[] = [
+  { scope: 'global', test: (e) => mod(e) && !e.shiftKey && e.key.toLowerCase() === 'z', run: (_e, s) => s.undo() },
+  { scope: 'global', test: (e) => mod(e) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z')), run: (_e, s) => s.redo() },
+  { scope: 'global', keepDefault: true, test: (e) => e.key === 'Escape', run: (_e, s, host) => { s.selectElement(null); host.setEditingId(null); s.setContextMenu(null); } },
+  { scope: 'global', test: (e) => e.key === '?' || (e.shiftKey && e.key === '/'), run: (_e, _s, host) => host.toggleShortcuts() },
+  { scope: 'global', test: (e) => e.key === 'PageDown' || e.key === 'PageUp', run: (e, s) => { // next / previous post (newest first, like the Posts panel)
+    const order = postsNewestFirst(s.posts), i = order.findIndex((x) => x.id === s.currentPostId);
+    const next = order[Math.min(order.length - 1, Math.max(0, i + (e.key === 'PageDown' ? 1 : -1)))];
+    if (next && next.id !== s.currentPostId) s.selectPost(next.id);
+  } },
+  // e.code: Alt changes e.key on some layouts
+  { scope: 'selection', test: (e) => mod(e) && e.altKey && e.code === 'KeyC', run: (_e, s, _h, id) => s.copyStyle(id) },
+  { scope: 'selection', test: (e) => mod(e) && e.altKey && e.code === 'KeyV', run: (_e, s) => s.pasteStyle() },
+  // nudge 2px (Shift: 20px) of the real canvas, stored as %; the whole group moves with its primary
+  { scope: 'element', test: (e) => !!ARROWS[e.key] && !mod(e) && !e.altKey, run: (e, s, _h, id) => {
+    const post = s.currentPost()!, { w, h } = FORMAT_DIMENSIONS[post.format], [ax, ay] = ARROWS[e.key], px = e.shiftKey ? 20 : 2;
+    s.nudgeElement(id, ((ax * px) / w) * 100, ((ay * px) / h) * 100);
+  } },
+  { scope: 'element', test: (e) => !mod(e) && (e.key === 'Delete' || e.key === 'Backspace'), run: (_e, s, _h, id) => s.removeElement(id) },
+  { scope: 'element', test: (e) => mod(e) && !e.altKey && e.key.toLowerCase() === 'd', run: (_e, s, _h, id) => s.duplicateElement(id) },
+  { scope: 'element', test: (e) => mod(e) && !e.altKey && e.key.toLowerCase() === 'c' && !String(window.getSelection() ?? ''), run: (_e, s, _h, id) => s.copyElement(id) }, // selected page text: let the browser copy it
+  { scope: 'element', test: (e) => mod(e) && !e.altKey && e.key.toLowerCase() === 'v', run: (_e, s) => s.pasteElement() },
+  { scope: 'element', test: (e) => plain(e, 'l'), run: (_e, s, _h, id) => s.toggleLock(id) },
+  { scope: 'element', test: (e) => plain(e, 'h'), run: (_e, s, _h, id) => s.toggleHidden(id) },
+  { scope: 'element', test: (e) => plain(e, 'r'), run: (_e, s, _h, id) => s.resetElementPosition(id) },
+  { scope: 'element', test: (e) => e.key === 'Enter' && !mod(e) && !e.altKey, run: (_e, s, host, id) => {
+    const el = s.currentPost()?.elements.find((x) => x.id === id);
+    if (el && isTextType(el.type)) host.setEditingId(id);
+  } },
+];
+
+const typingIn = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+const focusOnCanvas = () => { const a = document.activeElement; return !a || a === document.body || !!a.closest('.studio-canvas-workspace'); };
+
+/** Handle one keydown; true when a binding took it. */
+export function handleCanvasKey(e: KeyboardEvent, host: KeymapHost): boolean {
+  if (e.defaultPrevented || typingIn(e.target)) return false;
+  if (document.querySelector('[data-testid="palette"]')) return false; // the Ctrl+K switcher is open: its keys are its own
+  const s = useEditorStore.getState();
+  for (const b of KEYMAP) {
+    if (!b.test(e)) continue;
+    const id = s.selectedElementId;
+    if (b.scope !== 'global' && (!id || !s.currentPost())) return false;
+    if (b.scope === 'element' && !focusOnCanvas()) return false;
+    if (!b.keepDefault) e.preventDefault();
+    b.run(e, s, host, id ?? '');
+    return true;
+  }
+  return false;
+}
+
+/** The one window keydown listener for canvas keys. */
+export function useCanvasKeymap(host: KeymapHost) {
+  const ref = useRef(host);
+  useEffect(() => { ref.current = host; });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { handleCanvasKey(e, ref.current); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}

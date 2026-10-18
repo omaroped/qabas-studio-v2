@@ -3,7 +3,8 @@
 import { tr } from '@/lib/i18n';
 import React, { useEffect } from 'react';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
-import { ALIGN, DISTRIBUTE, MultiSelectLayer } from './Arrange';
+import { ALIGN, DISTRIBUTE } from './Arrange';
+import { Z } from './Canvas';
 import {
   Paintbrush, PaintbrushVertical, Copy, ClipboardPaste, Trash2, Copy as Duplicate, RotateCcw,
   ArrowUp, ArrowDown, Lock, Unlock, EyeOff, Eye, BringToFront, SendToBack,
@@ -39,9 +40,9 @@ export const ContextMenu: React.FC = () => {
     return () => { window.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey); };
   }, [menu, setContextMenu]);
 
-  if (!menu) return <MultiSelectLayer />;
+  if (!menu) return null;
   const el = post?.elements.find((e) => e.id === menu.elementId);
-  if (!el) return <MultiSelectLayer />;
+  if (!el) return null;
 
   const items: MenuItem[] = [
     { label: 'Duplicate', icon: <Duplicate className="h-3.5 w-3.5" />, action: () => duplicateElement(el.id), shortcut: 'Ctrl+D' },
@@ -68,10 +69,9 @@ export const ContextMenu: React.FC = () => {
   const height = items.reduce((h, it) => h + (it.divider ? 9 : 28), 8); // keep the whole menu on screen
   return (
     <>
-    <MultiSelectLayer />
     <div
-      className="fixed z-[10000] min-w-[180px] max-h-[calc(100vh-16px)] overflow-y-auto bg-white rounded-md shadow-lg border border-[var(--studio-border)] py-1 text-xs select-none"
-      style={{ left: Math.min(menu.x, window.innerWidth - 200), top: Math.max(8, Math.min(menu.y, window.innerHeight - Math.max(320, height))) }}
+      className="fixed min-w-[180px] max-h-[calc(100vh-16px)] overflow-y-auto bg-white rounded-md shadow-lg border border-[var(--studio-border)] py-1 text-xs select-none"
+      style={{ zIndex: Z.menu, left: Math.min(menu.x, window.innerWidth - 200), top: Math.max(8, Math.min(menu.y, window.innerHeight - Math.max(320, height))) }}
       onPointerDown={(e) => e.stopPropagation()}
     >
       {items.map((it, i) => it.divider ? (
