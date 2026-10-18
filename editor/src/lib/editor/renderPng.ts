@@ -9,21 +9,39 @@ import { stripMarkers } from './markers';
 // Render the canvas DOM to a PNG at native resolution. Editor-only overlays
 // (selection outlines, QA outlines, guides, safe-area) are switched off for the capture.
 export async function renderNodeToPng(node: HTMLElement, w: number, h: number, pixelRatio = 1): Promise<string> {
-  const { toPng } = await import('html-to-image');
+  const { toPng, getFontEmbedCSS } = await import('html-to-image');
   node.classList.add('exporting');
   try {
     await document.fonts?.ready;
-    return await toPng(node, {
+    const options = {
       width: w,
       height: h,
       pixelRatio, // 2 = 2160px wide: sharper text, Instagram downsizes it to 1080
       cacheBust: false,
       style: { transform: 'none', margin: '0', boxShadow: 'none', border: 'none' },
-      filter: (n) => !(n instanceof HTMLElement && (n.dataset?.editorOnly !== undefined || n.dataset?.placeholder === 'true')),
-    });
+      filter: (n: Node) => !(n instanceof HTMLElement && (n.dataset?.editorOnly !== undefined || n.dataset?.placeholder === 'true')),
+    };
+    // html-to-image only warns when a font file cannot be fetched and then draws the PNG in a fallback font
+    // (and remembers the failure until the page reloads). Check the embedded fonts first and stop instead.
+    const fontEmbedCSS = await getFontEmbedCSS(node, options);
+    const broken = brokenFontFaces(fontEmbedCSS);
+    if (broken.length) throw new Error(tr('The font “{f}” could not be loaded, so the PNG would use another font. Reload the page and export again.', { f: broken.join('”, “') }));
+    return await toPng(node, { ...options, fontEmbedCSS });
   } finally {
     node.classList.remove('exporting');
   }
+}
+
+/** Families whose @font-face did not embed as a real font file (empty url(), or an error page saved as the font). */
+export function brokenFontFaces(css: string): string[] {
+  const out = new Set<string>();
+  for (const [face] of css.matchAll(/@font-face\s*{[^}]*}/g)) {
+    const family = /font-family:\s*([^;]+);/.exec(face)?.[1].trim().replace(/^["']|["']$/g, '') ?? '?';
+    const urls = [...face.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g)].map((m) => m[2]);
+    const ok = (u: string) => /^data:[^,]*,./.test(u) && !/^data:(text\/|application\/json)/i.test(u);
+    if (!urls.length || !urls.some(ok)) out.add(family);
+  }
+  return [...out];
 }
 
 export function downloadDataUrl(dataUrl: string, filename: string) {
