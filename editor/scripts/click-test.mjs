@@ -896,8 +896,10 @@ await fetch(`${STUDIO_URL}/api/content`, { method: 'DELETE', headers: { 'Content
     if (method === 'getUpdates') { if (queue.length) return reply(queue.splice(0)); return setTimeout(() => reply(queue.splice(0)), 500); }
     sent.push({ method, body }); reply({});
   });
-  await new Promise((r) => fake.listen(8799, r));
-  const bot = spawn(process.execPath, [path.join(ROOT, 'scripts/telegram-bot.mjs')], { env: { ...process.env, TELEGRAM_BOT_TOKEN: '123456789:TESTfakeTokenForTheStandInServer000', TELEGRAM_ALLOWED_USER_IDS: '42', TELEGRAM_API_BASE: 'http://localhost:8799' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  // port 0 = any free port, so several worktrees can run this test at the same time; the bot is pointed at the studio under test (PORT), never a fixed one
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  const fakePort = fake.address().port;
+  const bot = spawn(process.execPath, [path.join(ROOT, 'scripts/telegram-bot.mjs')], { env: { ...process.env, PORT: new URL(STUDIO_URL).port || '80', TELEGRAM_BOT_TOKEN: '123456789:TESTfakeTokenForTheStandInServer000', TELEGRAM_ALLOWED_USER_IDS: '42', TELEGRAM_API_BASE: `http://127.0.0.1:${fakePort}` }, stdio: ['ignore', 'pipe', 'pipe'] });
   let botLog = ''; bot.stdout.on('data', (d) => (botLog += d)); bot.stderr.on('data', (d) => (botLog += d));
   const docs = () => sent.filter((x) => x.method === 'sendDocument');
   const texts = () => sent.filter((x) => x.method === 'sendMessage').map((x) => JSON.parse(x.body));
