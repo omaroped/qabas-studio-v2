@@ -122,6 +122,93 @@ check('Arc text is drawn on an SVG textPath and keeps its joining', !!arcInfo &&
 await S(() => window.__studio.getState().undo()); await settle(600);
 check('Undo removes the arc headline', !(await el('trackc-arc')));
 
+// ── 3. Multi-select + align, arrow keys move the group ───────────────
+const box = (id, x, y, w, text) => S(({ v, id, x, y, w, text }) => window.__studio.getState().addElement({ ...v, id, type: 'headline', text, x, y, width: w, height: 10, fontSize: 48, fontSizeAuto: false, baytLayout: undefined, zIndex: 80, tashkeelColor: undefined, arc: undefined }), { v: verse, id, x, y, w, text });
+await box('trackc-a', 30, 40, 30, 'أَلِف'); await box('trackc-b', 66, 62, 20, 'بَاء'); await settle(1200);
+await p.locator('[data-el-id="trackc-a"]').click();
+await p.locator('[data-el-id="trackc-b"]').click({ modifiers: ['Shift'] }); await settle(400);
+const group = await S(() => { const s = window.__studio.getState(); return { primary: s.selectedElementId, ids: s.selectedElementIds }; });
+check('Shift+click selects two elements', group.ids.length === 2 && group.ids.includes('trackc-a') && group.ids.includes('trackc-b'), JSON.stringify(group));
+await p.locator('[data-el-id="trackc-b"]').click({ button: 'right' }); await settle(300);
+await p.getByTestId('ctx-align-center').click(); await settle(600);
+let [a, bb] = [await el('trackc-a'), await el('trackc-b')];
+await p.locator('.studio-canvas').screenshot({ path: path.join(SHOTS, '08-multi-select-aligned-centre.png') });
+check('Align centre (context menu) gives equal centres', Math.abs(a.x - bb.x) < 0.01 && Math.abs(a.x - 45.5) < 0.01, `x ${a.x} / ${bb.x}`);
+const stillGroup = await S(() => window.__studio.getState().selectedElementIds.length);
+await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await settle(400);
+const [a2, b2] = [await el('trackc-a'), await el('trackc-b')];
+check('Arrow keys move the whole group', stillGroup === 2 && a2.x > a.x && Math.abs((a2.x - a.x) - (b2.x - bb.x)) < 0.01 && a2.y === a.y, `moved ${(a2.x - a.x).toFixed(2)} / ${(b2.x - bb.x).toFixed(2)}`);
+await S(() => { const s = window.__studio.getState(); s.undo(); s.undo(); }); await settle(400);
+[a, bb] = [await el('trackc-a'), await el('trackc-b')];
+const alignedBack = Math.abs(a.x - bb.x) < 0.01;
+await S(() => window.__studio.getState().undo()); await settle(400);
+[a, bb] = [await el('trackc-a'), await el('trackc-b')];
+check('Undo: each arrow press, then the align, one step each', alignedBack && a.x === 30 && bb.x === 66, `x ${a.x} / ${bb.x}`);
+
+// ── 4. Copy / paste style (Ctrl+Alt+C / Ctrl+Alt+V) ───────────────────
+await S(() => window.__studio.getState().updateElement('trackc-a', { color: '#E0115F', strokeWidth: 3, strokeColor: '#FFFFFF', tashkeelColor: '#D4A017', fontSize: 60, shadowX: 4, shadowY: 4, shadowColor: '#1E5BD8' })); await settle(800);
+await p.locator('[data-el-id="trackc-a"]').click(); await settle(200);
+await p.keyboard.press('Control+Alt+KeyC'); await settle(200);
+await p.locator('[data-el-id="trackc-b"]').click(); await settle(200);
+await p.keyboard.press('Control+Alt+KeyV'); await settle(800);
+const pasted = await el('trackc-b');
+check('Paste style copies font size, colours, tashkeel colour and effects — not text or position',
+  pasted.color === '#E0115F' && pasted.strokeWidth === 3 && pasted.tashkeelColor === '#D4A017' && pasted.fontSize === 60 && pasted.shadowColor === '#1E5BD8' && pasted.text === 'بَاء' && pasted.x === 66 && pasted.y === 62,
+  JSON.stringify({ color: pasted.color, strokeWidth: pasted.strokeWidth, tashkeelColor: pasted.tashkeelColor, fontSize: pasted.fontSize, text: pasted.text, x: pasted.x }));
+await p.locator('.studio-canvas').screenshot({ path: path.join(SHOTS, '09-paste-style.png') });
+await S(() => window.__studio.getState().undo()); await settle(500);
+const unpasted = await el('trackc-b');
+check('Undo removes the pasted style', unpasted.color !== '#E0115F' && !unpasted.strokeWidth && unpasted.fontSize === 48);
+// the context-menu route too
+await p.locator('[data-el-id="trackc-b"]').click({ button: 'right' }); await settle(300);
+await p.getByTestId('ctx-paste-style').click(); await settle(500);
+check('Paste style from the context menu', (await el('trackc-b')).color === '#E0115F');
+await S(() => window.__studio.getState().undo()); await settle(400);
+
+// ── 5. Layers panel: drag to reorder, rename, lock/hide visible ───────
+await S(() => window.__studio.getState().setLeftDock('layers')); await settle(600);
+const rows = p.getByTestId('layer-row');
+const order = () => rows.evaluateAll((rs) => rs.map((r) => r.dataset.layerId));
+const before = await order();
+const grip0 = rows.nth(0).getByTestId('layer-grip'), row2 = await rows.nth(2).boundingBox();
+const g = await grip0.boundingBox();
+await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await p.mouse.down();
+await p.mouse.move(g.x + g.width / 2, row2.y + row2.height * 0.8, { steps: 8 }); await p.mouse.up(); await settle(600);
+const after = await order();
+const zs = await S(() => window.__studio.getState().currentPost().elements.map((e) => [e.id, e.zIndex]));
+const zOf = Object.fromEntries(zs);
+check('Drag a layer down two rows: the order and zIndex change', after[2] === before[0] && after[0] === before[1] && zOf[before[0]] < zOf[before[2]], `${before.slice(0, 3).join(',')} → ${after.slice(0, 3).join(',')}`);
+const lockVisible = await rows.nth(1).getByTestId('layer-lock').evaluate((b) => getComputedStyle(b).opacity);
+check('Lock and hide buttons are visible without hovering', Number(lockVisible) >= 0.5, `opacity ${lockVisible}`);
+await S(() => window.__studio.getState().undo()); await settle(500);
+check('Undo puts the layer back', JSON.stringify(await order()) === JSON.stringify(before));
+await rows.nth(0).getByTestId('layer-name').dblclick(); await settle(200);
+await p.getByTestId('layer-name-input').fill('العنوان الكبير'); await p.keyboard.press('Enter'); await settle(500);
+const renamedId = before[0];
+check('Double-click renames a layer', (await el(renamedId)).name === 'العنوان الكبير' && (await rows.nth(0).getByTestId('layer-name').textContent()) === 'العنوان الكبير');
+await p.locator('[data-el-id="trackc-a"]').click();
+await p.locator('[data-layer-id="trackc-b"] [data-testid="layer-name"]').click({ modifiers: ['Shift'] }); await settle(400);
+check('Shift+click in the Layers panel adds to the group; the arrange bar shows', (await S(() => window.__studio.getState().selectedElementIds.length)) === 2 && await p.getByTestId('arrange-bar').isVisible());
+await p.screenshot({ path: path.join(SHOTS, '10-layers-panel-desktop.png') });
+
+// ── 6. Persistence: the new fields survive a reload ───────────────────
+await S(() => window.__studio.getState().updateElement('trackc-a', { arc: 60 })); await settle(3000);
+await p.reload({ waitUntil: 'load' });
+await waitFor(() => S((id) => window.__studio?.getState().posts.some((x) => x.id === id), pid), 20000); await settle(1200);
+await S((id) => window.__studio.getState().selectPost(id), pid); await settle(1200);
+const r1 = await el(renamedId), ra = await el('trackc-a');
+check('After a reload: layer name, tashkeel colour, outline, shadow and arc are kept', r1?.name === 'العنوان الكبير' && ra?.tashkeelColor === '#D4A017' && ra?.strokeWidth === 3 && ra?.shadowColor === '#1E5BD8' && ra?.arc === 60,
+  JSON.stringify({ name: r1?.name, tashkeelColor: ra?.tashkeelColor, strokeWidth: ra?.strokeWidth, arc: ra?.arc }));
+
+// ── 7. Screenshots: effects panel (desktop) and phone ──────────────────
+await p.locator('[data-el-id="trackc-a"]').click(); await settle(400);
+if (await p.getByTestId('text-effects-toggle').isVisible()) { await p.getByTestId('text-effects-toggle').click(); await settle(400); }
+await p.getByTestId('text-effects').scrollIntoViewIfNeeded().catch((e) => console.log('effects panel not scrollable:', e.message));
+await p.screenshot({ path: path.join(SHOTS, '11-text-effects-desktop.png') });
+await p.setViewportSize({ width: 375, height: 812 }); await settle(1500);
+await p.screenshot({ path: path.join(SHOTS, '12-phone-375.png') });
+await p.setViewportSize({ width: 1440, height: 900 }); await settle(800);
+
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 await tidy();
 fs.writeFileSync(path.join(SHOTS, 'results.json'), JSON.stringify(results, null, 2));

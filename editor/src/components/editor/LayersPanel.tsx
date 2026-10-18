@@ -1,14 +1,15 @@
 'use client';
 
 import { tr } from '@/lib/i18n';
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
-import { useEditorStore } from '@/lib/editor/store';
+import { useEditorStore, selectedIds } from '@/lib/editor/store';
+import { ArrangeBar } from './Arrange';
 import { AnyElement } from '@/lib/editor/types';
 import {
   Lock, Unlock, Eye, EyeOff, Copy, Trash2, ArrowUp, ArrowDown,
-  Type, Image as ImageIcon, Minus, MoreHorizontal, Circle,
+  Type, Image as ImageIcon, Minus, MoreHorizontal, Circle, GripVertical,
 } from 'lucide-react';
 
 const TYPE_ICON: Record<string, React.ReactNode> = {
@@ -26,6 +27,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
 };
 
 function elementLabel(el: AnyElement): string {
+  if (el.name?.trim()) return el.name.trim();
   const t = (el as any).text || '';
   const preview = t.replace(/==|\*{1,2}|\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 28);
   return preview || tr(el.type);
@@ -41,6 +43,19 @@ export const LayersPanel: React.FC = () => {
   const removeElement = useEditorStore((s) => s.removeElement);
   const moveElementForward = useEditorStore((s) => s.moveElementForward);
   const moveElementBackward = useEditorStore((s) => s.moveElementBackward);
+  const updateElement = useEditorStore((s) => s.updateElement);
+  const setSelection = useEditorStore((s) => s.setSelection);
+  const reorderLayer = useEditorStore((s) => s.reorderLayer);
+  const group = useEditorStore((s) => selectedIds(s).join(' '));
+  const [renaming, setRenaming] = useState<string | null>(null);
+  // drag a row by its grip (pointer events, so it works with a finger too): `drop` = the gap it would land in
+  const [drag, setDrag] = useState<{ id: string; drop: number } | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const dropIndexAt = (clientY: number) => {
+    const rows = [...(listRef.current?.querySelectorAll<HTMLElement>('[data-testid="layer-row"]') ?? [])];
+    const i = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return clientY < b.top + b.height / 2; });
+    return i < 0 ? rows.length : i;
+  };
 
   if (!post) return <div className="p-4 text-xs text-[var(--studio-muted)]">{tr('No post selected.')}</div>;
 
@@ -52,21 +67,59 @@ export const LayersPanel: React.FC = () => {
       <div className="px-3 py-2.5 border-b border-[var(--studio-border)] flex items-center justify-between">
         <div>
           <div className="text-sm font-semibold">{tr('Layers')}</div>
-          <div className="text-[10px] text-[var(--studio-muted)]">{post.elements.length} element(s) · top = front</div>
+          <div className="text-[10px] text-[var(--studio-muted)]">{post.elements.length} element(s) · top = front · {tr('Shift+click to select several')}</div>
         </div>
       </div>
+      <ArrangeBar />
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
-        <div className="p-2 space-y-1">
-          {layers.map((el) => {
+        <div ref={listRef} className="p-2 space-y-1">
+          {layers.map((el, index) => {
             const sel = selectedElementId === el.id;
+            const inGroup = !sel && group.split(' ').includes(el.id);
             return (
               <div
                 key={el.id}
-                className={`group flex items-center gap-1.5 px-2 py-1.5 rounded-md cursor-pointer ${sel ? 'bg-black text-white' : 'hover:bg-black/[0.04]'} ${el.hidden ? 'opacity-50' : ''}`}
-                onClick={() => selectElement(el.id)}
+                data-testid="layer-row"
+                data-layer-id={el.id}
+                className={`group relative flex items-center gap-1.5 px-2 py-1.5 rounded-md cursor-pointer select-none ${sel ? 'bg-black text-white' : inGroup ? 'bg-blue-500/15' : 'hover:bg-black/[0.04]'} ${el.hidden ? 'opacity-50' : ''} ${drag?.id === el.id ? 'opacity-40' : ''}`}
+                onClick={(e) => (e.shiftKey ? selectElement(el.id) : setSelection([el.id], el.id))}
               >
+                {drag && drag.drop === index && drag.id !== el.id && <div className="absolute -top-[3px] inset-x-1 h-0.5 rounded bg-blue-500" />}
+                {drag && index === layers.length - 1 && drag.drop === layers.length && <div className="absolute -bottom-[3px] inset-x-1 h-0.5 rounded bg-blue-500" />}
+                <span
+                  data-testid="layer-grip"
+                  title={tr('Drag to change the order')}
+                  className={`cursor-grab active:cursor-grabbing touch-none -ms-1 ${sel ? 'text-white/70' : 'text-[var(--studio-muted)]'}`}
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); setDrag({ id: el.id, drop: index }); }}
+                  onPointerMove={(e) => { if (drag?.id === el.id) setDrag({ id: el.id, drop: dropIndexAt(e.clientY) }); }}
+                  onPointerUp={(e) => {
+                    if (drag?.id !== el.id) return;
+                    const drop = dropIndexAt(e.clientY);
+                    setDrag(null);
+                    // the gap index counts this row too: dropping below itself moves one less
+                    const to = drop > index ? drop - 1 : drop;
+                    if (to !== index) reorderLayer(el.id, to);
+                  }}
+                  onPointerCancel={() => setDrag(null)}
+                ><GripVertical className="h-3.5 w-3.5" /></span>
                 <span className={sel ? 'text-white' : 'text-[var(--studio-muted)]'}>{TYPE_ICON[el.type] || <Type className="h-3.5 w-3.5" />}</span>
-                <span className={`flex-1 truncate text-xs ${sel ? 'text-white' : 'text-neutral-800'}`} dir="rtl">{elementLabel(el)}</span>
+                {renaming === el.id ? (
+                  <input
+                    data-testid="layer-name-input"
+                    autoFocus
+                    defaultValue={el.name ?? ''}
+                    placeholder={elementLabel({ ...el, name: undefined })}
+                    dir="auto"
+                    className="flex-1 min-w-0 text-xs bg-white text-neutral-900 rounded px-1 py-0.5 outline-none ring-1 ring-blue-500"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') setRenaming(null); }}
+                    onBlur={(e) => { if (renaming === el.id) updateElement(el.id, { name: e.currentTarget.value.trim() || undefined }); setRenaming(null); }}
+                  />
+                ) : (
+                  <span data-testid="layer-name" title={tr('Double-click to rename')} onDoubleClick={(e) => { e.stopPropagation(); setRenaming(el.id); }}
+                    className={`flex-1 truncate text-xs ${sel ? 'text-white' : 'text-neutral-800'}`} dir="rtl">{elementLabel(el)}</span>
+                )}
                 <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                   <button
                     onClick={(e) => { e.stopPropagation(); moveElementForward(el.id); }}
@@ -85,13 +138,15 @@ export const LayersPanel: React.FC = () => {
                   title={tr('Duplicate')}
                 ><Copy className="h-3 w-3" /></button>
                 <button
+                  data-testid="layer-hide"
                   onClick={(e) => { e.stopPropagation(); toggleHidden(el.id); }}
-                  className={`p-1 rounded hover:bg-white/10 ${el.hidden ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
+                  className={`p-1 rounded hover:bg-white/10 ${el.hidden ? 'opacity-100' : 'opacity-50 hover:opacity-100'} ${sel ? 'text-white' : 'text-[var(--studio-muted)]'}`}
                   title={el.hidden ? 'Show' : 'Hide'}
                 >{el.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}</button>
                 <button
+                  data-testid="layer-lock"
                   onClick={(e) => { e.stopPropagation(); toggleLock(el.id); }}
-                  className={`p-1 rounded hover:bg-white/10 ${el.locked ? 'opacity-100 text-amber-500' : 'opacity-0 group-hover:opacity-100'} ${sel && !el.locked ? 'text-white' : ''}`}
+                  className={`p-1 rounded hover:bg-white/10 ${el.locked ? 'opacity-100 text-amber-500' : 'opacity-50 hover:opacity-100'} ${sel && !el.locked ? 'text-white' : !el.locked ? 'text-[var(--studio-muted)]' : ''}`}
                   title={el.locked ? 'Unlock' : 'Lock'}
                 >{el.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}</button>
                 <button

@@ -242,6 +242,15 @@ function textShadow(el: TextElement, palette: Palette, fs: number): string | und
 // text-shadow has the same syntax as drop-shadow() for a single shadow
 const dropShadow = (textShadowValue: unknown) => (textShadowValue ? `drop-shadow(${textShadowValue})` : undefined);
 
+let measureCtx: CanvasRenderingContext2D | null = null;
+/** Width of one shaped line in px (the browser shapes it, as on the canvas). */
+function measureLine(text: string, font: string): number {
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  if (!measureCtx) return 0;
+  measureCtx.font = font;
+  return measureCtx.measureText(text).width;
+}
+
 export const isArcType = (el: AnyElement) => el.type === 'headline' || el.type === 'label';
 
 // Arc text: one line on a circular arc, drawn by the browser with SVG <textPath>, so the whole word is shaped at once
@@ -250,11 +259,16 @@ const ArcText: React.FC<{ el: TextElement; style: React.CSSProperties; fontSizeP
   const W = (el.width / 100) * canvasW, H = (el.height / 100) * canvasH;
   const deg = Math.max(-180, Math.min(180, el.arc ?? 0)), t = (Math.abs(deg) * Math.PI) / 180;
   const R = W / 2 / Math.sin(t / 2), sag = R * (1 - Math.cos(t / 2)); // sag: how far the middle bulges
-  // centre the whole line (ascent ≈ 0.8em above the baseline, descent ≈ 0.3em below) in the box
-  const up = deg > 0, base = (H + (up ? sag : -sag) + 0.5 * fontSizePx) / 2;
-  const d = `M 0 ${base} A ${R} ${R} 0 0 ${up ? 1 : 0} ${W} ${base}`;
   const id = `arc-${el.id}`;
   const { textShadow: shadow, WebkitTextStroke: stroke, ...rest } = style as React.CSSProperties & { WebkitTextStroke?: string };
+  const text = stripMarkers(el.text).replace(/\s*\n\s*/g, ' ');
+  // the text covers only the middle of the arc: its ends drop by `drop` below the apex (canvas measureText shapes the Arabic too)
+  const L = measureLine(text, `${rest.fontStyle ?? 'normal'} ${rest.fontWeight ?? 400} ${fontSizePx}px ${rest.fontFamily}`);
+  const drop = R * (1 - Math.cos(Math.min(t / 2, L / 2 / R)));
+  // centre the ink (ascent ≈ 0.8em above the baseline, descent ≈ 0.3em below, plus the drop) in the box; apex = baseline at the middle
+  const up = deg > 0, apex = up ? H / 2 - drop / 2 + 0.25 * fontSizePx : H / 2 + drop / 2 + 0.25 * fontSizePx;
+  const base = up ? apex + sag : apex - sag;
+  const d = `M 0 ${base} A ${R} ${R} 0 0 ${up ? 1 : 0} ${W} ${base}`;
   const [sw, ...sc] = String(stroke ?? '').split(' ');
   return (
     <div style={{ ...boxStyle, overflow: 'visible' }} data-arc>
@@ -262,7 +276,7 @@ const ArcText: React.FC<{ el: TextElement; style: React.CSSProperties; fontSizeP
         <defs><path id={id} d={d} fill="none" /></defs>
         <text style={{ ...rest, fontSize: `${fontSizePx}px`, width: undefined, overflowWrap: undefined, unicodeBidi: undefined, textAlign: undefined, textAlignLast: undefined }}
           fill={String(style.color)} {...(stroke ? { stroke: sc.join(' '), strokeWidth: parseFloat(sw), paintOrder: 'stroke fill', strokeLinejoin: 'round' as const } : {})}>
-          <textPath href={`#${id}`} startOffset="50%" textAnchor="middle">{stripMarkers(el.text).replace(/\s*\n\s*/g, ' ')}</textPath>
+          <textPath href={`#${id}`} startOffset="50%" textAnchor="middle">{text}</textPath>
         </text>
       </svg>
     </div>

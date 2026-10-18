@@ -14,6 +14,7 @@ import { withLook } from '../styles/look';
 import { recolorElements } from '../styles/recolor';
 import { useFonts, familyName } from './fonts';
 import { stripMarkers } from './markers';
+import { alignElements, distributeElements, copyStyleOf, pasteStyleOnto, reorderLayers, AlignMode, DistributeAxis, CopiedStyle } from './arrange';
 import { useTaste, orderFavorites } from './taste';
 
 import { applyQuoteToPost, QuoteItem, ScholarInfo } from './quotes';
@@ -28,6 +29,9 @@ interface EditorState {
 
   // selection & view
   selectedElementId: string | null;
+  // multi-select (Shift+click): every selected element, the primary one (selectedElementId) included.
+  // Read it with selectedIds(state): a list that does not contain the primary is stale and means "just the primary".
+  selectedElementIds: string[];
   leftDock: LeftDock;
   leftDockOpen: boolean;
   zoomMode: ZoomMode;
@@ -44,6 +48,7 @@ interface EditorState {
 
   // clipboard (element copy/paste)
   clipboard: AnyElement | null;
+  styleClipboard: CopiedStyle | null; // copy style / paste style
 
   // context menu (right-click on canvas element)
   contextMenu: { elementId: string; x: number; y: number } | null;
@@ -103,6 +108,12 @@ interface EditorState {
   copyElement: (id: string) => void;
   pasteElement: () => void;
   setContextMenu: (m: { elementId: string; x: number; y: number } | null) => void;
+  setSelection: (ids: string[], primary?: string) => void;
+  alignSelected: (mode: AlignMode) => void;
+  distributeSelected: (axis: DistributeAxis) => void;
+  copyStyle: (id: string) => void;
+  pasteStyle: () => void;
+  reorderLayer: (id: string, toIndex: number) => void;
 
   undo: () => void;
   redo: () => void;
@@ -214,6 +225,8 @@ export const useEditorStore = create<EditorState>()(
       focusMode: false,
       toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
       clipboard: null,
+      styleClipboard: null,
+      selectedElementIds: [],
       activePresetId: null,
       showProfileGrid: false,
       contextMenu: null,
@@ -284,7 +297,18 @@ export const useEditorStore = create<EditorState>()(
       setZoomMode: (z) => set({ zoomMode: z }),
       setShowSafeArea: (b) => set({ showSafeArea: b }),
       setShowShortcuts: (b) => set({ showShortcuts: b }),
-      selectElement: (id) => set({ selectedElementId: id }),
+      selectElement: (id) => {
+        // Shift+click (canvas or Layers) adds / removes; a plain click on a member of the group keeps the group
+        // (so it can be dragged together) and becomes the primary — releasing without a drag selects only it.
+        const s = get(), ids = selectedIds(s);
+        if (id && pointer.shift && s.selectedElementId) {
+          const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+          set({ selectedElementIds: next, selectedElementId: next.includes(id) ? id : next[next.length - 1] ?? null });
+        } else if (id && pointer.inEvent && ids.length > 1 && ids.includes(id)) {
+          if (pointer.down) pointer.collapseTo = id; // left button only: a right-click keeps the group for the menu
+          set({ selectedElementId: id });
+        } else set({ selectedElementId: id, selectedElementIds: id ? [id] : [] });
+      },
 
       useQuote: (quote, scholar) => {
         const post = get().currentPost();
@@ -422,7 +446,9 @@ export const useEditorStore = create<EditorState>()(
         if (!dxPct && !dyPct) return;
         const post = get().currentPost();
         if (!post) return;
-        const next = { ...post, elements: post.elements.map((e) => (e.id === id ? { ...e, x: Math.max(0, Math.min(100, e.x + dxPct)), y: Math.max(0, Math.min(100, e.y + dyPct)) } : e)) };
+        pointer.collapseTo = null; // a drag keeps the group selected
+        const group = movingIds(get(), id);
+        const next = { ...post, elements: post.elements.map((e) => (group.includes(e.id) ? { ...e, x: Math.max(0, Math.min(100, e.x + dxPct)), y: Math.max(0, Math.min(100, e.y + dyPct)) } : e)) };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)) }));
       },
       commitDrag: (preDragPost) => {
@@ -435,8 +461,8 @@ export const useEditorStore = create<EditorState>()(
       nudgeElement: (id, dxPct, dyPct) => {
         const post = get().currentPost();
         if (!post) return;
-        const prev = snapshot(post);
-        const next = { ...post, elements: post.elements.map((e) => (e.id === id ? { ...e, x: Math.max(0, Math.min(100, e.x + dxPct)), y: Math.max(0, Math.min(100, e.y + dyPct)) } : e)) };
+        const prev = snapshot(post), group = movingIds(get(), id);
+        const next = { ...post, elements: post.elements.map((e) => (group.includes(e.id) ? { ...e, x: Math.max(0, Math.min(100, e.x + dxPct)), y: Math.max(0, Math.min(100, e.y + dyPct)) } : e)) };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
       },
       addElement: (el) => {
@@ -537,6 +563,22 @@ export const useEditorStore = create<EditorState>()(
         get().addElement(copy);
       },
       setContextMenu: (m) => set({ contextMenu: m }),
+      setSelection: (ids, primary) => {
+        const post = get().currentPost();
+        const valid = ids.filter((id) => post?.elements.some((e) => e.id === id));
+        set({ selectedElementIds: valid, selectedElementId: primary && valid.includes(primary) ? primary : valid[valid.length - 1] ?? null });
+      },
+      alignSelected: (mode) => { const post = get().currentPost(); if (post) commitElements(post, alignElements(post.elements, selectedIds(get()), mode)); },
+      distributeSelected: (axis) => { const post = get().currentPost(); if (post) commitElements(post, distributeElements(post.elements, selectedIds(get()), axis)); },
+      copyStyle: (id) => {
+        const el = get().currentPost()?.elements.find((e) => e.id === id);
+        if (el) set({ styleClipboard: copyStyleOf(el) });
+      },
+      pasteStyle: () => {
+        const post = get().currentPost(), style = get().styleClipboard;
+        if (post && style) commitElements(post, pasteStyleOnto(post.elements, selectedIds(get()), style));
+      },
+      reorderLayer: (id, toIndex) => { const post = get().currentPost(); if (post) commitElements(post, reorderLayers(post.elements, id, toIndex)); },
 
       undo: () => {
         const post = get().currentPost();
@@ -616,6 +658,40 @@ export async function ensureBootstrap() {
   } else if (!s.currentPostId || !s.posts.find((p) => p.id === s.currentPostId)) {
     s.selectPost(s.posts[0].id);
   }
+}
+
+/** The selected element ids (Shift+click group), primary included; [] when nothing is selected. */
+export function selectedIds(s: Pick<EditorState, 'selectedElementId' | 'selectedElementIds' | 'currentPost'>): string[] {
+  if (!s.selectedElementId) return [];
+  const ids = s.selectedElementIds.includes(s.selectedElementId) ? s.selectedElementIds : [s.selectedElementId];
+  const post = s.currentPost();
+  return ids.filter((id) => post?.elements.some((e) => e.id === id));
+}
+/** Dragging / nudging one element of the group moves every unlocked member; any other element moves alone. */
+function movingIds(s: EditorState, id: string): string[] {
+  const ids = selectedIds(s);
+  if (!ids.includes(id)) return [id];
+  const post = s.currentPost();
+  return ids.filter((x) => x === id || !post?.elements.find((e) => e.id === x)?.locked);
+}
+/** Replace the open post's elements as ONE undo step (nothing happens when nothing changed). */
+function commitElements(post: Post, elements: AnyElement[]) {
+  if (elements.every((e, i) => e === post.elements[i])) return;
+  const prev = snapshot(post), next = { ...post, elements };
+  useEditorStore.setState((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
+}
+// Shift is read from the pointer event that leads to selectElement (the canvas and Layers rows call it from pointerdown/click).
+const pointer = { shift: false, inEvent: false, down: false, collapseTo: null as string | null, x: 0, y: 0 };
+if (typeof window !== 'undefined') {
+  const mark = (e: PointerEvent | MouseEvent) => { pointer.shift = e.shiftKey; pointer.inEvent = true; setTimeout(() => { pointer.shift = false; pointer.inEvent = false; }, 0); };
+  window.addEventListener('pointerdown', (e) => { mark(e); pointer.down = e.button === 0; pointer.collapseTo = null; pointer.x = e.clientX; pointer.y = e.clientY; setTimeout(() => { pointer.down = false; }, 0); }, true);
+  window.addEventListener('click', mark, true);
+  window.addEventListener('contextmenu', mark, true);
+  window.addEventListener('pointerup', (e) => {
+    const id = pointer.collapseTo;
+    pointer.collapseTo = null;
+    if (id && Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) < 3 && useEditorStore.getState().selectedElementId === id) useEditorStore.setState({ selectedElementIds: [id] });
+  }, true);
 }
 
 // Exposed for automated click-tests (read-only use).

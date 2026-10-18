@@ -25,6 +25,9 @@ export function validatePost(value: unknown, id?: string): asserts value is Post
     // Every numeric option must stay finite, including optional image and typography settings.
     for (const v of Object.values(el)) if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`Element ${el.id}: invalid number.`);
     if (TEXT.has(String(el.type)) && (typeof el.text !== 'string' || typeof el.fontFamily !== 'string' || !finite(el.fontSize))) throw new Error(`Element ${el.id}: invalid text settings.`);
+    // Track C: optional name, tashkeel colour, outline/shadow colours are text; arc is degrees
+    for (const key of ['name', 'tashkeelColor', 'strokeColor', 'shadowColor']) if (el[key] !== undefined && typeof el[key] !== 'string') throw new Error(`Element ${el.id}: ${key} must be text.`);
+    for (const key of ['strokeWidth', 'shadowBlur', 'shadowX', 'shadowY', 'arc']) if (el[key] !== undefined && !finite(el[key])) throw new Error(`Element ${el.id}: ${key} must be a number.`);
     if (el.type === 'image' && typeof el.src !== 'string') throw new Error(`Element ${el.id}: invalid image source.`);
     if (el.type === 'dots' && (!Number.isInteger(el.count) || (el.count as number) < 0 || (el.count as number) > 100)) throw new Error('Dots count must be between 0 and 100.');
   }
