@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import { loadConfig, ensureDir } from './config';
 import type { ContentPost } from '../content/content';
 
@@ -12,11 +13,18 @@ const dir = () => ensureDir(path.join(loadConfig().dataDir, 'content'));
 const libFile = () => path.join(dir(), 'library.json');
 const reviewFile = () => path.join(dir(), 'review.json');
 
+/** No file yet = fallback. A broken file throws, so the next write cannot replace the library with an empty one. */
 function readJson<T>(file: string, fallback: T): T {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')) as T; } catch { return fallback; }
+  let text: string;
+  try { text = fs.readFileSync(file, 'utf8'); }
+  catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return fallback;
+    throw e;
+  }
+  return JSON.parse(text) as T;
 }
 function writeJson(file: string, data: unknown) {
-  const tmp = file + '.tmp';
+  const tmp = `${file}.${randomUUID()}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
   fs.renameSync(tmp, file); // atomic
 }
