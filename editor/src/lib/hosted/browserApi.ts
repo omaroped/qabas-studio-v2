@@ -68,11 +68,6 @@ async function route(req: Request, path: string): Promise<Response> {
   let mm: RegExpMatchArray | null;
 
   if (path === '/api/posts' && m === 'GET') return json({ posts: (await idbAll<Post>('posts')).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0)) });
-  if ((mm = path.match(/^\/api\/posts\/([^/]+)\/beacon$/)) && m === 'POST') {
-    const post = JSON.parse(await req.text());
-    await savePost(decodeURIComponent(mm[1]), post, post.revision ?? 0);
-    return new Response('ok');
-  }
   if ((mm = path.match(/^\/api\/posts\/([^/]+)$/))) {
     const id = decodeURIComponent(mm[1]);
     if (m === 'PUT') return json({ ok: true, ...(await savePost(id, await body(), revisionHeader(req))) });
