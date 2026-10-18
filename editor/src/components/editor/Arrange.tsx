@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { tr } from '@/lib/i18n';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { AlignMode, DistributeAxis } from '@/lib/editor/arrange';
@@ -11,8 +10,7 @@ import {
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter,
 } from 'lucide-react';
 
-// Align / distribute buttons (context menu + Layers panel), the outline around the other selected elements,
-// and the copy-style / paste-style keys (Ctrl+Alt+C / Ctrl+Alt+V).
+// Align / distribute buttons (context menu + Layers panel) and the copy-style / paste-style keys (Ctrl+Alt+C / Ctrl+Alt+V).
 
 const I = 'h-3.5 w-3.5';
 export const ALIGN: { mode: AlignMode; label: string; icon: React.ReactNode }[] = [
@@ -45,11 +43,8 @@ export const ArrangeBar: React.FC = () => {
   );
 };
 
-/** Dashed outlines on the selected elements that are not the primary one (editor only, never exported) + style keys. */
+/** The group keys: arrows move the group after a panel click, copy-style / paste-style. */
 export const MultiSelectLayer: React.FC = () => {
-  const post = useEditorStore((s) => s.currentPost());
-  const ids = useEditorStore((s) => selectedIds(s).join(' '));
-  const primary = useEditorStore((s) => s.selectedElementId);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -78,17 +73,5 @@ export const MultiSelectLayer: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
-  const list = ids ? ids.split(' ') : [];
-  if (!post || list.length < 2) return null; // a group only exists after clicks, so the canvas is on the page by now
-  const canvas = document.querySelector('.studio-canvas');
-  if (!canvas) return null;
-  return createPortal(
-    <>
-      {post.elements.filter((e) => list.includes(e.id) && e.id !== primary).map((e) => (
-        <div key={e.id} data-editor-only data-testid="multi-select-outline" className="absolute pointer-events-none border-2 border-dashed border-blue-500/80"
-          style={{ left: `${e.x - e.width / 2}%`, top: `${e.y - e.height / 2}%`, width: `${e.width}%`, height: `${Math.max(e.height, 0.5)}%`, transform: `rotate(${e.rotation}deg)`, zIndex: 9998 }} />
-      ))}
-    </>,
-    canvas,
-  );
+  return null; // the group outlines are drawn in the canvas overlay (SelectionOverlay)
 };

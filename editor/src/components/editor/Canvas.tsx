@@ -14,9 +14,15 @@ import { useCanvasZoom, gesture, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi
 import { Gap } from '@/lib/editor/gaps';
 import { elementsInMarquee, Marquee } from '@/lib/editor/marquee';
 import { selectedIds } from '@/lib/editor/store';
+import { SelectionOverlay } from './SelectionHandles';
 
 /** Snap guides plus the distance labels shown while dragging. */
 export type CanvasGuides = Guides & { gaps?: Gap[] };
+/** Stacking order, in one place. Inside the canvas the elements use their own zIndex (the layer order; it can be
+ *  negative). Everything the editor draws over them — selection frame, handles, group outlines, snap guides,
+ *  distance labels, box-select, safe area — lives in ONE overlay above all of them, in that DOM order.
+ *  The context menu floats over the whole page. */
+export const Z = { overlay: 1_000_000, menu: 10_000 } as const;
 const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // a pointer-down on the paper or the grey workspace around it (not on an element)
 // Empty = not on an element, and really inside the workspace: React also bubbles events from portals
@@ -340,38 +346,40 @@ export const Canvas: React.FC = () => {
             />
           ))}
 
-          {/* Profile picture: Instagram shows it as a circle (guide only, never exported) */}
-          {post.format === 'avatar' && (
-            <div data-editor-only data-testid="avatar-circle-guide" className="absolute inset-0 rounded-full border-2 border-dashed border-sky-500/80 pointer-events-none" style={{ zIndex: 9999 }} />
-          )}
-
-          {/* Safe-area overlay */}
-          {showSafeArea && (
-            <>
-              <div data-editor-only className="absolute border border-dashed border-rose-500/70 pointer-events-none" style={{ top: SAFE[post.format].top, bottom: SAFE[post.format].bottom, left: SAFE[post.format].side, right: SAFE[post.format].side }} />
-              <div data-editor-only className="absolute top-2 left-2 text-[18px] text-rose-500/80 font-medium tracking-wide pointer-events-none">SAFE AREA</div>
-            </>
-          )}
-
-          {/* Alignment guides */}
-          {guides?.h.map((y, i) => (
-            <div key={`h${i}`} data-editor-only className="guide-line h" style={{ top: `${y}%` }} />
-          ))}
-          {guides?.v.map((x, i) => (
-            <div key={`v${i}`} data-editor-only className="guide-line v" style={{ left: `${x}%` }} />
-          ))}
-          {/* Box-select rectangle */}
-          {marquee && (
-            <div data-editor-only data-testid="marquee" className="absolute pointer-events-none border border-sky-500 bg-sky-500/10"
-              style={{ left: `${Math.min(marquee.x0, marquee.x1)}%`, top: `${Math.min(marquee.y0, marquee.y1)}%`, width: `${Math.abs(marquee.x1 - marquee.x0)}%`, height: `${Math.abs(marquee.y1 - marquee.y0)}%`, borderWidth: 'calc(1px * var(--ui))', zIndex: 10000 }} />
-          )}
-          {/* Distance to the nearest neighbour / canvas edge, in canvas px */}
-          {guides?.gaps?.map((g, i) => (
-            <div key={`g${i}`} data-editor-only data-testid="guide-gap" className={`guide-gap ${g.axis}`}
-              style={g.axis === 'x' ? { left: `${g.from}%`, width: `${g.to - g.from}%`, top: `${g.at}%` } : { top: `${g.from}%`, height: `${g.to - g.from}%`, left: `${g.at}%` }}>
-              <span>{g.px}</span>
-            </div>
-          ))}
+          {/* Editor-only overlay above every element (see Z): never exported, only the handles take the pointer */}
+          <div data-editor-only data-testid="canvas-overlay" className="canvas-overlay absolute inset-0 pointer-events-none" style={{ zIndex: Z.overlay }}>
+            {/* Profile picture: Instagram shows it as a circle (guide only) */}
+            {post.format === 'avatar' && (
+              <div data-testid="avatar-circle-guide" className="absolute inset-0 rounded-full border-2 border-dashed border-sky-500/80" />
+            )}
+            {showSafeArea && (
+              <>
+                <div className="absolute border border-dashed border-rose-500/70" style={{ top: SAFE[post.format].top, bottom: SAFE[post.format].bottom, left: SAFE[post.format].side, right: SAFE[post.format].side }} />
+                <div className="absolute top-2 left-2 text-[18px] text-rose-500/80 font-medium tracking-wide">SAFE AREA</div>
+              </>
+            )}
+            <SelectionOverlay canvasW={nativeW} canvasH={nativeH} displayW={displayW} displayH={displayH} editingId={editingId}
+              safeSidePct={(SAFE[post.format].side / nativeW) * 100} onGuides={setGuides} />
+            {/* Alignment guides */}
+            {guides?.h.map((y, i) => (
+              <div key={`h${i}`} className="guide-line h" style={{ top: `${y}%` }} />
+            ))}
+            {guides?.v.map((x, i) => (
+              <div key={`v${i}`} className="guide-line v" style={{ left: `${x}%` }} />
+            ))}
+            {/* Distance to the nearest neighbour / canvas edge, in canvas px */}
+            {guides?.gaps?.map((g, i) => (
+              <div key={`g${i}`} data-testid="guide-gap" className={`guide-gap ${g.axis}`}
+                style={g.axis === 'x' ? { left: `${g.from}%`, width: `${g.to - g.from}%`, top: `${g.at}%` } : { top: `${g.from}%`, height: `${g.to - g.from}%`, left: `${g.at}%` }}>
+                <span>{g.px}</span>
+              </div>
+            ))}
+            {/* Box-select rectangle */}
+            {marquee && (
+              <div data-testid="marquee" className="absolute border border-sky-500 bg-sky-500/10"
+                style={{ left: `${Math.min(marquee.x0, marquee.x1)}%`, top: `${Math.min(marquee.y0, marquee.y1)}%`, width: `${Math.abs(marquee.x1 - marquee.x0)}%`, height: `${Math.abs(marquee.y1 - marquee.y0)}%`, borderWidth: 'calc(1px * var(--ui))' }} />
+            )}
+          </div>
         </div>
 
         {/* Zoom badge */}

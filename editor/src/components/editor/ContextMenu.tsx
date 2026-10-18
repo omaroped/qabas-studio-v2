@@ -4,6 +4,7 @@ import { tr } from '@/lib/i18n';
 import React, { useEffect } from 'react';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { ALIGN, DISTRIBUTE, MultiSelectLayer } from './Arrange';
+import { Z } from './Canvas';
 import {
   Paintbrush, PaintbrushVertical, Copy, ClipboardPaste, Trash2, Copy as Duplicate, RotateCcw,
   ArrowUp, ArrowDown, Lock, Unlock, EyeOff, Eye, BringToFront, SendToBack,
@@ -70,8 +71,8 @@ export const ContextMenu: React.FC = () => {
     <>
     <MultiSelectLayer />
     <div
-      className="fixed z-[10000] min-w-[180px] max-h-[calc(100vh-16px)] overflow-y-auto bg-white rounded-md shadow-lg border border-[var(--studio-border)] py-1 text-xs select-none"
-      style={{ left: Math.min(menu.x, window.innerWidth - 200), top: Math.max(8, Math.min(menu.y, window.innerHeight - Math.max(320, height))) }}
+      className="fixed min-w-[180px] max-h-[calc(100vh-16px)] overflow-y-auto bg-white rounded-md shadow-lg border border-[var(--studio-border)] py-1 text-xs select-none"
+      style={{ zIndex: Z.menu, left: Math.min(menu.x, window.innerWidth - 200), top: Math.max(8, Math.min(menu.y, window.innerHeight - Math.max(320, height))) }}
       onPointerDown={(e) => e.stopPropagation()}
     >
       {items.map((it, i) => it.divider ? (

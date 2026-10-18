@@ -176,15 +176,14 @@ body { overflow: hidden; }
 /* Tiny small-caps Latin labels */
 .label-caps { text-transform: uppercase; font-feature-settings: "smcp", "c2sc"; }
 
-/* Selection outline for canvas elements */
-.el-selected { outline: 1.5px solid #4a90e2; outline-offset: 1px; box-shadow: 0 0 0 1px rgba(74,144,226,0.15); }
-.el-hover { outline: 1px dashed rgba(74,144,226,0.5); outline-offset: 0; }
-.canvas-el:hover:not(.el-selected):not([data-editing="true"]) { outline: 1px dashed rgba(74,144,226,0.45); outline-offset: 0; }
+/* Selection frame for canvas elements (drawn in the canvas overlay, over the element) */
+.sel-frame { outline: calc(1.5px * var(--ui, 1)) solid #4a90e2; outline-offset: calc(1px * var(--ui, 1)); box-shadow: 0 0 0 calc(1px * var(--ui, 1)) rgba(74,144,226,0.15); }
+.canvas-el:hover:not(.el-selected):not(.el-editing) { outline: calc(1px * var(--ui, 1)) dashed rgba(74,144,226,0.45); outline-offset: 0; }
 
-/* Alignment guides */
-.guide-line { position: absolute; background: #f43f5e; pointer-events: none; z-index: 9999; box-shadow: 0 0 0 0.5px rgba(255,255,255,0.8); }
-.guide-line.h { height: 1px; left: 0; right: 0; }
-.guide-line.v { width: 1px; top: 0; bottom: 0; }
+/* Alignment guides (in the canvas overlay), 1px on screen at any zoom */
+.guide-line { position: absolute; background: #f43f5e; pointer-events: none; box-shadow: 0 0 0 calc(0.5px * var(--ui, 1)) rgba(255,255,255,0.8); }
+.guide-line.h { height: calc(1px * var(--ui, 1)); left: 0; right: 0; }
+.guide-line.v { width: calc(1px * var(--ui, 1)); top: 0; bottom: 0; }
 
 /* Range input restyle for compact inspector */
 input[type="range"].studio-range { -webkit-appearance: none; height: 4px; background: #e4e4e0; border-radius: 4px; }
@@ -272,10 +271,9 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 
 /* Track B — touch and phone */
 .studio-canvas-workspace { touch-action: none; -webkit-touch-callout: none; }
-.studio-canvas .el-selected { outline-width: calc(1.5px * var(--ui, 1)); outline-offset: calc(1px * var(--ui, 1)); }
 .canvas-el.el-editing { outline: calc(2px * var(--ui, 1)) solid #f59e0b !important; outline-offset: calc(3px * var(--ui, 1)); box-shadow: 0 0 0 calc(6px * var(--ui, 1)) rgba(245, 158, 11, 0.18); }
 .el-editing-label { padding: 0.15em 0.6em; border-radius: 0.4em; background: #f59e0b; color: #1a1a1a; font-family: system-ui, sans-serif; font-weight: 600; line-height: 1.4; white-space: nowrap; pointer-events: none; }
-.guide-gap { position: absolute; pointer-events: none; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+.guide-gap { position: absolute; pointer-events: none; display: flex; align-items: center; justify-content: center; }
 .guide-gap.x { height: 0; border-top: calc(1px * var(--ui, 1)) dashed #f43f5e; }
 .guide-gap.y { width: 0; border-left: calc(1px * var(--ui, 1)) dashed #f43f5e; }
 .guide-gap span { padding: 0 calc(5px * var(--ui, 1)); border-radius: calc(4px * var(--ui, 1)); background: #f43f5e; color: #fff; font: 600 calc(11px * var(--ui, 1)) / 1.5 system-ui, sans-serif; white-space: nowrap; }

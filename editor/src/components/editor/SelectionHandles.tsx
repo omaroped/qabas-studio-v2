@@ -3,7 +3,7 @@
 import { tr } from '@/lib/i18n';
 import React, { useRef } from 'react';
 import { AnyElement } from '@/lib/editor/types';
-import { useEditorStore } from '@/lib/editor/store';
+import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { snapTargets, snapValue, Guides } from '@/lib/editor/snap';
 import { gesture, useCoarsePointer } from '@/lib/editor/touchUi';
 
@@ -52,8 +52,8 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
   const begin = (e: React.PointerEvent, kind: 'resize' | 'rotate', sx = 0, sy = 0) => {
     e.stopPropagation(); e.preventDefault();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    // element centre on screen (for rotation)
-    const node = (e.target as HTMLElement).closest('[data-el-id]') as HTMLElement;
+    // element centre on screen (for rotation): the selection frame sits exactly over the element
+    const node = (e.target as HTMLElement).closest('[data-sel-frame]') as HTMLElement;
     const r = node.getBoundingClientRect();
     drag.current = {
       kind, sx, sy, startX: e.clientX, startY: e.clientY, start: { ...element },
@@ -145,7 +145,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
   const wPx = (element.width / 100) * displayW, hPx = (element.height / 100) * (canvasH * scale);
   const shown = HANDLES.filter((h) => !coarse || ((h.sx !== 0 || hPx >= 3 * TOUCH_HIT) && (h.sy !== 0 || wPx >= 3 * TOUCH_HIT)));
   return (
-    <div data-editor-only style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
       {/* rotate stem + knob above the top edge */}
       <div style={{ position: 'absolute', left: '50%', top: -stem, width: stroke, height: stem, background: '#4a90e2', transform: 'translateX(-50%)' }} />
       <div
@@ -164,5 +164,62 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
         ><span style={dot} /></div>
       ))}
     </div>
+  );
+};
+
+// what the small label above a selected element says (its role when it has one)
+const ROLE_LABEL: Record<string, string> = { quote: 'Main text', ajuz: 'Second hemistich', poet: 'Poet', theme: 'Theme line', heading: 'Heading', body: 'Body', meta: 'Details line',
+  frame: 'Frame', band: 'Band', background: 'Background', brand: 'Brand', 'counter-label': 'Counter label', 'location-label': 'Place & date', 'seal-caption': 'Seal caption', scholar: 'Scholar Name', portrait: 'Portrait' };
+
+/** A box over an element, in canvas %, turned with it (the overlay's frames sit exactly over their elements). */
+export const boxStyle = (e: AnyElement): React.CSSProperties => ({
+  position: 'absolute', left: `${e.x - e.width / 2}%`, top: `${e.y - e.height / 2}%`, width: `${e.width}%`, height: `${Math.max(e.height, 0.5)}%`,
+  transform: `rotate(${e.rotation}deg)`,
+});
+
+interface OverlayProps {
+  canvasW: number; canvasH: number; displayW: number; displayH: number;
+  editingId: string | null;
+  safeSidePct: number;
+  onGuides: (g: Guides | null) => void;
+}
+
+/** The selection, drawn in the canvas overlay above every element: the primary element's frame, label and handles,
+ *  and a dashed outline on the other members of a group. Never covered by a higher element, never faded or
+ *  hidden with the element's own opacity. */
+export const SelectionOverlay: React.FC<OverlayProps> = ({ canvasW, canvasH, displayW, displayH, editingId, safeSidePct, onGuides }) => {
+  const elements = useEditorStore((s) => s.currentPost()?.elements);
+  const primaryId = useEditorStore((s) => s.selectedElementId);
+  const ids = useEditorStore((s) => selectedIds(s).join(' '));
+  const primary = elements?.find((e) => e.id === primaryId);
+  const others = React.useMemo(() => (elements ?? []).filter((e) => e.id !== primaryId), [elements, primaryId]);
+  if (!elements || !primary) return null;
+  const list = ids ? ids.split(' ') : [];
+  const editing = editingId === primary.id;
+  const ui = canvasW / displayW; // one on-screen px in canvas px
+  return (
+    <>
+      {list.length > 1 && elements.filter((e) => list.includes(e.id) && e.id !== primary.id && !e.hidden).map((e) => (
+        <div key={e.id} data-multi-frame={e.id} data-testid="multi-select-outline" className="pointer-events-none border-2 border-dashed border-blue-500/80" style={boxStyle(e)} />
+      ))}
+      {!primary.hidden && (
+        <div data-sel-frame={primary.id} data-testid="selection-frame" className={editing ? undefined : 'sel-frame'} style={{ ...boxStyle(primary), pointerEvents: 'none' }}>
+          {!editing && !primary.locked && (
+            <SelectionHandles element={primary} canvasW={canvasW} canvasH={canvasH} displayW={displayW} displayH={displayH} others={others} safeSidePct={safeSidePct} onGuides={onGuides} />
+          )}
+          {!editing && (
+            <div className="absolute left-0 font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5 whitespace-nowrap" style={{ fontSize: 10 * ui, top: -16 * ui }}>
+              <span>{tr(primary.role && ROLE_LABEL[primary.role] ? ROLE_LABEL[primary.role] : primary.type)}</span>
+              {primary.locked && <span title={tr('Locked')} className="text-amber-600">🔒</span>}
+            </div>
+          )}
+          {editing && (
+            <div data-testid="editing-label" className="el-editing-label absolute left-0 select-none" style={{ fontSize: 10 * ui, bottom: -20 * ui }}>
+              {tr('Editing text')}
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 };

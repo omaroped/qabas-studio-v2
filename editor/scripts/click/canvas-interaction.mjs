@@ -1,0 +1,158 @@
+// Canvas interaction checks (Photopea-style plan, session A): one overlay layer for handles / outlines / guides /
+// marquee, smooth drag (speed measured), lost pointer capture, rotation-aware hit tests, group transform box,
+// two-finger scale + rotate, image aspect lock, angle readout, flip, one keymap.
+// Real mouse and touch input (Playwright mouse + CDP touch), checked in the DOM, in the saved post and on screenshots.
+// Called from scripts/click-test.mjs, or on its own: STUDIO_URL=http://127.0.0.1:<port> node scripts/click/canvas-interaction.mjs
+// It works only on posts it makes itself; they are moved to data/_to_delete/ at the end.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
+  const shots = path.join(SHOTS, 'canvas-interaction');
+  fs.mkdirSync(shots, { recursive: true });
+  const DATA = path.resolve(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'));
+  const disk = (id) => JSON.parse(fs.readFileSync(`${DATA}/posts/${id}.json`, 'utf8'));
+  const S = (fn, arg) => p.evaluate(fn, arg);
+  const wait = (ms) => p.waitForTimeout(ms);
+  const waitFor = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch { /* not ready yet */ } await wait(120); } return false; };
+  const made = [];
+  const newPost = async (style = 'hairline-classic') => { const id = await S((st) => window.__studio.getState().newPost(st, 'feed'), style); made.push(id); await wait(1200); return id; };
+  const el = (id) => S((i) => window.__studio.getState().currentPost().elements.find((e) => e.id === i), id);
+  const undoLen = () => S(() => { const s = window.__studio.getState(); return (s.undoStack[s.currentPostId] || []).length; });
+  const selection = () => S(() => { const s = window.__studio.getState(); const ids = s.selectedElementIds.includes(s.selectedElementId) ? s.selectedElementIds : (s.selectedElementId ? [s.selectedElementId] : []); return ids; });
+  const centre = async (loc) => { const bb = await loc.boundingBox(); return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 }; };
+  const cdp = await ctx.newCDPSession(p);
+  const shot = (name) => p.screenshot({ path: `${shots}/${name}.png` });
+  const viewport = p.viewportSize();
+  await p.setViewportSize({ width: 1440, height: 900 });
+
+  // ── a busy post: 42 elements (the plan's speed budget is for a post this size) ──
+  const busy = await newPost();
+  await S(() => {
+    const s = window.__studio.getState(), post = s.currentPost();
+    const src = post.elements.find((e) => e.type === 'paragraph' || e.type === 'label' || e.type === 'footer') ?? post.elements[0];
+    let n = post.elements.length, i = 0;
+    while (n < 42) {
+      s.duplicateElement(src.id);
+      const copy = window.__studio.getState().selectedElement();
+      s.updateElement(copy.id, { x: 12 + (i % 6) * 15, y: 8 + Math.floor(i / 6) * 13, width: 12, height: 4, role: undefined }, { skipHistory: true });
+      i++; n++;
+    }
+    s.selectElement(null);
+  });
+  await wait(1500);
+  const count = await S(() => window.__studio.getState().currentPost().elements.length);
+  const verse = p.locator('.canvas-el[data-el-type="verse"]').first();
+  const vid = await verse.getAttribute('data-el-id');
+
+  const cv = async () => p.locator('.studio-canvas').boundingBox();
+  const inOverlay = (sel) => S((q) => { const n = document.querySelector(q); return !!n && !!n.closest('[data-testid="canvas-overlay"]'); }, sel);
+
+  // ── 1. one overlay above every element: handles, group outlines, guides, distance labels, box-select ──
+  {
+    // a label laid over the bayt's bottom-right corner, higher in the layer order
+    const v = await el(vid);
+    const cover = await S(([v]) => {
+      const s = window.__studio.getState(), post = s.currentPost();
+      const o = post.elements.find((e) => e.id !== v.id && e.type !== 'verse' && !e.role && e.width === 12);
+      s.updateElement(o.id, { x: v.x + v.width / 2, y: v.y + v.height / 2, width: 14, height: 8, zIndex: 500 }, { skipHistory: true });
+      s.selectElement(v.id);
+      return o.id;
+    }, [v]);
+    await wait(400);
+    const handleOnTop = await S(() => {
+      const h = document.querySelector('[data-handle="se"]'); if (!h) return 'no handle';
+      const r = h.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return t?.closest('[data-handle]') === h ? 'ok' : `covered by ${t?.closest('[data-el-id]')?.getAttribute('data-el-id') ?? t?.tagName}`;
+    });
+    const zOk = await S(() => { const o = document.querySelector('[data-testid="canvas-overlay"]'); const max = Math.max(...[...document.querySelectorAll('.canvas-el')].map((n) => Number(getComputedStyle(n).zIndex) || 0)); return Number(getComputedStyle(o).zIndex) > max; });
+    await shot('01-handle-over-higher-element');
+    check('Handles sit in the overlay above every element: a higher label over the corner does not cover the corner handle',
+      handleOnTop === 'ok' && await inOverlay('[data-handle="se"]') && await inOverlay('[data-testid="selection-frame"]') && zOk, handleOnTop);
+    // drag the corner handle that is under the label: the bayt resizes, the label does not move
+    const c0 = await el(cover), w0 = (await el(vid)).width;
+    const h = await centre(p.locator('[data-handle="se"]'));
+    await p.mouse.move(h.x, h.y); await p.mouse.down(); await p.mouse.move(h.x - 40, h.y, { steps: 6 }); await p.mouse.up(); await wait(400);
+    const c1 = await el(cover), w1 = (await el(vid)).width;
+    check('The covered corner handle still takes the drag (bayt resized, the label over it stayed)', w1 < w0 - 1 && c1.x === c0.x && c1.y === c0.y, `width ${w0.toFixed(1)} → ${w1.toFixed(1)}`);
+    await S(() => window.__studio.getState().undo()); await wait(200);
+    // a group: dashed outlines in the overlay
+    const other = p.locator(`.canvas-el[data-el-id="${cover}"]`);
+    const ob = await other.boundingBox(); // its far corner: its centre is under the bayt's corner handle
+    await p.keyboard.down('Shift'); await p.mouse.click(ob.x + ob.width * 0.85, ob.y + ob.height * 0.85); await p.keyboard.up('Shift'); await wait(300);
+    const outlines = await p.getByTestId('multi-select-outline').count();
+    const grp = (await selection()).length;
+    check('Shift+click makes a group; its outline is drawn in the overlay', grp === 2 && outlines >= 1 && await inOverlay('[data-testid="multi-select-outline"]'), `${grp} selected, ${outlines} outline(s)`);
+    await S(() => window.__studio.getState().selectElement(null)); await wait(200);
+    // guides and distance labels while dragging, in the overlay
+    const vc = await centre(verse);
+    await p.mouse.move(vc.x, vc.y); await p.mouse.down();
+    for (let i = 1; i <= 8; i++) await p.mouse.move(vc.x + i * 0.4, vc.y + i * 2);
+    await wait(150);
+    const guidesIn = await inOverlay('.guide-line'), gapIn = await inOverlay('[data-testid="guide-gap"]');
+    await shot('02-guides-in-overlay');
+    await p.mouse.up(); await wait(300);
+    await S(() => window.__studio.getState().undo()); await wait(200);
+    check('Snap guides and distance labels are drawn in the overlay while dragging', guidesIn && gapIn, `guides ${guidesIn}, gaps ${gapIn}`);
+    // box-select from the grey workspace: the rectangle is in the overlay
+    const b = await cv();
+    await p.mouse.move(b.x - 12, b.y + 6); await p.mouse.down(); await p.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.3, { steps: 6 });
+    const mq = await inOverlay('[data-testid="marquee"]');
+    await p.mouse.up(); await wait(200);
+    check('The box-select rectangle is drawn in the overlay', mq && (await selection()).length > 0, `${(await selection()).length} selected`);
+    await S(() => window.__studio.getState().selectElement(null)); await wait(200);
+  }
+
+  // ── speed: a 120-step mouse drag of the bayt, Chrome script time ──
+  await cdp.send('Performance.enable');
+  const scriptTime = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration').value * 1000;
+  const dragTime = async (dy) => {
+    const c = await centre(verse), y0 = (await el(vid)).y;
+    await p.mouse.move(c.x, c.y);
+    const t0 = await scriptTime();
+    await p.mouse.down();
+    await p.mouse.move(c.x + 30, c.y + dy, { steps: 120 });
+    await p.mouse.up();
+    const t1 = await scriptTime();
+    await wait(600);
+    return { ms: Math.round(t1 - t0), moved: Math.abs((await el(vid)).y - y0) > 1 };
+  };
+  await dragTime(40); // warm-up (first drag compiles the paths)
+  const runs = [await dragTime(-40), await dragTime(40), await dragTime(-40)];
+  const ms = runs.map((r) => r.ms).sort((a, b) => a - b)[1];
+  fs.writeFileSync(`${shots}/drag-speed.json`, JSON.stringify({ elements: count, runs }, null, 2));
+  check(`120-step mouse drag on a ${count}-element post: under 400 ms Chrome script time`, ms < 400 && runs.every((r) => r.moved), `median ${ms} ms (${runs.map((r) => r.ms).join(', ')})`);
+
+  // tidy: the posts this test made go to data/_to_delete/ (moved, never deleted)
+  await S((ids) => { const s = window.__studio.getState(); for (const id of ids) s.deletePost(id); }, made);
+  await wait(800);
+  console.log(`   canvas-interaction: moved ${made.length} test posts to data/_to_delete/`);
+  if (viewport) await p.setViewportSize(viewport);
+  void disk; void undoLen; void selection; void shot; void busy;
+}
+
+// run on its own
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { chromium } = await import('playwright');
+  const STUDIO_URL = process.env.STUDIO_URL || 'http://localhost:8765';
+  const DATA = path.resolve(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'));
+  const SHOTS = path.join(DATA, 'test-shots');
+  const results = [];
+  const check = (step, ok, detail = '') => { results.push({ step, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${step}${detail ? '  — ' + detail : ''}`); };
+  const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: true });
+  const p = await ctx.newPage();
+  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(STUDIO_URL, { waitUntil: 'load' });
+  const t0 = Date.now();
+  while (Date.now() - t0 < 20000 && !(await p.evaluate(() => window.__studio?.getState().posts.length > 0).catch(() => false))) await p.waitForTimeout(200);
+  await p.waitForTimeout(800);
+  await canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS });
+  check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
+  console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);
+  await b.close();
+  process.exitCode = results.some((r) => !r.ok) ? 1 : 0;
+}

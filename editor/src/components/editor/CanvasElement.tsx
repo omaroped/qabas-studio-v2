@@ -1,13 +1,11 @@
 'use client';
 
-import { tr } from '@/lib/i18n';
 import React, { useCallback, useRef } from 'react';
 import { AnyElement } from '@/lib/editor/types';
 import { ElementContent } from './ElementContent';
 import { useEditorStore } from '@/lib/editor/store';
 import { useQA } from '@/lib/editor/qa';
 import { snapTargets, snapBox } from '@/lib/editor/snap';
-import { SelectionHandles } from './SelectionHandles';
 import { stripMarkers } from '@/lib/editor/markers';
 import { gesture, openKeyboardNow } from '@/lib/editor/touchUi';
 import { nearestGaps } from '@/lib/editor/gaps';
@@ -26,10 +24,6 @@ export function isBackdrop(el: AnyElement): boolean {
   if ('text' in el && typeof (el as { text?: unknown }).text === 'string' && ['paragraph', 'headline', 'label', 'footer'].includes(el.type)) return !stripMarkers((el as { text: string }).text).trim();
   return el.type === 'image' && el.width >= 95 && el.height >= 95;
 }
-// what the small label above a selected element says (its role when it has one)
-const ROLE_LABEL: Record<string, string> = { quote: 'Main text', ajuz: 'Second hemistich', poet: 'Poet', theme: 'Theme line', heading: 'Heading', body: 'Body', meta: 'Details line',
-  frame: 'Frame', band: 'Band', background: 'Background', brand: 'Brand', 'counter-label': 'Counter label', 'location-label': 'Place & date', 'seal-caption': 'Seal caption', scholar: 'Scholar Name', portrait: 'Portrait' };
-
 interface Props {
   element: AnyElement;
   canvasW: number; // native px (e.g. 1080)
@@ -234,20 +228,6 @@ export const CanvasElement: React.FC<Props> = ({
         onTextApply={(id, text) => updateElement(id, { text } as Partial<AnyElement>)}
         onTextChange={(id, text) => { if (text !== (element as { text?: string }).text) updateElement(id, { text } as Partial<AnyElement>); setEditing(false); }}
       />
-      {selected && !editing && !element.locked && (
-        <SelectionHandles element={element} canvasW={canvasW} canvasH={canvasH} displayW={displayW} displayH={displayH} others={otherElements} safeSidePct={safeSidePct} onGuides={onGuides} />
-      )}
-      {selected && !editing && (
-        <div data-editor-only className="absolute left-0 font-medium uppercase tracking-wide text-blue-500 select-none flex items-center gap-1.5" style={{ fontSize: 10 * canvasW / displayW, top: -16 * canvasW / displayW }}>
-          <span>{tr(element.role && ROLE_LABEL[element.role] ? ROLE_LABEL[element.role] : element.type)}</span>
-          {element.locked && <span title={tr('Locked')} className="text-amber-600">🔒</span>}
-        </div>
-      )}
-      {editing && (
-        <div data-editor-only data-testid="editing-label" className="el-editing-label absolute left-0 select-none" style={{ fontSize: 10 * canvasW / displayW, bottom: -20 * canvasW / displayW }}>
-          {tr('Editing text')}
-        </div>
-      )}
     </div>
   );
 };
