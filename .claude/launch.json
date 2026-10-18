@@ -4,8 +4,19 @@
     {
       "name": "web-edition",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["editor/scripts/serve-web.mjs"],
+      "runtimeArgs": [
+        "editor/scripts/serve-web.mjs"
+      ],
       "port": 8790
+    },
+    {
+      "name": "carousel-test-studio",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "ulimit -n $(ulimit -Hn); cd editor && exec node node_modules/next/dist/bin/next dev -H 127.0.0.1 -p 8796"
+      ],
+      "port": 8796
     }
   ]
 }
