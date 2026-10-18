@@ -1,7 +1,7 @@
 'use client';
 
 import { tr } from '@/lib/i18n';
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { AnyElement, Post } from '@/lib/editor/types';
 import { ElementContent } from './ElementContent';
 import { useEditorStore } from '@/lib/editor/store';
@@ -70,6 +70,8 @@ export const CanvasElement = React.memo(function CanvasElement({
   const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const cancelLongPress = () => { if (longPress.current) { clearTimeout(longPress.current.timer); longPress.current = null; } };
+  // the element can go away mid-press (another post, undo): its menu timer must not fire for it afterwards
+  useEffect(() => () => { if (longPress.current) clearTimeout(longPress.current.timer); }, []);
   const moveElement = useEditorStore((s) => s.moveElement);
   const nudgeElement = useEditorStore((s) => s.nudgeElement);
   const selectElement = useEditorStore((s) => s.selectElement);
