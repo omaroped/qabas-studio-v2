@@ -202,6 +202,56 @@ export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
     await S(() => window.__studio.getState().selectElement(null)); await wait(200);
   }
 
+  // ── 4. rotation-aware hit tests (Ctrl+click select-below, box-select); a group keeps its shape at the edge ──
+  {
+    // a thin bar turned 45°, on top of everything
+    const bar = await S(() => {
+      const s = window.__studio.getState(), o = s.currentPost().elements.filter((e) => e.width === 12 && !e.role).at(-1);
+      s.updateElement(o.id, { x: 50, y: 50, width: 50, height: 3, rotation: 45, zIndex: 600 }, { skipHistory: true });
+      s.selectElement(null); return o.id;
+    });
+    await wait(400);
+    const b = await cv(), W = await S(() => document.querySelector('.studio-canvas').offsetWidth), H = await S(() => document.querySelector('.studio-canvas').offsetHeight);
+    const at = (xp, yp) => ({ x: b.x + (xp / 100) * b.width, y: b.y + (yp / 100) * b.height });
+    const along = 150 / Math.SQRT2; // 150 native px along the bar from its centre
+    const pIn = at(50 + (along / W) * 100, 50 + (along / H) * 100), pOut = at(50 + (216 / W) * 100, 50); // pOut: inside the unturned box only
+    const ctrlClick = async (pt) => { await p.keyboard.down('Control'); await p.mouse.click(pt.x, pt.y); await p.keyboard.up('Control'); await wait(250); return S(() => window.__studio.getState().selectedElementId); };
+    const onBar = await ctrlClick(pIn);
+    await S(() => window.__studio.getState().selectElement(null)); await wait(150);
+    const offBar = await ctrlClick(pOut);
+    await shot('04-rotated-bar');
+    check('Ctrl+click select-below follows the turned box: on the bar picks it, beside it (inside the unturned box) does not', onBar === bar && offBar !== bar, `on → ${onBar === bar ? 'bar' : onBar}, beside → ${offBar === bar ? 'bar' : offBar}`);
+    await S(() => window.__studio.getState().selectElement(null)); await wait(150);
+    // box-select from the workspace on the right: a box above the turned bar (it touches only the unturned box) and one across it
+    const boxSel = async (y0, y1) => {
+      const s = at(104, y0), e = at(66, y1);
+      await p.mouse.move(s.x, s.y); await p.mouse.down(); await p.mouse.move(e.x, e.y, { steps: 6 }); await p.mouse.up(); await wait(200);
+      const ids = await selection(); await S(() => window.__studio.getState().selectElement(null)); await wait(150); return ids;
+    };
+    const above = await boxSel(44, 49), across = await boxSel(60, 72);
+    check('Box-select follows the turned box: a box beside the bar leaves it out, a box across it takes it', !above.includes(bar) && across.includes(bar), `beside: ${above.includes(bar)}, across: ${across.includes(bar)}`);
+    // a group of two dragged far past the left edge: it stops as one, the gap between them stays
+    const pair = await S(() => {
+      const s = window.__studio.getState(), row = s.currentPost().elements.filter((e) => e.width === 12 && !e.role && e.rotation === 0 && Math.abs(e.y - 34) < 0.5).sort((a, b) => a.x - b.x);
+      // big enough and on top, so the grab point is clear of the (touch-sized) handle hit areas
+      for (const e of [row[0], row[2]]) s.updateElement(e.id, { width: 20, height: 14, zIndex: 700 }, { skipHistory: true });
+      s.setSelection([row[0].id, row[2].id], row[2].id); return [row[0].id, row[2].id];
+    });
+    await wait(300);
+    const [a0, c0] = [await el(pair[0]), await el(pair[1])];
+    const pb = await p.locator(`.canvas-el[data-el-id="${pair[1]}"]`).boundingBox();
+    const pc = { x: pb.x + pb.width * 0.25, y: pb.y + pb.height / 2 }; // clear of the edge-handle hit areas on a thin box
+    const hitId = await S(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-el-id]')?.getAttribute('data-el-id'), [pc.x, pc.y]);
+    await p.mouse.move(pc.x, pc.y); await p.mouse.down(); await p.mouse.move(pc.x - b.width, pc.y, { steps: 20 });
+    const midSel = await selection();
+    await p.mouse.up(); await wait(300);
+    const [a1, c1] = [await el(pair[0]), await el(pair[1])];
+    check('A group dragged past the edge stops as one: the leftmost centre is on the edge and the gap between them stays', Math.abs(a1.x) < 0.01 && Math.abs((c1.x - a1.x) - (c0.x - a0.x)) < 0.01 && a1.y === a0.y,
+      `gap ${(c0.x - a0.x).toFixed(1)} → ${(c1.x - a1.x).toFixed(1)}, left x ${a1.x.toFixed(2)}, grabbed ${hitId === pair[1] ? 'it' : hitId}, ${midSel.length} selected mid-drag`);
+    // put the bar and the pair back out of the bayt's way
+    await S(([bar, pair]) => { const s = window.__studio.getState(); s.undo(); s.updateElement(bar, { hidden: true }, { skipHistory: true }); for (const id of pair) s.updateElement(id, { width: 12, height: 4, zIndex: 1 }, { skipHistory: true }); s.selectElement(null); }, [bar, pair]); await wait(300);
+  }
+
   // ── speed: a 120-step mouse drag of the bayt, Chrome script time ──
   await cdp.send('Performance.enable');
   const scriptTime = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration').value * 1000;
@@ -220,7 +270,7 @@ export async function canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }) {
   const runs = [await dragTime(-40), await dragTime(40), await dragTime(-40)];
   const ms = runs.map((r) => r.ms).sort((a, b) => a - b)[1];
   fs.writeFileSync(`${shots}/drag-speed.json`, JSON.stringify({ elements: count, runs }, null, 2));
-  check(`120-step mouse drag on a ${count}-element post: under 400 ms Chrome script time`, ms < 400 && runs.every((r) => r.moved), `median ${ms} ms (${runs.map((r) => r.ms).join(', ')})`);
+  check(`120-step mouse drag on a ${count}-element post: under 400 ms Chrome script time`, ms < 400 && runs.every((r) => r.moved), `median ${ms} ms (${runs.map((r) => r.ms).join(', ')})${runs.every((r) => r.moved) ? '' : ', the bayt did not move'}`);
 
   // tidy: the posts this test made go to data/_to_delete/ (moved, never deleted)
   await S((ids) => { const s = window.__studio.getState(); for (const id of ids) s.deletePost(id); }, made);

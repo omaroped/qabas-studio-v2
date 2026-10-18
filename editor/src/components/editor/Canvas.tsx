@@ -13,7 +13,7 @@ import { Guides } from '@/lib/editor/snap';
 import { useLang } from '@/lib/i18n';
 import { useCanvasZoom, gesture, useGestureEnd, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
 import { Gap } from '@/lib/editor/gaps';
-import { elementsInMarquee, Marquee } from '@/lib/editor/marquee';
+import { elementsInMarquee, pointInElement, Marquee } from '@/lib/editor/marquee';
 import { selectedIds } from '@/lib/editor/store';
 import { SelectionOverlay } from './SelectionHandles';
 
@@ -261,13 +261,13 @@ export const Canvas: React.FC = () => {
     const r = canvasRef.current.getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * 100, py = ((e.clientY - r.top) / r.height) * 100;
     const stack = post.elements
-      .filter((el) => !el.hidden && Math.abs(px - el.x) <= el.width / 2 && Math.abs(py - el.y) <= Math.max(el.height, 1) / 2)
+      .filter((el) => !el.hidden && pointInElement(el, px, py, nativeW, nativeH)) // rotated boxes: their real shape
       .sort((a, b) => b.zIndex - a.zIndex);
     if (!stack.length) return;
     e.preventDefault(); e.stopPropagation();
     const i = stack.findIndex((el) => el.id === selectedElementId);
     selectElement(stack[(i + 1) % stack.length].id);
-  }, [post, selectedElementId, selectElement]);
+  }, [post, selectedElementId, selectElement, nativeW, nativeH]);
 
   // click on empty canvas -> deselect (Shift keeps the selection: it starts an adding box-select)
   const onCanvasPointerDown = useCallback((e: React.PointerEvent) => {
@@ -296,7 +296,7 @@ export const Canvas: React.FC = () => {
       setMarquee(box);
       const post = useEditorStore.getState().currentPost();
       if (!post) return;
-      const hit = elementsInMarquee(post.elements, box);
+      const hit = elementsInMarquee(post.elements, box, cv.offsetWidth, cv.offsetHeight);
       const ids = [...base.filter((id) => !hit.includes(id)), ...hit];
       useEditorStore.getState().setSelection(ids, hit[hit.length - 1] ?? base[base.length - 1]);
     };
