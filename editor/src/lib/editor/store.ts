@@ -129,29 +129,38 @@ function snapshot(post: Post): Post {
 
 /** After a look changed fonts: any element whose new font cannot draw its text goes back to its previous font. */
 async function guardFonts(pairs: { before: Post; after: Post }[]) {
-  const items: { id: string; family: string; text: string; postId: string; prev: string }[] = [];
+  const items: { id: string; family: string; text: string; postId: string; prev: string; checked: string }[] = [];
   for (const { before, after } of pairs) {
     for (const el of after.elements) {
       const old = before.elements.find((e) => e.id === el.id) as { fontFamily?: string } | undefined;
       const now = el as { fontFamily?: string; text?: string };
       if (!now.fontFamily || !old?.fontFamily || now.fontFamily === old.fontFamily || !now.text) continue;
-      items.push({ id: `${after.id}:${el.id}`, family: familyName(now.fontFamily), text: stripMarkers(now.text), postId: after.id, prev: old.fontFamily });
+      items.push({ id: `${after.id}:${el.id}`, family: familyName(now.fontFamily), text: stripMarkers(now.text), postId: after.id, prev: old.fontFamily, checked: now.fontFamily });
     }
   }
   if (!items.length) return;
   try {
     const res = await fetch('/api/fonts/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: items.map(({ id, family, text }) => ({ id, family, text })) }) });
+    if (!res.ok) throw new Error(`font check failed (${res.status})`);
     const { results } = await res.json();
-    const bad = items.filter((i) => (results[i.id] ?? []).length > 0);
+    const bad = items.filter((i) => (results?.[i.id] ?? []).length > 0);
     if (!bad.length) return;
     useEditorStore.setState((s) => ({
       posts: s.posts.map((p) => {
         const mine = bad.filter((b) => b.postId === p.id);
         if (!mine.length) return p;
-        return { ...p, elements: p.elements.map((e) => { const b = mine.find((m) => m.id === `${p.id}:${e.id}`); return b ? ({ ...e, fontFamily: b.prev } as AnyElement) : e; }) };
+        let changed = false;
+        const elements = p.elements.map((e) => {
+          const b = mine.find((m) => m.id === `${p.id}:${e.id}`);
+          // only undo the look's font: a font picked by hand while the check ran stays
+          if (!b || (e as { fontFamily?: string }).fontFamily !== b.checked) return e;
+          changed = true;
+          return { ...e, fontFamily: b.prev } as AnyElement;
+        });
+        return changed ? { ...p, elements } : p;
       }),
     }));
-  } catch { /* offline: QA will still flag it */ }
+  } catch (e) { console.warn('Checking the new fonts failed; QA will still flag missing letters', e); }
 }
 
 /** Fonts available on this computer (null until the list is loaded: then fonts are not checked). */
