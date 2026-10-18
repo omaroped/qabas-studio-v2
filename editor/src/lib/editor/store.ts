@@ -65,7 +65,7 @@ interface EditorState {
   newPost: (styleId?: string, format?: PostFormat) => string;
   deletePost: (id: string) => void;
   duplicatePost: (id: string) => void;
-  /** Add posts from a backup file; ids that already exist get a fresh id. Returns how many were added. */
+  /** Add posts from a backup file, each with a fresh id. Returns how many were added. */
   importPosts: (posts: Post[]) => number;
   selectPost: (id: string) => void;
   setLeftDock: (d: LeftDock) => void;
@@ -276,13 +276,9 @@ export const useEditorStore = create<EditorState>()(
       },
       importPosts: (incoming) => {
         if (!incoming.length) return 0;
-        const taken = new Set(get().posts.map((p) => p.id));
-        const added = incoming.map((p) => {
-          const copy: Post = { ...JSON.parse(JSON.stringify(p)), revision: 0 };
-          if (taken.has(copy.id)) copy.id = uid();
-          taken.add(copy.id);
-          return copy;
-        });
+        // Always a fresh id: an old id may belong to a post deleted earlier (its tombstone would refuse every save
+        // as "deleted in another tab") or to a post on disk with a newer revision.
+        const added = incoming.map((p): Post => ({ ...JSON.parse(JSON.stringify(p)), id: uid(), revision: 0 }));
         set((s) => ({
           posts: [...s.posts, ...added], currentPostId: added[0].id, selectedElementId: null,
           undoStack: { ...s.undoStack, ...Object.fromEntries(added.map((p) => [p.id, []])) },
