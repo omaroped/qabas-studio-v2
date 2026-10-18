@@ -235,3 +235,12 @@ rule breaks: 6 API routes use GLM's z-ai key, Google Fonts, a git-push endpoint 
 - Test note: the worktree needs `editor/data/user_favorite_fonts.json` (personal, git-ignored) or the two font-star tests fail; copy it from the main checkout.
 - NOT verified: a real AI chat with a key (needs Omar's own key, entered by him). Not deployed.
 - Omar must decide before going public: commercial fonts stay off the web until licences are confirmed; the 33 scholar photos are in git, so keep the GitHub repo private or move them out.
+
+## Stage 12 — v2 Phase 1 merged: precise controls, touch, text power (2026-10-18)
+Plan: `ROADMAP-V2.md`. Three tracks built in parallel worktrees, all merged into `main`.
+- **Track A, precise controls** (`src/components/editor/controls/*`, `Inspector.tsx`, `FontPicker.tsx`): drag a number's label to change it (Shift ×10, Alt ÷10, arrows, wheel; one undo step per drag), colour picker (post colours, last 12 recent colours saved, hex, opacity, eyedropper, contrast hint), font picker ↑/↓ live trial with Enter keeps / Escape restores and recent fonts, inspector sections remember open/closed, S/M/L/XL sizes. Test: `npm run test:track-a`.
+- **Track B, touch and phone** (`Canvas.tsx`, `SelectionHandles.tsx`, `MobileBar.tsx`, `BottomSheet.tsx`, `gaps.ts`, `touchUi.ts`): pinch/wheel zoom, big touch handles + rotate handle, double-tap edits text, long-press menu, snapping with distance labels (Alt turns it off), phone bottom bar with sheets. Test: `npm run test:track-b`.
+- **Track C, text and design power** (`TextEffectsSection.tsx`, `Arrange.tsx`, `LayersPanel.tsx`, `agentActions.ts`): tashkeel colour (derived COLR font; woff/woff2 fonts can't be recoloured), outline, shadow, arc text; Shift+click multi-select, align ×6, distribute ×2; copy/paste style Ctrl+Alt+C/V; Layers drag/rename/lock/hide; AI actions for all of it. Test: `npm run test:track-c`.
+- Proof after the final merge, studio on 8765: click 64/64, track-a 20/20, track-b 23/23 (one 22/23 on the first run against a cold server, then 4 clean runs), track-c 23/23; tsc + eslint clean; `build:web` ok; scrub, one-step undo and colour picker checked by hand in the web edition.
+- Left over: box-select (drag a rectangle) needs a hook in `Canvas.tsx`; Layers row hover buttons are invisible but still clickable; the inspector is hidden at phone width, so Track A's controls reach phones only through Track B's bottom sheets.
+- Next: ROADMAP-V2 Phase 2.

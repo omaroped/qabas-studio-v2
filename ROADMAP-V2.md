@@ -25,7 +25,7 @@ Goal: an Arabic post editor that feels as smooth as Canva on a phone, as precise
 
 ## 3. The plan — phases
 
-### Phase 1 (now — three agents in parallel, separate files)
+### Phase 1 — DONE, merged 2026-10-18 (three agents in parallel, separate files)
 **Track A — Precise controls (laptop + phone)** · `Inspector.tsx`, `FontPicker.tsx`, new `src/components/editor/controls/*`
 - `ScrubNumber`: drag the label to change, Shift ×10, Alt ÷10, arrow keys ±step, wheel when focused, click to type, Enter/Escape, one undo step per drag, units shown (px, %, °).
 - `ColorPicker`: palette colours of the post, **recent colours** (last 12, saved), hex + opacity, native EyeDropper where the browser has it, contrast hint against the background.
