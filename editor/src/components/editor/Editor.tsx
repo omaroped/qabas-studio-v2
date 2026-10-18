@@ -17,6 +17,7 @@ import { ContextMenu } from './ContextMenu';
 import { ShortcutsOverlay } from './ShortcutsOverlay';
 import { SaveRecovery } from './SaveIndicator';
 import { HOSTED } from '@/lib/hosted/mode';
+import { BrowserNotice } from './BrowserNotice';
 import { installBrowserApi } from '@/lib/hosted/browserApi';
 import { LayoutTemplate, SlidersHorizontal, Frame, Loader2, RotateCcw } from 'lucide-react';
 
@@ -81,6 +82,7 @@ export const Editor: React.FC = () => {
       <div data-testid="studio-shell" dir={dir} lang={lang} className="studio-shell flex flex-col bg-[var(--studio-panel-bg)] text-[var(--foreground)]" data-panel={workspacePanel} data-focus={focusMode}>
         <TopBar />
         <SaveRecovery />
+        <BrowserNotice />
         <nav className="studio-workspace-tabs" aria-label={t('Workspace')}>
           {([{ id: 'library', label: 'Library', icon: LayoutTemplate }, { id: 'canvas', label: 'Canvas', icon: Frame }, { id: 'inspector', label: 'Settings', icon: SlidersHorizontal }] as const).map(({ id, label, icon: Icon }) => (
             <button key={id} data-testid={`workspace-${id}`} aria-pressed={workspacePanel === id} onClick={() => { setWorkspacePanel(id); if (id === 'library' && !leftDockOpen) useEditorStore.getState().toggleLeftDock(); }}>

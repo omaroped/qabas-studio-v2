@@ -60,6 +60,8 @@ interface EditorState {
   newPost: (styleId?: string, format?: PostFormat) => string;
   deletePost: (id: string) => void;
   duplicatePost: (id: string) => void;
+  /** Add posts from a backup file; ids that already exist get a fresh id. Returns how many were added. */
+  importPosts: (posts: Post[]) => number;
   selectPost: (id: string) => void;
   setLeftDock: (d: LeftDock) => void;
   toggleLeftDock: () => void;
@@ -258,6 +260,22 @@ export const useEditorStore = create<EditorState>()(
         // give every element a fresh id so they don't collide
         copy.elements = copy.elements.map((e) => ({ ...e, id: uid() }));
         set((s) => ({ posts: [...s.posts, copy], currentPostId: copy.id, selectedElementId: null, undoStack: { ...s.undoStack, [copy.id]: [] }, redoStack: { ...s.redoStack, [copy.id]: [] } }));
+      },
+      importPosts: (incoming) => {
+        if (!incoming.length) return 0;
+        const taken = new Set(get().posts.map((p) => p.id));
+        const added = incoming.map((p) => {
+          const copy: Post = { ...JSON.parse(JSON.stringify(p)), revision: 0 };
+          if (taken.has(copy.id)) copy.id = uid();
+          taken.add(copy.id);
+          return copy;
+        });
+        set((s) => ({
+          posts: [...s.posts, ...added], currentPostId: added[0].id, selectedElementId: null,
+          undoStack: { ...s.undoStack, ...Object.fromEntries(added.map((p) => [p.id, []])) },
+          redoStack: { ...s.redoStack, ...Object.fromEntries(added.map((p) => [p.id, []])) },
+        }));
+        return added.length;
       },
       selectPost: (id) => { if (get().posts.some((p) => p.id === id)) set({ currentPostId: id, selectedElementId: null, workspacePanel: 'canvas' }); },
 

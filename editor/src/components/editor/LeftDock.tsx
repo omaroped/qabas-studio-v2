@@ -4,7 +4,9 @@ import React, { useMemo, useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Plus, Trash2, Download, Copy, Grid3x3 } from 'lucide-react';
+import { Plus, Trash2, Download, Copy, Grid3x3, Upload, Save } from 'lucide-react';
+import { downloadBackup, readBackup } from '@/lib/editor/backup';
+import { toast } from '@/hooks/use-toast';
 import { useEditorStore } from '@/lib/editor/store';
 import { STYLE_PRESETS, styleById } from '@/lib/styles/presets';
 import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
@@ -40,6 +42,19 @@ export const PostsPanel: React.FC = () => {
   const newPost = useEditorStore((s) => s.newPost);
   const deletePost = useEditorStore((s) => s.deletePost);
   const duplicatePost = useEditorStore((s) => s.duplicatePost);
+  const importPosts = useEditorStore((s) => s.importPosts);
+  const restoreRef = React.useRef<HTMLInputElement>(null);
+  const onRestore = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const { posts: found, skipped } = await readBackup(file);
+      const n = importPosts(found);
+      toast({ title: plural('{n} post(s) restored', n), description: skipped ? plural('{n} post(s) skipped (damaged)', skipped) : undefined });
+    } catch (e) {
+      console.error('Restore failed', e);
+      toast({ title: t('Could not restore'), description: e instanceof Error ? t(e.message) : String(e), variant: 'destructive' });
+    }
+  };
   const [q, setQ] = useState('');
   const [oldest, setOldest] = useState(false);
   const list = useMemo(() => {
@@ -53,7 +68,12 @@ export const PostsPanel: React.FC = () => {
 
   return (
     <div className="h-full flex flex-col">
-      <PanelHeader title={t('Posts')} subtitle={q ? `${list.length} / ${posts.length}` : plural('{n} document(s)', posts.length)} action={<Button data-testid="new-post" size="sm" variant="outline" className="h-7 text-xs" onClick={() => newPost()}><Plus className="h-3 w-3 me-1" /> {t('New')}</Button>} />
+      <PanelHeader title={t('Posts')} subtitle={q ? `${list.length} / ${posts.length}` : plural('{n} document(s)', posts.length)} action={<div className="flex gap-1">
+        <Button data-testid="posts-backup" size="icon" variant="ghost" className="h-7 w-7" title={t('Save a backup of all posts')} disabled={!posts.length} onClick={() => downloadBackup(posts)}><Save className="h-3.5 w-3.5" /></Button>
+        <Button data-testid="posts-restore" size="icon" variant="ghost" className="h-7 w-7" title={t('Restore posts from a backup')} onClick={() => restoreRef.current?.click()}><Upload className="h-3.5 w-3.5" /></Button>
+        <input ref={restoreRef} data-testid="posts-restore-file" type="file" accept="application/json,.json" className="hidden" onChange={(e) => { void onRestore(e.target.files?.[0]); e.target.value = ''; }} />
+        <Button data-testid="new-post" size="sm" variant="outline" className="h-7 text-xs" onClick={() => newPost()}><Plus className="h-3 w-3 me-1" /> {t('New')}</Button>
+      </div>} />
       <div className="px-3 pt-2.5 pb-2 flex gap-2 border-b border-[var(--studio-border)]">
         <Input data-testid="posts-search" placeholder={t('Search posts…')} value={q} onChange={(e) => setQ(e.target.value)} className="h-7 text-xs flex-1" />
         <button data-testid="posts-order" onClick={() => setOldest((o) => !o)} className="h-7 px-2 rounded-md border border-[var(--studio-border)] text-[11px] shrink-0" title={t('PageUp / PageDown: previous / next post')}>{oldest ? t('Oldest') : t('Newest')}</button>
