@@ -204,6 +204,26 @@ await p.keyboard.press('Control+z'); await settle();
 await waitFor(() => vEl().rotation === 0);
 check('Dragging the top knob rotates the element; Ctrl+Z puts it back', Math.abs(rot) > 10 && sR2 !== sR1 && vEl().rotation === 0, `rotation ${rot}° -> ${vEl().rotation}°`);
 
+// 16b. Shift + corner handle scales the text with the box (fixed size, so Auto-fit off first); Ctrl+Z puts it back
+// (select the bayt through the store: clicking it again could start text editing)
+await p.evaluate((id) => window.__studio.getState().selectElement(id), vid); await settle(300);
+await p.getByTestId('autofit-toggle').click(); await settle(800);
+await waitFor(() => vEl().fontSizeAuto === false);
+const sc0 = vEl();
+await p.keyboard.down('Shift');
+await dragFrom(p.locator('[data-handle="ne"]'), -60, 60); // top-right: the poet line can sit over the bottom corners
+await p.keyboard.up('Shift');
+await waitFor(() => vEl().width < sc0.width - 3);
+const sc1 = vEl(), kW = sc1.width / sc0.width, kH = sc1.height / sc0.height, kF = sc1.fontSize / sc0.fontSize;
+await snap('13b-shift-scaled');
+check('Shift + corner handle scales the box AND the text size by the same amount', kW < 0.97 && Math.abs(kW - kH) < 0.01 && Math.abs(kF - kW) < 0.02,
+  `box ×${kW.toFixed(3)} / ×${kH.toFixed(3)}, text ${sc0.fontSize} -> ${sc1.fontSize}px (×${kF.toFixed(3)})`);
+await p.keyboard.press('Control+z'); await settle();
+await waitFor(() => vEl().fontSize === sc0.fontSize && vEl().width === sc0.width);
+check('Ctrl+Z after a Shift-scale puts back both the box and the text size', vEl().fontSize === sc0.fontSize && vEl().width === sc0.width);
+await p.getByTestId('autofit-toggle').click(); await settle(800);
+await waitFor(() => vEl().fontSizeAuto === true);
+
 // 17. Arrow keys nudge 2px (Shift 20px)
 const n0 = vEl().x;
 await verse.focus();

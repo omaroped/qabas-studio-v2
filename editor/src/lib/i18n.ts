@@ -190,14 +190,14 @@ const AR: Record<string, string> = {
   // text toolbar + handles + context menu
   'Bold (Ctrl+B)': 'عريض (Ctrl+B)', 'Accent colour': 'لون التمييز', 'Inverted tag': 'وسم معكوس', 'Clear styling': 'إزالة التنسيق', 'Colour: {c}': 'اللون: {c}',
   'ink': 'الحبر', 'muted': 'الهادئ', 'paper': 'الورق', 'panel': 'اللوح',
-  'Drag to rotate (Shift = 15° steps)': 'اسحب للتدوير (Shift = خطوات 15°)', 'Locked': 'مقفل',
+  'Drag to rotate (Shift = 15° steps)': 'اسحب للتدوير (Shift = خطوات 15°)', 'Drag to resize the box (Shift = scale the text with it)': 'اسحب لتغيير حجم الإطار (Shift = تكبير/تصغير النص معه)', 'Locked': 'مقفل',
   'Copy': 'نسخ', 'Paste': 'لصق',
   'AI agent: {a}': 'وكيل الذكاء الاصطناعي: {a}',
   // shortcuts overlay
   'Keyboard shortcuts': 'اختصارات لوحة المفاتيح', 'Selection & editing': 'التحديد والتحرير', 'Move & nudge': 'التحريك', 'Arrange': 'الترتيب', 'History': 'السجل', 'View': 'العرض',
   'Select element': 'تحديد عنصر', 'Edit text inline': 'تحرير النص مباشرة', 'Deselect / cancel edit': 'إلغاء التحديد / التحرير', 'Remove element': 'حذف العنصر',
   'Move element (snaps to centre, edges, other elements)': 'تحريك العنصر (يلتصق بالوسط والحواف والعناصر)', 'Move / resize without snapping': 'تحريك / تغيير الحجم بلا التصاق',
-  'Resize (Shift on a corner keeps proportions)': 'تغيير الحجم (Shift على الزاوية يحفظ النسبة)', 'Rotate (Shift = 15° steps)': 'تدوير (Shift = خطوات 15°)',
+  'Resize the box (Shift on a corner scales the text with it)': 'تغيير حجم الإطار (Shift على الزاوية يكبّر/يصغّر النص معه)', 'Rotate (Shift = 15° steps)': 'تدوير (Shift = خطوات 15°)',
   'Nudge 2px': 'تحريك 2px', 'Nudge 20px': 'تحريك 20px', 'Duplicate element': 'تكرار العنصر', 'Copy / paste element': 'نسخ / لصق العنصر',
   'Lock / unlock': 'قفل / فتح', 'Hide / show': 'إخفاء / إظهار', 'Undo': 'تراجع', 'Redo': 'إعادة', 'Toggle this overlay': 'إظهار / إخفاء هذه اللوحة', 'Close overlays': 'إغلاق اللوحات',
   // QA (element names + messages)

@@ -18,6 +18,19 @@ const HANDLES: { id: string; sx: -1 | 0 | 1; sy: -1 | 0 | 1; cursor: string }[] 
 ];
 
 const MIN_PX = 16;
+
+// Shift + corner scales the whole element, not just its box: every size stored in px is multiplied by k.
+// Auto-fit text needs nothing — it refits to the new box by itself.
+const SCALED_KEYS = ['fontSize', 'letterSpacing', 'strokeWidth', 'boxRadius', 'shadowBlur', 'shadowX', 'shadowY', 'thickness'] as const;
+const scaledContent = (s: AnyElement, k: number): Partial<AnyElement> => {
+  const src = s as unknown as Record<string, unknown>, out: Record<string, number> = {};
+  for (const key of SCALED_KEYS) {
+    if (key === 'fontSize' && src.fontSizeAuto) continue;
+    const v = src[key];
+    if (typeof v === 'number') out[key] = Math.round(v * k * 10) / 10;
+  }
+  return out as Partial<AnyElement>;
+};
 const TOUCH_HIT = 44; // finger-sized grab area (on-screen px); the visible square stays small
 
 interface Props {
@@ -55,7 +68,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     e.stopPropagation();
     const s = d.start;
     if (gesture.pinching) { // a second finger came down: zoom instead, and undo this resize / rotate
-      updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation }, { skipHistory: true });
+      updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, ...scaledContent(s, 1) }, { skipHistory: true });
       drag.current = null; onGuides(null);
       return;
     }
@@ -75,8 +88,9 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     const w0 = (s.width / 100) * canvasW, h0 = (s.height / 100) * canvasH;
     let w = d.sx ? Math.max(MIN_PX, w0 + d.sx * lx) : w0;
     let h = d.sy ? Math.max(MIN_PX, h0 + d.sy * ly) : h0;
-    if (e.shiftKey && d.sx && d.sy) { // keep proportions on corner handles
-      const k = Math.max(w / w0, h / h0); w = w0 * k; h = h0 * k;
+    const proportional = e.shiftKey && !!d.sx && !!d.sy; // Shift on a corner: scale box and content together
+    if (proportional) {
+      const k = Math.max(w / w0, h / h0, MIN_PX / Math.min(w0, h0)); w = w0 * k; h = h0 * k;
     }
     // the opposite edge stays put: centre moves half the growth toward the dragged side, rotated back to canvas axes
     const hx = (d.sx * (w - w0)) / 2, hy = (d.sy * (h - h0)) / 2;
@@ -84,7 +98,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
     let cy = (s.y / 100) * canvasH + hx * Math.sin(th) + hy * Math.cos(th);
     let wPct = (w / canvasW) * 100, hPct = (h / canvasH) * 100, xPct = (cx / canvasW) * 100, yPct = (cy / canvasH) * 100;
     const guides: Guides = { h: [], v: [] };
-    if (s.rotation === 0 && !e.altKey) {
+    if (s.rotation === 0 && !e.altKey && !proportional) { // snapping one edge would break the proportions
       const t = snapTargets(others, safeSidePct);
       if (d.sx) { // snap the moving vertical edge
         const edge = xPct + (d.sx * wPct) / 2, fixed = xPct - (d.sx * wPct) / 2;
@@ -98,7 +112,8 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
       }
     }
     const r2 = (v: number) => Math.round(v * 100) / 100;
-    updateElement(s.id, { x: r2(xPct), y: r2(yPct), width: r2(wPct), height: r2(hPct) }, { skipHistory: true });
+    // content follows the box only while Shift is held; letting go of Shift mid-drag puts it back
+    updateElement(s.id, { x: r2(xPct), y: r2(yPct), width: r2(wPct), height: r2(hPct), ...scaledContent(s, proportional ? w / w0 : 1) }, { skipHistory: true });
     onGuides(guides.h.length || guides.v.length ? guides : null);
   };
 
@@ -143,6 +158,7 @@ export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, d
         <div
           key={h.id}
           data-handle={h.id}
+          title={h.sx && h.sy ? tr('Drag to resize the box (Shift = scale the text with it)') : undefined}
           onPointerDown={(e) => begin(e, 'resize', h.sx, h.sy)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
           style={{ ...hitBox, left: `${50 + h.sx * 50}%`, top: `${50 + h.sy * 50}%`, cursor: h.cursor }}
         ><span style={dot} /></div>

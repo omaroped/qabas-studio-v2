@@ -23,7 +23,7 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
       { keys: 'Ctrl + K', label: 'Find anything: post, style, format, panel, action' },
       { keys: 'PageUp / PageDown', label: 'Previous / next post' },
       { keys: 'Ctrl + click', label: 'Select the element underneath (background panels, frames)' },
-      { keys: 'Drag a handle', label: 'Resize (Shift on a corner keeps proportions)' },
+      { keys: 'Drag a handle', label: 'Resize the box (Shift on a corner scales the text with it)' },
       { keys: 'Drag the top knob', label: 'Rotate (Shift = 15° steps)' },
       { keys: '← ↑ → ↓', label: 'Nudge 2px' },
       { keys: 'Shift + ← ↑ → ↓', label: 'Nudge 20px' },
