@@ -290,8 +290,8 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 .studio-mobilebar button[aria-pressed="true"] { color: var(--studio-focus); font-weight: 600; }
 
 .studio-sheet-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.25); animation: studio-fade 0.15s ease-out; }
-.studio-sheet { position: fixed; inset-inline: 0; bottom: 0; z-index: 61; display: flex; flex-direction: column; height: 50dvh; border-radius: 14px 14px 0 0; background: var(--studio-panel-bg); box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18); padding-bottom: env(safe-area-inset-bottom); transition: transform 0.18s ease-out; animation: studio-sheet-up 0.2s ease-out; }
-.studio-sheet.tall { height: 85dvh; }
+.studio-sheet { position: fixed; inset-inline: 0; bottom: 0; z-index: 61; display: flex; flex-direction: column; max-height: 50dvh; border-radius: 14px 14px 0 0; background: var(--studio-panel-bg); box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18); padding-bottom: env(safe-area-inset-bottom); transition: transform 0.18s ease-out; animation: studio-sheet-up 0.2s ease-out; }
+.studio-sheet.tall { height: 85dvh; max-height: none; }
 .studio-sheet-head { position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 14px 8px 4px 16px; touch-action: none; cursor: grab; flex-shrink: 0; }
 .studio-sheet-grip { position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: #c9c9c4; }
 .studio-sheet-head h2 { flex: 1; font-size: 14px; font-weight: 600; }

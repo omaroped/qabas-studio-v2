@@ -115,7 +115,7 @@ const TITLES: Record<SheetId, string> = {
   replace: 'Replace image', fit: 'Fit', opacity: 'Opacity', style: 'Styles', menu: 'More',
   posts: 'Posts', layers: 'Layers', content: 'Content', presets: 'Looks', render: 'Check & export',
 };
-const TALL = new Set<SheetId>(['more', 'menu', 'posts', 'style', 'layers', 'content', 'presets', 'render', 'replace']);
+const TALL = new Set<SheetId>(['font', 'more', 'menu', 'posts', 'style', 'layers', 'content', 'presets', 'render', 'replace']);
 const NEEDS_ELEMENT = new Set<SheetId>(['font', 'size', 'colour', 'align', 'layer', 'more', 'replace', 'fit', 'opacity']);
 
 /** The open bottom sheet, if any. Element sheets close themselves when nothing is selected. */

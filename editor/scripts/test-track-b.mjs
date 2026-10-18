@@ -98,9 +98,18 @@ const centre = async (loc) => { const r = await loc.boundingBox(); return { x: r
   await p.waitForTimeout(350);
   check('Align sheet sets the alignment; a swipe down closes it', a0 && aligned && !(await p.getByTestId('sheet-align').isVisible()));
 
+  // the font sheet holds the font picker; its list opens inside the sheet
+  await p.getByTestId('mbar-font').tap(); await p.waitForTimeout(350);
+  await p.getByTestId('sheet-font-picker').tap(); await p.waitForTimeout(600);
+  await p.screenshot({ path: `${SHOTS}/phone-07-font-sheet.png` });
+  const fontOk = await p.getByTestId('sheet-font').isVisible();
+  await p.getByTestId('sheet-close').tap(); await p.waitForTimeout(300);
+  check('Font sheet opens with the font picker and closes with ×', fontOk && !(await p.getByTestId('sheet-font').isVisible()));
+
   // the phone "More" in the top bar holds the rest of the desktop tools
   await p.getByTestId('phone-more').tap(); await p.waitForTimeout(350);
   const menuOk = await p.getByTestId('phone-menu').isVisible() && await p.getByTestId('menu-posts').isVisible();
+  await p.screenshot({ path: `${SHOTS}/phone-06-more-menu.png` });
   await p.getByTestId('menu-layers').tap(); await p.waitForTimeout(350);
   const layersOk = await p.getByTestId('sheet-layers').isVisible();
   await p.getByTestId('sheet-close').tap(); await p.waitForTimeout(300);
