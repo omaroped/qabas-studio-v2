@@ -45,7 +45,6 @@ export const Canvas: React.FC = () => {
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
   const setShowShortcuts = useEditorStore((s) => s.setShowShortcuts);
-  const showShortcuts = useEditorStore((s) => s.showShortcuts);
   const setContextMenu = useEditorStore((s) => s.setContextMenu);
   const lang = useLang((s) => s.lang);
 
@@ -193,7 +192,7 @@ export const Canvas: React.FC = () => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
       else if (e.key === 'Escape') { selectElement(null); setEditingId(null); setContextMenu(null); }
-      else if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); setShowShortcuts(!showShortcuts); }
+      else if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); setShowShortcuts(!useEditorStore.getState().showShortcuts); }
       else if (e.key === 'PageDown' || e.key === 'PageUp') { // next / previous post (newest first, like the Posts panel)
         e.preventDefault();
         const S = useEditorStore.getState(), order = postsNewestFirst(S.posts), i = order.findIndex((x) => x.id === S.currentPostId);
@@ -203,7 +202,7 @@ export const Canvas: React.FC = () => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, selectElement, setShowShortcuts, showShortcuts, setContextMenu]);
+  }, [undo, redo, selectElement, setShowShortcuts, setContextMenu]);
 
   // QA: re-check the real rendered canvas shortly after every change (and after fonts load)
   useEffect(() => {
