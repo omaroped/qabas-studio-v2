@@ -1,7 +1,7 @@
 # Brainstorm: the foundation of a big design library (2026-10-19)
 
 Open brainstorm, nothing decided. This file keeps every direction on the table, wide on purpose.
-Related: `psd-import/` (one way to feed the library).
+Related: `psd-import/` (one way to feed the library). Clickable demo of options A–E: `library-options/index.html`.
 
 ## The question
 
