@@ -8,7 +8,7 @@ How it works: Cloudflare Pages' own Git connection (free). Cloudflare pulls the 
 
 ## What stays out of the repo (already set in `.gitignore`)
 - **Fonts:** only open-licence fonts are tracked (Amiri, Aref Ruqaa, Cairo, DejaVu, El Messiri, Geist, Inter,
-  Lateef, Markazi Text, Noto Naskh Arabic, Reem Kufi, Scheherazade New). Any other font file dropped into
+  Lateef, Markazi Text, Noto Naskh Arabic, Reem Kufi, Scheherazade New, Kasem, Tajawal, DigitalKhatt Old Madina). Any other font file dropped into
   `editor/fonts/` is ignored on purpose. Georgia (Microsoft) stays on the laptop only.
   To publish a new font: check its licence allows web embedding, then add a `!editor/fonts/<file>` line to
   `.gitignore` and add it to `editor/hosted.config.json`.
