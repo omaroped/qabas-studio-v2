@@ -25,6 +25,9 @@ editor/fonts/*
 !editor/fonts/NotoNaskhArabic[[]wght[]].ttf
 !editor/fonts/ReemKufi[[]wght[]].ttf
 !editor/fonts/ScheherazadeNew-*.ttf
+!editor/fonts/Kasem-VF.ttf
+!editor/fonts/Tajawal-*.ttf
+!editor/fonts/DigitalKhatt-*.otf
 # Photos of people (scholars, family) and renders that show them. Only the paper textures are published.
 editor/templates/user_prepared_photos/**
 !editor/templates/user_prepared_photos/user_paper_canvas_1080.png
