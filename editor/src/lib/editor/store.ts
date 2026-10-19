@@ -75,6 +75,10 @@ interface EditorState {
   moveSlide: (id: string, toIndex: number) => void;
   /** Carousel: a new set from texts, one slide each, with a style's look (default: the open post's look). Returns the slide ids. */
   makeCarousel: (parts: { text: string; title?: string }[], opts?: { styleId?: string; format?: PostFormat }) => string[];
+  /** The look a new carousel copies: a fresh post of the style with the profile look (default: the open post, else Calligraphic Watermark). Not saved. */
+  carouselTemplate: (opts?: { styleId?: string; format?: PostFormat }) => Post;
+  /** Save ready-made slides as a new carousel set (numbered, the first one opened). Returns the slide ids. */
+  commitCarousel: (slides: Post[]) => string[];
   selectPost: (id: string) => void;
   setLeftDock: (d: LeftDock) => void;
   toggleLeftDock: () => void;
@@ -171,6 +175,11 @@ async function guardFonts(pairs: { before: Post; after: Post }[]) {
       }),
     }));
   } catch (e) { console.warn('Checking the new fonts failed; QA will still flag missing letters', e); }
+}
+
+/** A new, unsaved post of a style (fonts you hid already swapped). */
+function freshOf(st: ReturnType<typeof styleById>, format: PostFormat): Post {
+  return dropHidden({ ...makePost(st.id, { ...st.palette }, st.buildElements(format), format, st.defaultTextureId), createdAt: Date.now(), followProfile: !st.keepsOwnLook });
 }
 
 /** Fonts available on this computer (null until the list is loaded: then fonts are not checked). */
@@ -337,9 +346,7 @@ export const useEditorStore = create<EditorState>()(
         const format = opts.format ?? (style ? style.defaultFormat : open?.format) ?? 'feed';
         // the look every slide copies: a fresh post of the style (with the profile look), else the open post
         const st = style ?? (open ? null : styleById('hairline-classic'));
-        const template: Post = st
-          ? dropHidden({ ...makePost(st.id, { ...st.palette }, st.buildElements(format), format, st.defaultTextureId), createdAt: Date.now(), followProfile: !st.keepsOwnLook })
-          : { ...open!, format };
+        const template: Post = st ? freshOf(st, format) : { ...open!, format };
         const look = st && !st.keepsOwnLook ? presetById(get().activePresetId) : null;
         const pairs: { before: Post; after: Post }[] = [];
         const slides = parts.map((part) => {
@@ -350,6 +357,22 @@ export const useEditorStore = create<EditorState>()(
         });
         commitSet(slides, uid(), slides[0].id);
         if (pairs.length) setTimeout(() => guardFonts(pairs), 0);
+        return slides.map((p) => p.id);
+      },
+      carouselTemplate: (opts = {}) => {
+        const style = opts.styleId ? styleById(opts.styleId) : null;
+        const open = get().currentPost();
+        const st = style ?? (open ? null : styleById('calligraphic-watermark'));
+        const format = opts.format ?? (st ? st.defaultFormat : open?.format) ?? 'feed';
+        if (!st) return { ...open!, format };
+        const look = st.keepsOwnLook ? null : presetById(get().activePresetId);
+        const fresh = freshOf(st, format);
+        return look ? withLook(fresh, look, fontsAvail()) : fresh;
+      },
+      commitCarousel: (slides) => {
+        if (!slides.length || slides.length > 20) throw new Error('A carousel has 1 to 20 slides.');
+        const format = slides[0].format;
+        commitSet(slides.map((p) => ({ ...p, format })), uid(), slides[0].id);
         return slides.map((p) => p.id);
       },
       selectPost: (id) => { if (get().posts.some((p) => p.id === id)) set({ currentPostId: id, selectedElementId: null, workspacePanel: 'canvas' }); },

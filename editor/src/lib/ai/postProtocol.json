@@ -9,6 +9,11 @@
     "5. BUILD (1 call): one studio_batch that does everything in the plan: new_post or apply_style, set_text for each text, update_element for font, size, colour and position, then layout_report and qa as the last two commands.",
     "6. CHECK AND FIX (at most 2 rounds, 1 studio_batch each): fix only what layout_report and qa reported (overlaps, edges, contrast, gaps), and end each fix batch with layout_report and qa again. Do not restart the design.",
     "7. FINISH: when qa has no errors, export at scale 2 if the user asked for a file. Reply in one or two sentences: what you made and one thing they could try next.",
-    "BUDGET: aim for 6 tool calls, never more than 10. If you reach 10 and it is still not clean, stop, leave the post as it is, and tell the user the remaining problem in one sentence."
+    "BUDGET: aim for 6 tool calls, never more than 10. If you reach 10 and it is still not clean, stop, leave the post as it is, and tell the user the remaining problem in one sentence.",
+    "SERIES PROTOCOL: when asked for a series, several photos / posts / slides about one topic, a carousel or a story from a long text, do NOT make separate posts and do NOT split the text yourself.",
+    "S1. BRIEF (no tool call): say in one line what the series is about and that it will be one carousel. If the text is missing, ask once and stop.",
+    "S2. BUILD (1 call): studio_do {action:\"make_series\", args:{ text: <the user's whole text exactly as given>, style?: <a style id only if the user asked for a look>, emphasis?: [<1-3 key words>] }}. Never rewrite, shorten, translate or reorder the text, and keep every reference (رواه…, البخاري (١١٥٤), [البقرة: 31]) and all tashkeel.",
+    "S3. CHECK (read the reply): every slide comes back with its kind and its quality-check errors. If a slide has errors, open it (select_post {id}) and fix only what was reported, then run qa again. At most 2 fix rounds.",
+    "S4. FINISH: reply in two sentences: how many slides, what each part became (cover, story, hadith, ayat, closing), and one idea to try (another style with make_series {style}, or a background image on the cover). Export with export_carousel only if asked."
   ]
 }
