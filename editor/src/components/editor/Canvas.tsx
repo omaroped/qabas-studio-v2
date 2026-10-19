@@ -360,11 +360,13 @@ export const Canvas: React.FC = () => {
   const safeSidePct = (SAFE[post.format].side / nativeW) * 100;
 
   return (
-    <div ref={containerRef} dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
-      className="studio-canvas-workspace min-w-0 flex-1 relative overflow-auto studio-scroll bg-[var(--studio-canvas-bg)] flex p-6"
+    <div dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
+      className="studio-canvas-workspace min-w-0 flex-1 relative overflow-hidden bg-[var(--studio-canvas-bg)] flex"
       onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp} onLostPointerCapture={onTouchUp}
       onPointerDown={onMarqueeDown}
-      onDoubleClick={onEmptyDoubleClick}
+      onDoubleClick={onEmptyDoubleClick}>
+    {/* the scrolling area sits inside a fixed frame, so the carousel strip stays pinned to the bottom at any zoom or scroll */}
+    <div ref={containerRef} className="studio-canvas-scroll min-w-0 flex-1 overflow-auto studio-scroll flex p-6"
       style={post.carousel ? { paddingBottom: STRIP_HEIGHT + 24 } : undefined}>
       {/* m-auto centres the canvas but, unlike justify-center, keeps all of it reachable by scrolling when zoomed in */}
       <div style={{ width: displayW, height: displayH }} className="relative shrink-0 m-auto">
@@ -443,6 +445,7 @@ export const Canvas: React.FC = () => {
           {Math.round(scale * 100)}% · {nativeW}×{nativeH}
         </div>
       </div>
+    </div>
       {/* The slides of a carousel, under the canvas (the padding above keeps them clear of it) */}
       {post.carousel && <CarouselStrip />}
     </div>
