@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Qabas library: the 5 foundation options</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #f4f1ec; color: #222; }
+  nav { position: sticky; top: 0; background: #222; padding: 10px 16px; display: flex; gap: 14px; flex-wrap: wrap; z-index: 5; }
+  nav a { color: #f4f1ec; text-decoration: none; font-size: 14px; }
+  nav a:hover { text-decoration: underline; }
+  section { max-width: 980px; margin: 0 auto; padding: 40px 16px 30px; border-bottom: 1px solid #ddd; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 0 0 4px; }
+  .lead { color: #555; margin: 0 0 18px; max-width: 720px; line-height: 1.5; }
+  .row { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  button, select { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 8px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+  button.on { background: #222; color: #fff; border-color: #222; }
+  .note { font-size: 14px; color: #444; background: #fff; border-radius: 10px; padding: 12px 14px; max-width: 360px; line-height: 1.5; }
+  .note b { color: #000; }
+  /* a mock post, drawn only from its recipe variables */
+  .post { --paper: #f6f0e4; --ink: #2b2118; --accent: #8a2c1d; --title: 'Noto Naskh Arabic', serif; --body: 'Noto Naskh Arabic', serif; --radius: 0px; --line: 1px solid var(--ink); --orn: '◆'; --tex: none;
+    width: 270px; height: 337px; background: var(--paper); background-image: var(--tex); color: var(--ink); position: relative; box-shadow: 0 4px 18px #0002; overflow: hidden; transition: all .35s; border-radius: var(--radius); direction: rtl; }
+  .post .label { position: absolute; top: 22px; left: 0; right: 0; text-align: center; font: 600 10px/1 Inter, sans-serif; letter-spacing: 3px; color: var(--accent); direction: ltr; }
+  .post .title { position: absolute; top: 105px; left: 18px; right: 18px; text-align: center; font-family: var(--title); font-size: 21px; line-height: 1.7; }
+  .post .div { position: absolute; top: 210px; left: 0; right: 0; text-align: center; color: var(--accent); }
+  .post .div::before { content: ''; display: inline-block; width: 50px; border-top: var(--line); vertical-align: middle; margin: 0 8px; }
+  .post .div::after { content: ''; display: inline-block; width: 50px; border-top: var(--line); vertical-align: middle; margin: 0 8px; }
+  .post .div span::before { content: var(--orn); }
+  .post .sign { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; direction: ltr; font-family: var(--body); font-size: 13px; color: var(--accent); }
+  .recipe { font: 12px/1.6 ui-monospace, monospace; background: #222; color: #e9e3d6; padding: 12px 14px; border-radius: 10px; white-space: pre; min-width: 250px; }
+  /* layouts */
+  .post.l-top .title { top: 60px; } .post.l-top .div { top: 170px; } .post.l-top .label { top: auto; bottom: 60px; }
+  .post.l-side .title { top: 80px; left: 18px; right: 90px; text-align: right; font-size: 22px; } .post.l-side .div { top: 230px; text-align: right; padding-right: 10px; } .post.l-side .sign { text-align: right; padding-right: 20px; }
+  .post.l-frame .title { top: 115px; } .post.l-frame::after { content: ''; position: absolute; inset: 14px; border: var(--line); border-radius: var(--radius); pointer-events: none; }
+  .grid { display: grid; grid-template-columns: repeat(4, auto); gap: 14px; }
+  .grid .post { width: 150px; height: 187px; } .grid .post .title { font-size: 14px; top: 58px; left: 10px; right: 10px; } .grid .post .label { top: 12px; font-size: 7px; } .grid .post .div { top: 118px; font-size: 10px; } .grid .post .div::before, .grid .post .div::after { width: 26px; } .grid .post .sign { bottom: 12px; font-size: 9px; }
+  .grid .post.l-top .title { top: 30px; } .grid .post.l-top .div { top: 95px; } .grid .post.l-side .title { top: 40px; right: 50px; font-size: 13px; } .grid .post.l-side .div { top: 130px; }
+  /* kits */
+  .raw { columns: 2; font-size: 12px; color: #666; background: #fff; padding: 12px 14px; border-radius: 10px; max-width: 360px; }
+  .raw div { break-inside: avoid; }
+  .bad { color: #b3261e; font-weight: 600; } .good { color: #1d7a3a; font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; flex: 1; }
+  .card { cursor: pointer; } .card .post { width: 150px; height: 187px; }
+  .card .post .title { font-size: 14px; top: 58px; left: 10px; right: 10px; } .card .post .label { top: 12px; font-size: 7px; } .card .post .div { top: 118px; font-size: 10px; } .card .post .div::before, .card .post .div::after { width: 26px; } .card .post .sign { bottom: 12px; font-size: 9px; }
+  .tags { font-size: 11px; color: #666; margin-top: 4px; }
+  .tags span { background: #fff; border-radius: 6px; padding: 1px 6px; margin-right: 4px; }
+  .best { outline: 3px solid #1d7a3a; }
+</style>
+</head>
+<body>
+<nav>
+  <a href="#top">Overview</a>
+  <a href="#dna">A · Design DNA</a>
+  <a href="#mix">B · Look × Layout</a>
+  <a href="#kits">C · Element kits</a>
+  <a href="#rules">D · Design rules</a>
+  <a href="#mood">E · Mood board</a>
+</nav>
+
+<section id="top">
+  <h1>Five ways to build the library's foundation</h1>
+  <p class="lead">Each section below is a small live demo you can click. They are not separate products: they can be combined.
+  The question is which one is the <b>solid point</b> everything else is built on. Brainstorm only; nothing is decided.</p>
+</section>
+
+<section id="dna">
+  <h2>A · Design DNA: a design is a short recipe</h2>
+  <p class="lead">The post never stores "this text is brown, 25px". It stores <b>"this text is ink, title size"</b>. The recipe says what
+  ink and title size are. Change the recipe and every element, every slide and every post in a series changes together.
+  Click the families: <b>the post below is the same, only the recipe changes.</b></p>
+  <div class="controls" id="dnaBtns"></div>
+  <div class="row">
+    <div class="post" id="dnaPost"><div class="label">QABAS · POETRY</div><div class="title">العلمُ يرفعُ بيتًا لا عمادَ له<br>والجهلُ يهدمُ بيتَ العزِّ والشرفِ</div><div class="div"><span></span></div><div class="sign">@qab.asa</div></div>
+    <div class="recipe" id="dnaRecipe"></div>
+    <div class="note"><b>Good:</b> one click changes everything, it stays unified, and the AI only chooses a recipe (fast).<br><b>Hard:</b> old posts store fixed colours and sizes, so they need converting.</div>
+  </div>
+</section>
+
+<section id="mix">
+  <h2>B · Look × Layout × Words: three separate pieces</h2>
+  <p class="lead">The <b>look</b> (A's recipe), the <b>layout</b> (where things sit) and the <b>words</b> are kept apart, so any look works with any layout.
+  Here: 4 looks × 4 layouts = 16 designs from 8 pieces. With 30 looks and 40 layouts that is 1,200 designs from 70 pieces. This is how big template sites grow.</p>
+  <div class="controls">Layout: <span id="layBtns"></span></div>
+  <div class="grid" id="mixGrid"></div>
+  <p class="lead" style="margin-top:14px">Above: the same words in 4 looks with the chosen layout. Try another layout: all 4 follow.</p>
+</section>
+
+<section id="kits">
+  <h2>C · Element kits: ready parts with a few simple knobs</h2>
+  <p class="lead">Today a divider (or any element) shows dozens of raw settings. A <b>kit part</b> shows 3 knobs. The family decides the rest, so it always matches.
+  This fixes the "too many settings" problem.</p>
+  <div class="row">
+    <div>
+      <div class="controls">Style: <button data-v="0" class="kv on">1</button><button data-v="1" class="kv">2</button><button data-v="2" class="kv">3</button></div>
+      <div class="controls">Size: <button data-s="S" class="ks">S</button><button data-s="M" class="ks on">M</button><button data-s="L" class="ks">L</button></div>
+      <div class="controls">Colour: <button data-c="accent" class="kc on">accent</button><button data-c="ink" class="kc">ink</button></div>
+      <div class="post" id="kitPost" style="height:200px"><div class="div" id="kitDiv" style="top:90px"><span></span></div></div>
+    </div>
+    <div class="raw" id="raw"></div>
+    <div class="note"><b>Left:</b> 3 knobs, and it can't look wrong.<br><b>Middle:</b> what a raw element exposes today. It's still there, behind "more", for special cases.</div>
+  </div>
+</section>
+
+<section id="rules">
+  <h2>D · Design rules as code: the grammar</h2>
+  <p class="lead">Good design principles are written as rules: margins, contrast, hierarchy, max 2 fonts, Arabic line height. Then any number of new looks can be <b>generated</b> and still pass.
+  Move the sliders to break the rules and watch the checker.</p>
+  <div class="row">
+    <div>
+      <div class="controls">Ink darkness <input type="range" id="rInk" min="20" max="90" value="20"></div>
+      <div class="controls">Side margin <input type="range" id="rMar" min="0" max="40" value="18"></div>
+      <div class="controls">Title size <input type="range" id="rSize" min="12" max="34" value="21"></div>
+      <div class="controls"><button id="rFix">Auto-fix</button> <button id="rGen">Generate a new look that passes</button></div>
+      <div class="post" id="rulePost"><div class="label">QABAS · POETRY</div><div class="title">العلمُ يرفعُ بيتًا لا عمادَ له<br>والجهلُ يهدمُ بيتَ العزِّ والشرفِ</div><div class="div"><span></span></div><div class="sign">@qab.asa</div></div>
+    </div>
+    <div class="note" id="ruleReport"></div>
+  </div>
+</section>
+
+<section id="mood">
+  <h2>E · Mood board: designs we love, tagged</h2>
+  <p class="lead">A gallery of finished designs (ours, liked posts, references), each with tags: mood, occasion, era. The AI reads the text, matches the tags, picks the best
+  seed and makes a <b>new variation</b>, not a copy. Type what the post is about:</p>
+  <div class="controls"><select id="moodAsk">
+    <option value="calm">A calm hadith about patience</option>
+    <option value="festive">An Eid greeting</option>
+    <option value="bold">A strong announcement</option>
+    <option value="classic">A classical bayt of poetry</option>
+    <option value="modern">A modern quote for young people</option>
+  </select> <button id="moodGo">Pick + make a variation</button></div>
+  <div class="row"><div class="cards" id="cards"></div><div class="note" id="moodOut">The green outline shows the seed the AI picked. The new variation appears on the right.</div><div id="moodNew"></div></div>
+</section>
+
+<section>
+  <h2>How they fit together</h2>
+  <p class="lead"><b>A</b> is the recipe, <b>B</b> lets recipes and layouts mix, <b>C</b> makes editing simple, <b>D</b> keeps everything good, and <b>E</b> feeds taste.
+  Every source (our styles, PSD import, Design Scout AI, pattern generators) would be converted into the same format. That single format is the solid point.</p>
+</section>
+
+<script>
+const FAMILIES = {
+  'Old paper': { paper: '#f3e9d2', ink: '#2b2118', accent: '#8a2c1d', title: "'Noto Naskh Arabic', serif", body: "'Noto Naskh Arabic', serif", radius: '0px', line: '1px solid #8a2c1d', orn: "'❁'", tex: 'radial-gradient(circle at 30% 20%, #0000 0 60%, #b8935a22 100%)' },
+  'Ink & brush': { paper: '#fbfaf7', ink: '#111111', accent: '#111111', title: "'Noto Kufi Arabic', 'Noto Naskh Arabic', serif", body: "'Noto Naskh Arabic', serif", radius: '0px', line: '3px solid #111', orn: "'●'", tex: 'linear-gradient(100deg, #0000 70%, #0000000d 71%, #0000 90%)' },
+  'Minimal': { paper: '#ffffff', ink: '#3a3a3a', accent: '#9a9a9a', title: "Inter, 'Noto Sans Arabic', sans-serif", body: "Inter, sans-serif", radius: '0px', line: '1px solid #ccc', orn: "''", tex: 'none' },
+  'Futurism': { paper: '#0b0f1e', ink: '#e8f1ff', accent: '#29e3ff', title: "'Noto Kufi Arabic', sans-serif", body: "Inter, sans-serif", radius: '18px', line: '2px solid #29e3ff', orn: "'✦'", tex: 'radial-gradient(circle at 80% 10%, #29e3ff33, #0000 50%), radial-gradient(circle at 10% 90%, #b03cff33, #0000 50%)' },
+};
+const setRecipe = (el, f) => { for (const [k, v] of Object.entries(f)) el.style.setProperty('--' + k, v); };
+const recipeText = (name, f) => `family: "${name}"\npaper:   ${f.paper}\nink:     ${f.ink}\naccent:  ${f.accent}\ntitle font: ${f.title.split(',')[0]}\nline:    ${f.line}\nornament: ${f.orn}\ncorners: ${f.radius}`;
+
+// A
+const dnaBtns = document.getElementById('dnaBtns'), dnaPost = document.getElementById('dnaPost');
+Object.keys(FAMILIES).forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; if (!i) b.className = 'on';
+  b.onclick = () => { dnaBtns.querySelectorAll('button').forEach(x => x.className = ''); b.className = 'on'; setRecipe(dnaPost, FAMILIES[n]); document.getElementById('dnaRecipe').textContent = recipeText(n, FAMILIES[n]); };
+  dnaBtns.appendChild(b); });
+dnaBtns.firstChild.click();
+
+// B
+const mini = (fam, lay) => `<div class="post l-${lay}" data-f="${fam}"><div class="label">QABAS · POETRY</div><div class="title">العلمُ يرفعُ بيتًا لا عمادَ له</div><div class="div"><span></span></div><div class="sign">@qab.asa</div></div>`;
+const LAYOUTS = { centre: 'Centred', top: 'Title on top', side: 'Side column', frame: 'Framed' };
+const layBtns = document.getElementById('layBtns'), grid = document.getElementById('mixGrid');
+const drawMix = (lay) => { grid.innerHTML = Object.keys(FAMILIES).map(f => mini(f, lay)).join(''); grid.querySelectorAll('.post').forEach(p => setRecipe(p, FAMILIES[p.dataset.f])); };
+Object.entries(LAYOUTS).forEach(([k, n], i) => { const b = document.createElement('button'); b.textContent = n; if (!i) b.className = 'on';
+  b.onclick = () => { layBtns.querySelectorAll('button').forEach(x => x.className = ''); b.className = 'on'; drawMix(k); }; layBtns.appendChild(b); layBtns.append(' '); });
+drawMix('centre');
+
+// C
+const kitPost = document.getElementById('kitPost'), kitDiv = document.getElementById('kitDiv'); setRecipe(kitPost, FAMILIES['Old paper']);
+const KV = [["'❁'", '1px solid'], ["'◆ ◆ ◆'", '2px dotted'], ["''", '3px double']], KS = { S: '10px', M: '16px', L: '24px' };
+let kit = { v: 0, s: 'M', c: 'accent' };
+const drawKit = () => { kitPost.style.setProperty('--orn', KV[kit.v][0]); const col = kit.c === 'accent' ? FAMILIES['Old paper'].accent : FAMILIES['Old paper'].ink;
+  kitPost.style.setProperty('--line', `${KV[kit.v][1]} ${col}`); kitDiv.style.fontSize = KS[kit.s]; kitDiv.style.color = col; };
+const group = (cls, key, attr) => document.querySelectorAll('.' + cls).forEach(b => b.onclick = () => { document.querySelectorAll('.' + cls).forEach(x => x.classList.remove('on')); b.classList.add('on'); kit[key] = attr === 'v' ? +b.dataset[attr] : b.dataset[attr]; drawKit(); });
+group('kv', 'v', 'v'); group('ks', 's', 's'); group('kc', 'c', 'c'); drawKit();
+document.getElementById('raw').innerHTML = ['x','y','width','height','rotation','opacity','z-index','colour','thickness','line style','line length left','line length right','gap','ornament glyph','ornament font','ornament size','ornament colour','ornament offset','shadow blur','shadow x','shadow y','shadow colour','stroke width','stroke colour','blend mode','locked','hidden','name','arc','letter spacing','box','box colour','box border','box radius','highlight colour','highlight height','highlight lift','tashkeel colour','fade mask','fit'].map(s => `<div>• ${s}</div>`).join('');
+
+// D
+const rp = document.getElementById('rulePost'), rr = document.getElementById('ruleReport');
+setRecipe(rp, FAMILIES['Old paper']);
+const lum = (h) => { const c = [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const grey = (pct) => { const v = Math.round(255 * pct / 100).toString(16).padStart(2, '0'); return '#' + v + v + v; };
+const checkRules = () => {
+  const ink = grey(+rInk.value), m = +rMar.value, size = +rSize.value, paper = getComputedStyle(rp).getPropertyValue('--paper').trim() || '#f3e9d2';
+  rp.style.setProperty('--ink', ink); const t = rp.querySelector('.title'); t.style.left = t.style.right = m + 'px'; t.style.fontSize = size + 'px';
+  const cr = ratio(ink, paper), rules = [
+    [cr >= 4.5, `Contrast ${cr.toFixed(1)}:1 (needs ≥ 4.5)`],
+    [m >= 14, `Side margin ${Math.round(m * 4)}px at 1080 (needs ≥ 50px)`],
+    [size >= 18 && size <= 26, `Title ${Math.round(size * 4)}px is the clear hero (needs 72–104px here)`],
+    [t.scrollWidth <= t.clientWidth + 1, 'Every line fits its box'],
+  ];
+  rr.innerHTML = '<b>Rule checker</b><br>' + rules.map(([ok, s]) => `<span class="${ok ? 'good' : 'bad'}">${ok ? '✓' : '✗'}</span> ${s}`).join('<br>');
+};
+const rInk = document.getElementById('rInk'), rMar = document.getElementById('rMar'), rSize = document.getElementById('rSize');
+[rInk, rMar, rSize].forEach(i => i.oninput = checkRules);
+document.getElementById('rFix').onclick = () => { rInk.value = Math.min(+rInk.value, 25); rMar.value = Math.max(+rMar.value, 18); rSize.value = Math.min(Math.max(+rSize.value, 19), 24); checkRules(); };
+document.getElementById('rGen').onclick = () => {
+  // a random look inside the rules: light paper, dark ink (contrast passes), any hue for the accent
+  const h = Math.floor(Math.random() * 360), pl = 90 + Math.random() * 6;
+  rp.style.setProperty('--paper', `hsl(${h} ${20 + Math.random() * 40}% ${pl}%)`);
+  rp.style.setProperty('--accent', `hsl(${(h + 150 + Math.random() * 60) % 360} 60% 35%)`);
+  rp.style.setProperty('--paper', getComputedStyle(rp).getPropertyValue('--paper'));
+  rp.style.setProperty('--orn', ["'❁'", "'◆'", "'✦'", "'٭'", "''"][Math.floor(Math.random() * 5)]);
+  rp.style.setProperty('--radius', Math.random() < .3 ? '16px' : '0px');
+  const cs = document.createElement('canvas').getContext('2d'); cs.fillStyle = getComputedStyle(rp).getPropertyValue('--paper'); rp.style.setProperty('--paper', cs.fillStyle);
+  rInk.value = 12 + Math.floor(Math.random() * 12); rMar.value = 18 + Math.floor(Math.random() * 10); rSize.value = 19 + Math.floor(Math.random() * 5); checkRules();
+};
+checkRules();
+
+// E
+const BOARD = [
+  { f: 'Old paper', tags: ['classic', 'calm'], name: 'Manuscript' },
+  { f: 'Ink & brush', tags: ['bold', 'classic'], name: 'Black ink' },
+  { f: 'Minimal', tags: ['calm', 'modern'], name: 'Quiet white' },
+  { f: 'Futurism', tags: ['modern', 'bold'], name: 'Neon night' },
+  { f: 'Old paper', tags: ['festive', 'classic'], name: 'Eid gold', over: { paper: '#f7efd9', accent: '#b8862b', orn: "'✦'" } },
+];
+const cards = document.getElementById('cards');
+cards.innerHTML = BOARD.map((b, i) => `<div class="card" data-i="${i}">${mini(b.f, 'centre')}<div class="tags">${b.name}: ${b.tags.map(t => `<span>${t}</span>`).join('')}</div></div>`).join('');
+cards.querySelectorAll('.card').forEach(c => { const b = BOARD[+c.dataset.i]; const p = c.querySelector('.post'); setRecipe(p, { ...FAMILIES[b.f], ...(b.over || {}) }); });
+document.getElementById('moodGo').onclick = () => {
+  const want = document.getElementById('moodAsk').value;
+  const scored = BOARD.map((b, i) => ({ i, s: b.tags.includes(want) ? 2 - b.tags.indexOf(want) : 0 })).sort((a, b) => b.s - a.s);
+  const pick = BOARD[scored[0].i];
+  cards.querySelectorAll('.post').forEach(p => p.classList.remove('best')); cards.querySelectorAll('.post')[scored[0].i].classList.add('best');
+  const base = { ...FAMILIES[pick.f], ...(pick.over || {}) };
+  const nudge = (hex) => { const n = parseInt(hex.slice(1), 16), d = () => Math.round((Math.random() - .5) * 40); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, v + d()))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
+  const lays = ['top', 'side', 'frame'], lay = lays[Math.floor(Math.random() * 3)];
+  const out = document.getElementById('moodNew'); out.innerHTML = '<div class="card">' + mini('x', lay) + '<div class="tags">New, inspired by: ' + pick.name + '</div></div>';
+  setRecipe(out.querySelector('.post'), { ...base, accent: nudge(base.accent), paper: nudge(base.paper) });
+  document.getElementById('moodOut').innerHTML = `<b>Picked seed:</b> ${pick.name} (tags match "${want}").<br><b>Variation:</b> same family, accent and paper shifted, new layout "${lay}". It's inspired by the seed, not a copy.`;
+};
+</script>
+</body>
+</html>
