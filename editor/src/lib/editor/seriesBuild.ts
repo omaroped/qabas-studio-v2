@@ -16,7 +16,7 @@ const EDGE = 110;
 const FRAME_GAP = 40;
 
 /** The template's frame: what every slide keeps. Text slots (the style's sample bayt, body, poet…) are left out. */
-export function decorOf(template: Post): AnyElement[] {
+function decorOf(template: Post): AnyElement[] {
   return template.elements.filter((e) => {
     if (e.hidden) return false;
     if (DECOR_TYPES.has(e.type) || (e.role && DECOR_ROLES.has(e.role))) return true;
@@ -26,7 +26,7 @@ export function decorOf(template: Post): AnyElement[] {
 }
 
 /** Where the text stack may go (px, at 1080 wide): between the frame's top band and its bottom band. */
-export function contentZone(decor: AnyElement[], format: Post['format']): { top: number; bottom: number; width: number; height: number } {
+function contentZone(decor: AnyElement[], format: Post['format']): { top: number; bottom: number; width: number; height: number } {
   const { w, h } = FORMAT_DIMENSIONS[format];
   let top = EDGE, bottom = h - EDGE;
   for (const e of decor) {
@@ -75,7 +75,7 @@ const ROLE: Record<TextBox['role'], AnyElement['role']> = {
   quote: 'quote', ayah: 'quote', source: 'source', bayts: 'quote', closing: 'quote',
 };
 
-export interface BuildOptions { title?: string; measure: Measure; fonts: SeriesFonts; ctx: PlanContext; single?: boolean }
+interface BuildOptions { title?: string; measure: Measure; fonts: SeriesFonts; ctx: PlanContext; single?: boolean }
 
 /** The frame every slide keeps (with a slide counter added when the template has none, not on a single post) and the free zone inside it. */
 export function frameOf(template: Post, single = false) {

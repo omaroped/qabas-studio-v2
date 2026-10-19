@@ -1,6 +1,6 @@
 // Small colour helpers for the inspector controls (hex / rgba parsing, WCAG contrast).
 
-export interface Rgba { r: number; g: number; b: number; a: number }
+interface Rgba { r: number; g: number; b: number; a: number }
 
 export function parseColor(value: string): Rgba | null {
   const v = value.trim();

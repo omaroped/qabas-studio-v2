@@ -492,7 +492,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
   );
 };
 
-export type LibraryPhoto = { id: string; fileName: string; label: string; url: string; category: string };
+type LibraryPhoto = { id: string; fileName: string; label: string; url: string; category: string };
 
 /** The photo library (/api/photos): null while loading, [] when there are none or it could not be read. */
 export function useLibraryPhotos(): LibraryPhoto[] | null {

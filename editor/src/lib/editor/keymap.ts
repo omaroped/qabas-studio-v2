@@ -12,7 +12,7 @@ import { postsNewestFirst } from './postOrder';
 export const isTextType = (t: AnyElement['type']) => t !== 'image' && t !== 'rule' && t !== 'dots' && t !== 'seal';
 
 /** What the keys need from the canvas that is not in the store. */
-export type KeymapHost = {
+type KeymapHost = {
   setEditingId: (id: string | null) => void;
   toggleShortcuts: () => void;
 };
@@ -34,7 +34,7 @@ const plain = (e: KeyboardEvent, k: string) => !mod(e) && !e.altKey && e.key.toL
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 // order matters: the first match wins (Ctrl+Alt+C before Ctrl+C)
-export const KEYMAP: Binding[] = [
+const KEYMAP: Binding[] = [
   { scope: 'global', test: (e) => mod(e) && !e.shiftKey && e.key.toLowerCase() === 'z', run: (_e, s) => s.undo() },
   { scope: 'global', test: (e) => mod(e) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z')), run: (_e, s) => s.redo() },
   { scope: 'global', keepDefault: true, test: (e) => e.key === 'Escape', run: (_e, s, host) => { s.selectElement(null); host.setEditingId(null); s.setContextMenu(null); } },
@@ -69,7 +69,7 @@ const typingIn = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagNa
 const focusOnCanvas = () => { const a = document.activeElement; return !a || a === document.body || !!a.closest('.studio-canvas-workspace'); };
 
 /** Handle one keydown; true when a binding took it. */
-export function handleCanvasKey(e: KeyboardEvent, host: KeymapHost): boolean {
+function handleCanvasKey(e: KeyboardEvent, host: KeymapHost): boolean {
   if (e.defaultPrevented || typingIn(e.target)) return false;
   if (document.querySelector('[data-testid="palette"]')) return false; // the Ctrl+K switcher is open: its keys are its own
   const s = useEditorStore.getState();

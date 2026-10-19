@@ -6,7 +6,7 @@ import { ContentPost, ContentIssue, parseContent, validatePost, styleFor, nextSt
 import { fillPostFromContent } from './fill';
 
 export type ReviewStatus = 'needs_checking' | 'checked' | 'wrong';
-export interface ReviewEntry { status: ReviewStatus; postIds: string[] }
+interface ReviewEntry { status: ReviewStatus; postIds: string[] }
 
 interface ContentState {
   posts: ContentPost[];

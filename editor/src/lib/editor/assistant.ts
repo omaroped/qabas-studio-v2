@@ -10,7 +10,7 @@ import { chat } from '../ai/chat';
 //    and the model drives this tab through the studio tools — works on the web edition too;
 //  - agy (local studio only): the Antigravity CLI on this computer, through the MCP tools (see /api/assistant).
 
-export interface Msg { role: 'user' | 'assistant'; text: string; tools: string[]; error?: string; meta?: string }
+interface Msg { role: 'user' | 'assistant'; text: string; tools: string[]; error?: string; meta?: string }
 interface AssistantState {
   open: boolean; setOpen: (b: boolean) => void;
   conversationId: string | null;
@@ -24,7 +24,7 @@ export const useAssistant = create<AssistantState>()(persist((set) => ({
   reset: () => set({ conversationId: null, messages: [] }),
 }), { name: 'qabas-assistant', partialize: (s) => ({ conversationId: s.conversationId, messages: s.messages.slice(-30) }) }));
 
-export const TOOL_LABEL: Record<string, string> = {
+const TOOL_LABEL: Record<string, string> = {
   studio_state: 'Reading the post…', studio_catalog: 'Looking at the options…', studio_do: 'Changing the post…',
   studio_batch: 'Changing the post…', studio_export: 'Exporting…',
 };

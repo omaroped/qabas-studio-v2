@@ -11,7 +11,7 @@ import { withMarkColor } from './tashkeelFont';
 const cache = new Map<string, Promise<string | null>>();
 
 /** "#RGB", "#RRGGBB" or "#RRGGBBAA" → [r, g, b, a]; anything else → null. */
-export function hexRgba(c: string): [number, number, number, number] | null {
+function hexRgba(c: string): [number, number, number, number] | null {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(c.trim());
   if (!m) return null;
   const h = m[1].length === 3 ? m[1].split('').map((x) => x + x).join('') : m[1];
@@ -61,7 +61,7 @@ async function build(family: string, hex: string, rgba: [number, number, number,
 }
 
 /** The family that draws `fontFamily` with its tashkeel in `color` (null until it is ready, or when the font cannot be coloured). */
-export function tashkeelFamily(fontFamily: string, color: string): Promise<string | null> {
+function tashkeelFamily(fontFamily: string, color: string): Promise<string | null> {
   const family = familyName(fontFamily), rgba = hexRgba(color);
   if (!rgba) return Promise.resolve(null);
   const hex = '#' + rgba.map((v) => v.toString(16).padStart(2, '0')).join('');

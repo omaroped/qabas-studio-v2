@@ -11,7 +11,7 @@ import { HOSTED } from '../hosted/mode';
 
 // Render the canvas DOM to a PNG at native resolution. Editor-only overlays
 // (selection outlines, QA outlines, guides, safe-area) are switched off for the capture.
-export async function renderNodeToPng(node: HTMLElement, w: number, h: number, pixelRatio = 1): Promise<string> {
+async function renderNodeToPng(node: HTMLElement, w: number, h: number, pixelRatio = 1): Promise<string> {
   const { toPng, getFontEmbedCSS } = await import('html-to-image');
   node.classList.add('exporting');
   try {
@@ -36,7 +36,7 @@ export async function renderNodeToPng(node: HTMLElement, w: number, h: number, p
 }
 
 /** Families whose @font-face did not embed as a real font file (empty url(), or an error page saved as the font). */
-export function brokenFontFaces(css: string): string[] {
+function brokenFontFaces(css: string): string[] {
   const out = new Set<string>();
   for (const [face] of css.matchAll(/@font-face\s*{[^}]*}/g)) {
     const family = /font-family:\s*([^;]+);/.exec(face)?.[1].trim().replace(/^["']|["']$/g, '') ?? '?';
@@ -47,7 +47,7 @@ export function brokenFontFaces(css: string): string[] {
   return [...out];
 }
 
-export function downloadDataUrl(dataUrl: string, filename: string) {
+function downloadDataUrl(dataUrl: string, filename: string) {
   const a = document.createElement('a');
   a.href = dataUrl;
   a.download = filename;
@@ -57,7 +57,7 @@ export function downloadDataUrl(dataUrl: string, filename: string) {
 }
 
 /** File name: date_firstwords_format.png (the slug is only ever used here). */
-export function exportFileName(post: Post, scale = 1): string {
+function exportFileName(post: Post, scale = 1): string {
   const now = new Date();
   const d = now.toISOString().slice(0, 10);
   const t = now.toTimeString().slice(0, 8).replace(/:/g, '');
@@ -69,7 +69,7 @@ export function exportFileName(post: Post, scale = 1): string {
   return `${d}_${slug}_${post.format}${scale === 2 ? '@2x' : ''}_${t}_${now.getMilliseconds().toString().padStart(3, '0')}.png`;
 }
 
-export type ExportResult =
+type ExportResult =
   | { ok: true; fileName: string; url: string; dataUrl: string }
   | { ok: false; issues: Issue[] };
 
@@ -109,7 +109,7 @@ async function captureCurrentPost(force: boolean): Promise<ExportResult> {
   return { ok: true, fileName, url, dataUrl };
 }
 
-export type SetExportResult =
+type SetExportResult =
   | { ok: true; folder: string; files: string[]; saved: string | null; zipName: string }
   | { ok: false; slide: number; postId: string; issues: Issue[] };
 

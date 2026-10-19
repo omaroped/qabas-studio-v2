@@ -2,8 +2,8 @@
 // IndexedDB keeps far more than localStorage (hundreds of MB) and survives reloads; the browser
 // is asked to keep it (navigator.storage.persist) so it is not cleared when the disk is low.
 const DB = 'qabas-studio';
-export const STORES = ['posts', 'tombstones', 'trash', 'kv'] as const;
-export type StoreName = (typeof STORES)[number];
+const STORES = ['posts', 'tombstones', 'trash', 'kv'] as const;
+type StoreName = (typeof STORES)[number];
 
 let opening: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {

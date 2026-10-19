@@ -61,7 +61,7 @@ interface Props {
   onGuides: (g: Guides | null) => void;
 }
 
-export const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, displayW, others, safeSidePct, onGuides }) => {
+const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, displayW, others, safeSidePct, onGuides }) => {
   const updateElement = useEditorStore((s) => s.updateElement);
   const commitDrag = useEditorStore((s) => s.commitDrag);
   const scale = displayW / canvasW;
@@ -205,7 +205,7 @@ const ROLE_LABEL: Record<string, string> = { quote: 'Main text', ajuz: 'Second h
   frame: 'Frame', band: 'Band', background: 'Background', brand: 'Brand', 'counter-label': 'Counter label', 'location-label': 'Place & date', 'seal-caption': 'Seal caption', scholar: 'Scholar Name', portrait: 'Portrait' };
 
 /** A box over an element, in canvas %, turned with it (the overlay's frames sit exactly over their elements). */
-export const boxStyle = (e: AnyElement): React.CSSProperties => ({
+const boxStyle = (e: AnyElement): React.CSSProperties => ({
   position: 'absolute', left: `${e.x - e.width / 2}%`, top: `${e.y - e.height / 2}%`, width: `${e.width}%`, height: `${Math.max(e.height, 0.5)}%`,
   transform: `rotate(${e.rotation}deg)`,
 });

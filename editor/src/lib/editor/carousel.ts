@@ -20,7 +20,7 @@ const isCounter = (e: AnyElement) => e.type === 'counter' || e.role === 'slide-c
 const COUNT_RE = /(\d{1,3})(\s*\/\s*)(\d{1,3})/;
 
 /** Number one slide: counters show "NN / total", dots show the total with this slide active. Same post back when nothing changed. */
-export function numberSlide(post: Post, index: number, total: number, setId: string, format: PostFormat): Post {
+function numberSlide(post: Post, index: number, total: number, setId: string, format: PostFormat): Post {
   let changed = post.carousel?.id !== setId || post.carousel.index !== index || post.format !== format;
   const elements = post.elements.map((e) => {
     if (isText(e) && isCounter(e)) {
@@ -47,7 +47,7 @@ export function numberSet(slides: Post[], setId: string): Map<string, Post> {
 }
 
 /** The slot a slide's own text goes into: the body, else the quote, else the biggest paragraph / bayt / headline. */
-export function bodySlot(post: Post): TextElement | undefined {
+function bodySlot(post: Post): TextElement | undefined {
   const texts = post.elements.filter((e) => isText(e) && !e.hidden && !isCounter(e)) as TextElement[];
   const area = (e: TextElement) => e.width * e.height;
   return texts.find((e) => e.role === 'body') ?? texts.find((e) => e.role === 'quote')
@@ -57,7 +57,7 @@ export function bodySlot(post: Post): TextElement | undefined {
 }
 
 /** The slide's title slot (heading role or the headline), when it is not the body slot. */
-export function titleSlot(post: Post): TextElement | undefined {
+function titleSlot(post: Post): TextElement | undefined {
   const body = bodySlot(post);
   const texts = post.elements.filter((e) => isText(e) && !e.hidden && e.id !== body?.id && !isCounter(e)) as TextElement[];
   return texts.find((e) => e.role === 'heading') ?? texts.find((e) => e.type === 'headline');
@@ -79,12 +79,6 @@ export function slideFrom(from: Post, text = '', title?: string): Post {
     return el;
   });
   return copy;
-}
-
-/** Put text into a slide's body (and title) slot. */
-export function fillSlide(post: Post, text: string, title?: string): Post {
-  const body = bodySlot(post), head = titleSlot(post);
-  return { ...post, elements: post.elements.map((e) => e.id === body?.id ? { ...e, text } as AnyElement : title !== undefined && e.id === head?.id ? { ...e, text: title } as AnyElement : e) };
 }
 
 /** Split a story / page of information into slide texts: paragraphs first, long ones at sentence ends.

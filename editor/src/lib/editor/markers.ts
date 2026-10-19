@@ -99,7 +99,7 @@ const OPEN: Record<Exclude<MarkerKind, 'plain' | 'color'>, [string, string]> = {
   highlight: ['==', '=='], accent: ['*', '*'], bold: ['**', '**'], tag: ['[[', ']]'],
 };
 
-export function serializeSegments(segs: Segment[]): string {
+function serializeSegments(segs: Segment[]): string {
   return segs.map((s) => {
     if (!s.text) return '';
     if (s.kind === 'plain') return s.text;

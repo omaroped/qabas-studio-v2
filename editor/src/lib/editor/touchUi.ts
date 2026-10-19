@@ -53,7 +53,7 @@ function useMedia(query: string): boolean {
 }
 
 /** Phone layout: the context bottom bar and the trimmed top bar. */
-export const PHONE_QUERY = '(max-width: 767px)';
+const PHONE_QUERY = '(max-width: 767px)';
 export const useIsPhone = () => useMedia(PHONE_QUERY);
 /** Finger input: bigger handle hit areas. */
 export const useCoarsePointer = () => useMedia('(pointer: coarse)');

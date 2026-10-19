@@ -11,7 +11,7 @@ import { contrastRatio, formatColor, normaliseHex, parseColor, toHex } from './c
 // opacity when the field allows see-through colours, the browser's eyedropper where it has one, and a contrast hint),
 // plus a hex field you can type into directly.
 
-export interface ColorPickerProps {
+interface ColorPickerProps {
   value: string;
   onChange: (c: string) => void;
   swatches?: string[];

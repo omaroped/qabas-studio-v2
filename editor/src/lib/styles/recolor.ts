@@ -31,7 +31,7 @@ function roleColor(p: Palette, k: keyof Palette, lightPanel = false): RGB {
   return lightPanel ? mix(paper, ink, 0.07) : ink;
 }
 
-export function mapColor(c: string, from: Palette, to: Palette): string {
+function mapColor(c: string, from: Palette, to: Palette): string {
   const col = rgb(c);
   if (!col) return c; // gradients, rgba(), transparent: leave as designed
   const fp = rgb(from.panel), fpaper = rgb(from.paper);

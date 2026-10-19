@@ -10,7 +10,7 @@ const CAROUSEL = new Set(['qissat_qasida', 'muqarana']);
 const IGNORABLE = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/;
 
 /** Wrap the first occurrence of `word` in `text` with a marker, ignoring tashkeel and alef forms. */
-export function markFirst(text: string, word: string | undefined, open = '==', close = '=='): string {
+function markFirst(text: string, word: string | undefined, open = '==', close = '=='): string {
   if (!word || text.includes(open + word)) return text;
   const target = plainArabic(word);
   if (!target) return text;
@@ -35,7 +35,7 @@ function decorate(sample: string, value: string): string {
   return m ? `${m[1]}${value}${m[3]}` : value;
 }
 
-export interface FillResult { post: Post; hidden: string[] }
+interface FillResult { post: Post; hidden: string[] }
 
 export function fillPostFromContent(post: Post, c: ContentPost): FillResult {
   const t = c.text ?? {};

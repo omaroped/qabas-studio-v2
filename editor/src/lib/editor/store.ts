@@ -192,7 +192,7 @@ function fontsAvail(): Set<string> | null {
 const ARABIC_RE = /[\u0600-\u06FF]/;
 
 /** The font that stands in for a hidden one: your top favorite (Arabic text: one with full tashkeel), else the first font you haven't hidden. */
-export function preferredFont(forArabic = true): string | null {
+function preferredFont(forArabic = true): string | null {
   const banned = new Set(useTaste.getState().bannedFonts);
   const fams = useFonts.getState().families.filter((f) => !banned.has(f.family) && (!forArabic || f.script === 'arabic'));
   return (orderFavorites(fams)[0] ?? fams[0])?.family ?? null;

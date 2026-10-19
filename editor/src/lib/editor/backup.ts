@@ -7,11 +7,11 @@ import { validatePost } from './validate';
 // this browser, so this is how people move work between devices or keep a safe copy.
 const KIND = 'qabas-studio-backup';
 
-export function backupBlob(posts: Post[]): Blob {
+function backupBlob(posts: Post[]): Blob {
   return new Blob([JSON.stringify({ kind: KIND, version: 1, savedAt: new Date().toISOString(), posts }, null, 1)], { type: 'application/json' });
 }
 
-export function backupFileName(): string {
+function backupFileName(): string {
   return `qabas-backup-${new Date().toISOString().slice(0, 10)}.json`;
 }
 

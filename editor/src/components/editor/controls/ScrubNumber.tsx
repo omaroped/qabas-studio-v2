@@ -8,7 +8,7 @@ import { tr } from '@/lib/i18n';
 // Pointer events, so touch works too. A whole drag, or one burst of wheel turns, is ONE gesture (onGestureStart … onGestureEnd)
 // = one undo step; each typed value and each arrow press is its own step.
 
-export interface ScrubNumberProps {
+interface ScrubNumberProps {
   value: number;
   onChange: (v: number) => void;
   onGestureStart?: () => void;

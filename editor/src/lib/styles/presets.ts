@@ -1276,7 +1276,7 @@ const SAFE_PX: Record<PostFormat, { top: number; bottom: number; side: number }>
 };
 const DIMS: Record<PostFormat, { w: number; h: number }> = { feed: { w: 1080, h: 1350 }, grid: { w: 1080, h: 1440 }, square: { w: 1080, h: 1080 }, story: { w: 1080, h: 1920 }, reel: { w: 1080, h: 1920 }, avatar: { w: 1080, h: 1080 } };
 
-export function normalizeLayout(elements: AnyElement[], format: PostFormat): AnyElement[] {
+function normalizeLayout(elements: AnyElement[], format: PostFormat): AnyElement[] {
   const safe = SAFE_PX[format], dim = DIMS[format];
   const side = ((safe.side + 8) / dim.w) * 100, top = ((safe.top + 8) / dim.h) * 100, bottom = ((safe.bottom + 8) / dim.h) * 100;
   return elements.map((raw) => {

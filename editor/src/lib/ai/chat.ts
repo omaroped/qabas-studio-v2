@@ -8,7 +8,7 @@ import protocol from './postProtocol.json';
 // the model gets the same five tools the MCP server offers and drives the live editor through them.
 type Json = Record<string, unknown>;
 const POST_PROTOCOL = protocol.lines.join('\n'); // the shared step-by-step way to make a post
-export interface ChatTurn { role: 'user' | 'assistant'; text: string }
+interface ChatTurn { role: 'user' | 'assistant'; text: string }
 
 const TOOLS: { name: string; description: string; schema: Json }[] = [
   { name: 'studio_state', description: 'Read the open post: format, style, look, palette, texture, every element (id, type, text, font, size, colour, position, effects), QA issues and the newest posts. The studio brief in the message already has the essentials: call this only when you need full details (sizes, positions).', schema: { type: 'object', properties: {} } },
@@ -64,7 +64,7 @@ async function post(url: string, headers: Record<string, string>, body: Json, si
   return data as Json;
 }
 
-export interface ChatEvents { onTool: (name: string) => void; signal: AbortSignal }
+interface ChatEvents { onTool: (name: string) => void; signal: AbortSignal }
 
 /** Send one user message (with the earlier turns) and let the model work the studio until it answers. */
 export async function chat(history: ChatTurn[], message: string, ev: ChatEvents): Promise<{ text: string; tokens: number }> {

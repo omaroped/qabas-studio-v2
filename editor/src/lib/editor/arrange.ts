@@ -39,7 +39,7 @@ export function distributeElements(elements: AnyElement[], ids: string[], axis: 
 }
 
 /** What "copy style" takes from a text element: font, size, colours, tashkeel colour and effects — never the text or the position. */
-export const TEXT_STYLE_KEYS = [
+const TEXT_STYLE_KEYS = [
   'fontFamily', 'fontSize', 'fontSizeAuto', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textAlign', 'color',
   'tashkeelColor', 'hideTashkeel', 'strokeWidth', 'strokeColor', 'shadow', 'shadowBlur', 'shadowX', 'shadowY', 'shadowColor', 'arc',
   'highlightColor', 'highlightHeight', 'highlightLift', 'boxed', 'boxBg', 'boxColor', 'boxBorder', 'boxRadius',

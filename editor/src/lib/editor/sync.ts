@@ -160,7 +160,7 @@ export function hydrateFromDisk(): Promise<void> {
 }
 
 /** Start pending writes and keep a reload recovery copy; never race a running write with a beacon. */
-export function flushSaves() {
+function flushSaves() {
   rememberRecovery();
   for (const [id, entry] of pending) { clearTimeout(entry.timer); void send(id, entry); }
 }

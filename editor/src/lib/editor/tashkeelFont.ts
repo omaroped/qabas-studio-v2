@@ -111,7 +111,7 @@ function gsubClosure(v: DataView, gsub: Table, set: Set<number>) {
 
 /** Glyph ids that draw tashkeel: what the cmap gives for the harakat code points, plus the marks GSUB turns those into.
  *  (Not every GDEF mark: some fonts draw the dots of ب ت ن as separate mark glyphs, and those must keep the letter colour.) */
-export function markGlyphs(buf: ArrayBuffer): number[] {
+function markGlyphs(buf: ArrayBuffer): number[] {
   const v = new DataView(buf);
   const tables = readTables(v);
   const marks = new Set<number>();

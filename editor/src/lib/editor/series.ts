@@ -26,9 +26,9 @@ const ORNAMENT = /^[\s❁✦✧★☆◆◇❖•●▪■□◉○※✿❀❃�
 const REF_START = /^(?:رواه|أخرجه|اخرجه|متفق عليه|صححه|صحّحه|حسنه|حسّنه|حسَّنه|صحَّحه|انظر|السلسلة|البخاري|مسلم|أحمد|احمد|النسائي|الترمذي|أبو داود|ابو داود|ابن ماجه|الدارمي|مالك|الطبراني|البيهقي|الحاكم|ابن حبان)/;
 const HAS_NUMBER_REF = /\(\s*[\d٠-٩]+(?:\s*[/،,-]\s*[\d٠-٩]+)*\s*\)/;
 
-export const bare = (s: string) => s.replace(TASHKEEL, '');
+const bare = (s: string) => s.replace(TASHKEEL, '');
 /** Letters that take room on a line (tashkeel sits above or below). */
-export const visibleLength = (s: string) => bare(s).replace(/[=*[\]{}|]/g, '').length;
+const visibleLength = (s: string) => bare(s).replace(/[=*[\]{}|]/g, '').length;
 
 const tidy = (s: string) => s.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
 const isRef = (s: string) => { const t = bare(s.trim()); return REF_START.test(t) || (HAS_NUMBER_REF.test(t) && t.length < 120); };
@@ -170,19 +170,19 @@ export type Measure = (box: TextBox) => number;
 
 export interface SeriesSizes { body: number; hero: number; ayah: number; lead: number; ref: number; title: number; closing: number; bayt: number }
 /** Line heights: metric multiples of the font size (Arabic needs ≥ 1.48 for its tall letters and tashkeel). */
-export const LINE = { body: 1.9, hero: 1.85, title: 1.48, ref: 1.6, bayt: 2.1 };
-export const sizesFor = (body: number): SeriesSizes => ({
+const LINE = { body: 1.9, hero: 1.85, title: 1.48, ref: 1.6, bayt: 2.1 };
+const sizesFor = (body: number): SeriesSizes => ({
   body, lead: Math.round(body * 0.92), ref: Math.max(22, Math.round(body * 0.62)),
   hero: Math.round(body * 1.2), ayah: Math.round(body * 1.12), title: Math.round(body * 2), closing: Math.round(body * 1.35), bayt: Math.round(body * 1.05),
 });
 
-export interface PlanBox { widthPx: number; heightPx: number }
+interface PlanBox { widthPx: number; heightPx: number }
 /** Decorative marks the chosen fonts can draw (the series checks them first; '' = leave the mark out). */
 export interface Marks { star: string; flower: string; arrow: string }
-export const DEFAULT_MARKS: Marks = { star: '★', flower: '❁', arrow: '←' };
+const DEFAULT_MARKS: Marks = { star: '★', flower: '❁', arrow: '←' };
 export interface PlanContext { sizes: SeriesSizes; widthPx: number; emphasis: string[]; marks?: Marks }
 /** Gap between stacked boxes: about one line of body text (≥ 24px, as the layout rules ask). */
-export const gapFor = (s: SeriesSizes) => Math.max(28, Math.round(s.body * 1.1));
+const gapFor = (s: SeriesSizes) => Math.max(28, Math.round(s.body * 1.1));
 /** The gap above `cur`: a reference sits close to its quote, a lead close to what it leads into, a divider gets ≥ 45px. */
 export function gapBefore(prev: TextBox, cur: TextBox, s: SeriesSizes): number {
   const g = gapFor(s);
@@ -237,7 +237,7 @@ export function boxesOf(slide: SlidePlan, c: PlanContext): TextBox[] {
 export const heightOf = (b: TextBox, measure: Measure) => (b.role === 'divider' ? 4 : b.rows ? b.rows * b.size * b.lineHeight : measure(b));
 
 /** The px height of a slide's stack (boxes + gaps). */
-export function stackHeight(boxes: TextBox[], measure: Measure, s: SeriesSizes): number {
+function stackHeight(boxes: TextBox[], measure: Measure, s: SeriesSizes): number {
   return boxes.reduce((h, b, i) => h + heightOf(b, measure) + (i ? gapBefore(boxes[i - 1], b, s) : 0), 0);
 }
 
@@ -372,7 +372,7 @@ export function keywordOf(title: string | undefined): string | null {
 }
 
 /** Colour the words that carry the keyword with the accent (*word*); tashkeel and prefixes do not matter. */
-export function emphasize(text: string, words: string[]): string {
+function emphasize(text: string, words: string[]): string {
   const keys = words.map(bare).filter((w) => w.length >= 3);
   if (!keys.length) return text;
   return text.replace(/[؀-ۿݐ-ݿ]+/g, (w) => (keys.some((k) => bare(w).includes(k)) ? `*${w}*` : w));

@@ -7,7 +7,7 @@ import { persist } from 'zustand/middleware';
 // the post on the canvas is never translated or mirrored.
 // t('English text', { n: 3 }) → Arabic when the interface is Arabic; unknown strings fall back to English.
 
-export type Lang = 'en' | 'ar';
+type Lang = 'en' | 'ar';
 export const useLang = create<{ lang: Lang; setLang: (l: Lang) => void }>()(
   persist((set) => ({ lang: 'en', setLang: (lang) => set({ lang }) }), { name: 'qabas-lang' }),
 );

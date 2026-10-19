@@ -18,8 +18,8 @@ import type { PostFormat } from './types';
 const S = () => useEditorStore.getState();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export interface SeriesArgs { text: string; title?: string; style?: string; format?: PostFormat; emphasis?: string[]; maxSlides?: number }
-export interface SeriesReport {
+interface SeriesArgs { text: string; title?: string; style?: string; format?: PostFormat; emphasis?: string[]; maxSlides?: number }
+interface SeriesReport {
   set: string | undefined; open: string; bodySize: number; fonts: SeriesFonts; marks: Marks;
   slides: { id: string; slide: number; kind: SlideKind; errors: string[]; warnings: string[] }[];
 }
@@ -160,7 +160,7 @@ export async function makeSeries(a: SeriesArgs): Promise<SeriesReport> {
   return { set: S().posts.find((p) => p.id === ids[0])?.carousel?.id, open: ids[0], bodySize: sizes.body, fonts, marks, slides };
 }
 
-export interface PostReport { id: string; kind: SlideKind; bodySize: number; fonts: SeriesFonts; marks: Marks; errors: string[]; warnings: string[] }
+interface PostReport { id: string; kind: SlideKind; bodySize: number; fonts: SeriesFonts; marks: Marks; errors: string[]; warnings: string[] }
 
 /** One designed post from a short text (a bayt or a few, a hadith, an ayah, a quote, a paragraph) in one call, checked by QA. */
 export async function makePost(a: Omit<SeriesArgs, 'maxSlides'>): Promise<PostReport> {

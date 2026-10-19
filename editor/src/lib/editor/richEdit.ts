@@ -57,7 +57,7 @@ export function domToMarkers(root: HTMLElement): string {
 }
 
 /** Plain-text offset of a DOM position inside root, or null if outside. */
-export function plainOffset(root: HTMLElement, node: Node, offset: number): number | null {
+function plainOffset(root: HTMLElement, node: Node, offset: number): number | null {
   if (!root.contains(node)) return null;
   // normalise an element position to a text position where possible
   if (node.nodeType === 1) {
@@ -80,7 +80,7 @@ export function plainOffset(root: HTMLElement, node: Node, offset: number): numb
 }
 
 /** DOM position for a plain-text offset (inverse of plainOffset). */
-export function domPosition(root: HTMLElement, plain: number): { node: Node; offset: number } {
+function domPosition(root: HTMLElement, plain: number): { node: Node; offset: number } {
   let count = 0;
   let lastText: Text | null = null;
   for (const r of runs(root)) {

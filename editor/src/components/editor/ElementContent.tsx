@@ -45,7 +45,7 @@ const lumOf = ([r, g, b]: RGB) => { const f = (v: number) => { const s = v / 255
 const ratio = (a: RGB, b: RGB) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const mixRgb = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const toHex = (c: RGB) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-export function readableHighlight(bar: string, text: string, background: string): string {
+function readableHighlight(bar: string, text: string, background: string): string {
   const b = hexRgb(bar), t = hexRgb(text), bg = hexRgb(background);
   if (!b || !t) return bar;
   let c = bg ? mixRgb(bg.rgb, b.rgb, b.a) : b.rgb; // what the eye sees

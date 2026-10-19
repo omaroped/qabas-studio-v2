@@ -17,7 +17,7 @@ import { backgroundPixels, averageUnder, RGB, toHex as hex } from './bgPixels';
 //  - safe zones are the studio's own (qa.ts SAFE), which match Instagram's real crop.
 // Every number is in native pixels of the post (1080 wide) and in % of the canvas.
 
-export interface MeasuredElement {
+interface MeasuredElement {
   id: string;
   name: string;
   type: AnyElement['type'];
@@ -35,7 +35,7 @@ export interface MeasuredElement {
   visualWeight: number;     // ink area % × contrast/21  (area × contrast, not darkness)
 }
 
-export interface LayoutReport {
+interface LayoutReport {
   post: { id: string; format: string; styleId: string; width: number; height: number };
   elements: MeasuredElement[];
   emptySpacePct: number;

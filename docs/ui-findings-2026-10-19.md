@@ -36,3 +36,20 @@ Status: **fixed** = done in this pass, **open** = written down, not changed.
 
 Live page: DOMContentLoaded ≈ 90 ms (cached), ~500 KB transferred, fonts load only when a style
 uses them. No console errors on load. Nothing slow found worth changing.
+
+## Dead code and lint (same pass)
+
+Found with `npx knip` and `npx eslint .`; checked by hand before changing.
+
+- ~38 exports used only inside their own file lost `export` (UI kit `src/components/ui/*` and
+  `use-toast` left as they are — they are a library).
+- Removed two dead functions: `fillSlide` (carousel.ts) and `exists` (telegram-core.mjs).
+- `@radix-ui/react-direction` was imported by `Editor.tsx` but missing from `package.json` — added.
+- ESLint now ignores the laptop studio's build folder `.next-studio/` (5,564 false problems → 0).
+
+Left on purpose:
+
+- `scripts/creative-control.mjs`, `render-book-previews.mjs`, `render-scholar-layouts.mjs` — unused,
+  but the folder-reorg branch (`claude/wizardly-sammet-e0bdc9`) moves them; decide after it merges.
+- knip false positives: Next API routes, `proxy.ts`, `fontkit`, the PostCSS config, and helpers used
+  only by server routes (e.g. `versesOf`).

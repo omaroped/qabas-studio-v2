@@ -287,9 +287,9 @@ export function textureById(id: string): TexturePreset {
 
 // Random-speck textures (no gradients) repeat invisibly, so draw ONE small tile and let the browser repeat it.
 // Fine Dark Grain alone was ~12,000 SVG circles over the whole post (~1 MB) that the browser re-blended on every drag frame.
-export const TEXTURE_TILE = 270;
+const TEXTURE_TILE = 270;
 const TILED_TEXTURES = new Set(['cotton-paper', 'stone-paper', 'fine-dark-grain', 'stucco-plaster']);
-export const isTiledTexture = (id: string) => TILED_TEXTURES.has(id);
+const isTiledTexture = (id: string) => TILED_TEXTURES.has(id);
 export function textureDataUrl(id: string, w: number, h: number, tc: { tint: string; intensity: number; scale: number; blend: string }): string {
   const t = isTiledTexture(id);
   const svg = textureById(id).build(t ? TEXTURE_TILE : w, t ? TEXTURE_TILE : h, tc.tint, tc.intensity, tc.scale, tc.blend);

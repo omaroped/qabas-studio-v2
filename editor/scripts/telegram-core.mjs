@@ -1,6 +1,5 @@
 // Turn a Telegram message into a finished post image, using the running studio (same path as the Content panel).
 // Used by scripts/telegram-bot.mjs and by the click test (no Telegram needed to test it).
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,7 +62,7 @@ export const KINDS = { bayt: 'شعر', hikma: 'حكمة / اقتباس', ayah: '
 export const KIND_STYLE = { bayt: 'night-archive', hikma: 'highlighter-quote', ayah: 'calligraphic-watermark', word: 'maroon-blush' };
 
 /** bayt | hikma | ayah | word — or 'unsure' (two lines that do not look like a sadr and an ajuz). */
-export function detectKind(m) {
+function detectKind(m) {
   if (m.verse) {
     if (m.verse.length === 2 && !m.split) {
       const [a, b] = m.verse.map(plainLen);
@@ -127,4 +126,3 @@ export async function studioConnected() {
   try { const j = await (await fetch(`${STUDIO}/api/agent`)).json(); return botPage.id ? (j.botPages ?? []).includes(botPage.id) : (j.botPages ?? []).length > 0; } catch { return false; }
 }
 
-export const exists = (f) => fs.existsSync(f);

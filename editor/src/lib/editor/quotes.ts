@@ -25,7 +25,7 @@ export interface QuoteItem {
   status: QuoteStatus;
 }
 
-export function formatArabicQuoteWithHighlight(text: string): string {
+function formatArabicQuoteWithHighlight(text: string): string {
   if (!text) return '';
   if (text.includes('==')) return text; // already contains highlight markers
   // Auto-highlight the clause after the first "،" or "؛"

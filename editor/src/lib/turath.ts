@@ -24,7 +24,7 @@ interface RawHit { book_id: number; meta: string; text: string }
 
 const TASHKEEL = /[ً-ْٰـ]/g;
 /** Text without tashkeel/tatweel and extra spaces: used to spot the same verse twice. */
-export const bare = (s: string) => s.replace(TASHKEEL, '').replace(/\s+/g, ' ').trim();
+const bare = (s: string) => s.replace(TASHKEEL, '').replace(/\s+/g, ' ').trim();
 
 const stripTags = (s: string) => s.replace(/<[^>]*>/g, '');
 const clean = (s: string) =>
@@ -49,7 +49,7 @@ function poetFrom(line: string): string {
 }
 
 /** Every bayt on a hit's page that contains the searched words (marked <em> by Turath). */
-export function versesOfHit(hit: RawHit): TurathVerse[] {
+function versesOfHit(hit: RawHit): TurathVerse[] {
   let meta: { page?: number; vol?: string; book_name?: string; author_name?: string } = {};
   try { meta = JSON.parse(hit.meta); } catch (e) { console.error('Turath: unreadable meta for book', hit.book_id, e); }
   const lines = hit.text.split('\n');

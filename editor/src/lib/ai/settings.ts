@@ -7,7 +7,7 @@ import { HOSTED } from '../hosted/mode';
 // Which AI the studio chat talks to. The key is the user's own, kept only in this browser
 // (localStorage) and sent only to the provider they chose — never to Qabas or anyone else.
 export type ProviderId = 'openrouter' | 'anthropic' | 'ollama' | 'custom' | 'agy';
-export interface ProviderInfo { id: ProviderId; name: string; baseUrl: string; needsKey: boolean; keyUrl?: string; note: string; defaultModel: string }
+interface ProviderInfo { id: ProviderId; name: string; baseUrl: string; needsKey: boolean; keyUrl?: string; note: string; defaultModel: string }
 
 export const PROVIDERS: ProviderInfo[] = [
   { id: 'openrouter', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', needsKey: true, keyUrl: 'https://openrouter.ai/keys', note: 'One key, many models — includes free ones.', defaultModel: '' },

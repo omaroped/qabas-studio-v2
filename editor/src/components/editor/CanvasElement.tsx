@@ -20,7 +20,7 @@ const DOUBLE_TAP_MS = 350;
 
 /** Background panels, frames and full-page photos: clicks pass through them to what you can see (text, pictures).
  *  Select them from Layers or with Ctrl+click (which walks down through everything at that spot). */
-export function isBackdrop(el: AnyElement): boolean {
+function isBackdrop(el: AnyElement): boolean {
   if (el.role === 'frame' || el.role === 'band' || el.role === 'background') return true;
   if ('text' in el && typeof (el as { text?: unknown }).text === 'string' && ['paragraph', 'headline', 'label', 'footer'].includes(el.type)) return !stripMarkers((el as { text: string }).text).trim();
   return el.type === 'image' && el.width >= 95 && el.height >= 95;
@@ -55,7 +55,7 @@ type Drag = {
 };
 
 /** The DOM nodes that show these elements: the element itself and its frame / outline in the overlay (and the group box). */
-export const nodesOf = (ids: string[]): HTMLElement[] => [
+const nodesOf = (ids: string[]): HTMLElement[] => [
   ...ids.flatMap((id) => [...document.querySelectorAll<HTMLElement>(`.studio-canvas [data-el-id="${CSS.escape(id)}"], [data-sel-frame="${CSS.escape(id)}"], [data-multi-frame="${CSS.escape(id)}"]`)]),
   ...(ids.length > 1 ? document.querySelectorAll<HTMLElement>('[data-group-box]') : []), // the group's transform box moves with it
 ];

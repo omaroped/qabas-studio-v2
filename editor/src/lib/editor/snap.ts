@@ -3,7 +3,7 @@ import { AnyElement } from './types';
 // Snapping for move and resize. All values are % of the canvas.
 export interface Guides { h: number[]; v: number[] }
 
-export const SNAP_PCT = 1.2; // snap when within 1.2% of a target
+const SNAP_PCT = 1.2; // snap when within 1.2% of a target
 
 /** Canvas edges, centre, safe margins, and every other element's edges and centre. */
 export function snapTargets(others: AnyElement[], safeSidePct: number) {

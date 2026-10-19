@@ -6,7 +6,7 @@
 // The text nodes are left out of the rendered copy only, so nothing flickers on screen.
 
 export type RGB = [number, number, number];
-export interface BgPixels { data: ImageData; k: number }
+interface BgPixels { data: ImageData; k: number }
 
 // Speed: the browser parses and draws the whole SVG of the render in one go on the main thread, so it must stay small.
 // - Only the fonts of letters still drawn (e.g. a seal's letter) are embedded; the text nodes are left out, so most posts need none.
