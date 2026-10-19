@@ -26,6 +26,11 @@ if (prompt.startsWith('Generate exactly ONE image')) {
   const W = 80, H = 100, row = Buffer.concat([Buffer.from([0]), Buffer.alloc(W * 3, Buffer.from([0x2e, 0x5e, 0x8c]))]);
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr.set([8, 2, 0, 0, 0], 8);
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.concat(Array(H).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
+  if (/quota-test/.test(prompt)) { // what real agy says when the free image quota is used up: no picture, only words
+    out({ event: 'init', conversation_id: conv, init: { cwd: process.cwd(), tools: [], permission_mode: 'default', model: 'stub' } });
+    out({ event: 'result', result: { conversation_id: conv, status: 'SUCCESS', response: 'Image generation failed: 429 RESOURCE_EXHAUSTED. You have exhausted your capacity on this model. Your quota will reset after 1h20m44s.', duration_seconds: 1, num_turns: 1, usage: { total_tokens: 0 } } });
+    process.exit(0);
+  }
   fs.mkdirSync(path.join(brain, conv), { recursive: true });
   fs.writeFileSync(path.join(brain, conv, `stub_image_${Date.now()}.png`), png);
   out({ event: 'init', conversation_id: conv, init: { cwd: process.cwd(), tools: [], permission_mode: 'default', model: 'stub' } });

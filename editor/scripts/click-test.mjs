@@ -509,6 +509,7 @@ check('AI chat setup: “Allow” lets agy use only the studio tools (rule saved
   const gi2 = await agent('generate_image', { prompt: 'olive branch on linen', target: slotId }); await settle(500);
   const filled = (await post()).elements.find((e) => e.id === slotId)?.src === gi2.result?.url;
   const wrong = await agent('generate_image', { prompt: 'x y z', target: (await post()).elements.find((e) => e.type !== 'image').id });
+  const quota = await agent('generate_image', { prompt: 'quota-test night sky' }); // the stand-in answers like agy with no quota left
   await agent('remove_element', { id: slotId });
   // the test pictures go to data/_to_delete/generated-test/ (moved, never deleted)
   const moveDir = path.join(DATA, '_to_delete', 'generated-test'); fs.mkdirSync(moveDir, { recursive: true });
@@ -516,6 +517,8 @@ check('AI chat setup: “Allow” lets agy use only the studio tools (rule saved
   check('generate_image: a new picture (agy stand-in) becomes a full-canvas background behind everything, one undo step; it can also fill an image element; a text element is refused',
     gi.ok && giFile?.ok && giType === 'image/png' && atBack && full && undone && gi2.ok && filled && !wrong.ok,
     `url ${gi.result?.url} (${giFile?.status} ${giType}), at back: ${atBack}, full canvas: ${full}, undo removes it: ${undone}, fills slot: ${filled}, text target refused: “${wrong.error}”`);
+  check('generate_image: when the free picture quota is used up, the error says so with the reset time (not "try a simpler description")',
+    !quota.ok && /quota is used up/.test(quota.error ?? '') && /1 h 20 min/.test(quota.error ?? '') && !/simpler description/.test(quota.error ?? ''), `error: “${quota.error}”`);
 }
 await p.getByTestId('assistant-close').click(); await p.evaluate(() => { window.__qabasAgyStub = false; }); await settle(300);
 

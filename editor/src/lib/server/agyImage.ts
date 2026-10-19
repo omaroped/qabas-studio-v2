@@ -32,6 +32,15 @@ It is the background photo of an Arabic poetry post; the studio adds the words l
 Do not run commands, do not read or write files.`;
 }
 
+/** agy's image model has a free quota. When it is used up, agy only SAYS so in its answer (HTTP 429): turn that into
+ *  one plain sentence with the reset time, so the chat tells Omar and does not retry with "a simpler description". */
+export function quotaMessage(text: string): string | null {
+  if (!/\b429\b|RESOURCE_EXHAUSTED|exhausted your capacity|quota (?:is )?(?:currently )?exhausted|quota exhaustion/i.test(text)) return null;
+  const m = /reset(?:s)? (?:after|in) (?:approx(?:imately|\.)? )?(\d+h ?\d+m|\d+ hours?(?: and \d+ minutes?)?|\d+ minutes?)/i.exec(text);
+  const when = m ? m[1].replace(/(\d+)h ?(\d+)m/, '$1 h $2 min') : 'a while';
+  return `Google's free picture quota is used up for now (429): it resets in about ${when}. No picture was made. Do not try again before then; use a photo already in the library, or design without one, and tell Omar.`;
+}
+
 const g = globalThis as unknown as { __qabasAgyImage?: ChildProcess | null };
 export const isGenerating = () => !!g.__qabasAgyImage;
 
@@ -53,13 +62,14 @@ export function generateImage(prompt: string, aspect: Aspect, stub = false): Pro
     } catch (e) { reject(new Error(`Could not start "${cmd}": ${(e as Error).message}`)); return; }
     g.__qabasAgyImage = child;
     const killer = setTimeout(() => { try { child.kill('SIGTERM'); } catch (e) { console.error('agy image: could not stop agy', e); } }, (TIME_LIMIT_S + 20) * 1000);
-    let buf = '', stderr = '', conv: string | null = null, status = '', agyError = '';
+    let buf = '', stderr = '', conv: string | null = null, status = '', agyError = '', said = '';
     const onLine = (line: string) => {
       if (!line.trim()) return;
       let ev: Record<string, any>;
-      try { ev = JSON.parse(line); } catch { if (/AGY_ERROR/.test(line)) agyError = line.trim(); return; }
+      try { ev = JSON.parse(line); } catch { if (/AGY_ERROR/.test(line)) agyError = line.trim(); said += line + '\n'; return; }
       if (ev.event === 'init') conv = ev.conversation_id ?? conv;
-      else if (ev.event === 'result') { const r = ev.result ?? {}; conv = r.conversation_id ?? conv; status = String(r.status ?? ''); agyError = r.error ? String(r.error) : agyError; }
+      else if (ev.event === 'step_update' && ev.step_update?.text_delta) said = (said + ev.step_update.text_delta).slice(-8000);
+      else if (ev.event === 'result') { const r = ev.result ?? {}; conv = r.conversation_id ?? conv; status = String(r.status ?? ''); agyError = r.error ? String(r.error) : agyError; said += `\n${r.response ?? ''}`; }
     };
     child.stdout!.on('data', (d: Buffer) => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); } });
     child.stderr!.on('data', (d: Buffer) => { stderr = (stderr + d.toString('utf8')).slice(-4000); });
@@ -69,14 +79,14 @@ export function generateImage(prompt: string, aspect: Aspect, stub = false): Pro
       if (buf.trim()) onLine(buf);
       const why = agyError || stderr.trim().split('\n').filter((l) => /AGY_ERROR|error/i.test(l)).slice(-2).join(' ');
       if (!conv) return reject(new Error(why || `agy stopped (exit ${code}) without starting a conversation.`));
-      if (status && !/success|ok|done|complete/i.test(status)) return reject(new Error(why || `agy status: ${status}`));
+      if (status && !/success|ok|done|complete/i.test(status)) return reject(new Error(quotaMessage(`${said}\n${agyError}\n${stderr}`) || why || `agy status: ${status}`));
       const dir = path.join(brain, path.basename(conv)); // basename: the id names a folder, never a path
       let files: { p: string; t: number }[] = [];
       try {
         files = fs.readdirSync(dir).filter((f) => IMAGE_EXT.has(path.extname(f).toLowerCase()))
           .map((f) => ({ p: path.join(dir, f), t: fs.statSync(path.join(dir, f)).mtimeMs })).filter((f) => f.t >= t0 - 1000).sort((a, b) => b.t - a.t);
       } catch (e) { console.error('agy image: cannot read', dir, e); }
-      if (!files.length) return reject(new Error(why || 'agy answered but made no picture. Try again with a simpler description.'));
+      if (!files.length) return reject(new Error(quotaMessage(`${said}\n${agyError}\n${stderr}`) || why || 'agy answered but made no picture. Try again with a simpler description.'));
       const src = files[0].p;
       const slug = prompt.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'image';
       const fileName = `${slug}-${Date.now()}${path.extname(src).toLowerCase()}`;
