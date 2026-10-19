@@ -61,17 +61,17 @@ export async function openPostId() {
 }
 
 /**
- * Export what is open in the bot's page: a carousel → every slide (an album), else one PNG.
+ * Export what is open in the bot's page at 2160px (2K): a carousel → every slide (an album), else one PNG.
  * Returns { ok: true, files: [...] } or { ok: false, issues: [...] }.
  */
 export async function exportOpen() {
   const st = await agent('state'), postId = st.posts?.find((p) => p.open)?.id;
   if (st.carousel) {
-    const r = await agent('export_carousel', { scale: 1 });
+    const r = await agent('export_carousel', { scale: 2 });
     if (r.blocked) return { ok: false, postId, issues: [`slide ${r.slide}: ${r.issues.map((i) => i.message).join('; ')}`] };
     return { ok: true, files: r.files.map((f) => path.join(EXPORTS, r.folder, f)), postId };
   }
-  const r = await agent('export', { scale: 1 });
+  const r = await agent('export', { scale: 2 });
   if (r.blocked) return { ok: false, postId, issues: r.issues.map((i) => i.message) };
   return { ok: true, files: [path.join(EXPORTS, r.fileName)], postId };
 }

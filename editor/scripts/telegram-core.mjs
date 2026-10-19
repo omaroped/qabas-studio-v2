@@ -91,7 +91,7 @@ export function contentFor(m, kind, { id, style, highlight } = {}) {
 async function exportNow(id, postId) {
   const qa = (await agent('qa')).issues.filter((i) => i.severity === 'error').map((i) => i.message);
   if (qa.length) return { ok: false, id, postId, issues: qa };
-  const ex = await agent('export', { scale: 1 });
+  const ex = await agent('export', { scale: 2 }); // 2160px: Telegram files keep full quality
   if (ex.blocked) return { ok: false, id, postId, issues: ex.issues.map((i) => i.message) };
   return { ok: true, id, postId, file: path.join(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'), 'exports', ex.fileName), fileName: ex.fileName };
 }

@@ -1,7 +1,7 @@
 // Telegram bot, AI mode, end to end (run against a TEST studio, never Omar's live one on 8765):
 //   STUDIO_URL=http://127.0.0.1:8797 QABAS_DATA_DIR=<the test studio's data folder> npm run test:telegram
 // A stand-in Telegram server feeds the bot a conversation; the stand-in agy (scripts/agy-stub.mjs) plays the AI.
-// Checks: a message → the agent edits the bot's studio page → the post comes back as a 1080px photo with the
+// Checks: a message → the agent edits the bot's studio page → the post comes back as a 2160px (2K) photo plus the same image as a full-quality file with the
 // agent's answer; a follow-up edits the SAME post in the same conversation; a carousel comes back as an album;
 // progress is shown ("working…" edited to "Done"); a stranger is refused; /quick and /ai switch the mode.
 import http from 'node:http';
@@ -68,8 +68,8 @@ try {
   if (img1) fs.writeFileSync(path.join(DATA, 'test-shots', '50-telegram-ai-photo.png'), ph1.body.subarray(img1.at));
   const cap1 = ph1 ? field(ph1.body, 'caption') : '';
   const post1 = prefs().postId, paper1 = post1 ? disk(post1).palette?.paper : null;
-  check('AI mode: a request in words → the agent changes the post → a 1080px photo comes back with the agent\'s answer',
-    got1 && img1?.w === 1080 && /#1a2b3c/i.test(cap1) && /first message: true/.test(cap1) && paper1?.toLowerCase() === '#1a2b3c',
+  check('AI mode: a request in words → the agent changes the post → a 2K (2160px) photo comes back with the agent\'s answer',
+    got1 && img1?.w === 2160 && /#1a2b3c/i.test(cap1) && /first message: true/.test(cap1) && paper1?.toLowerCase() === '#1a2b3c',
     `photo ${img1?.w}x${img1?.h}; caption "${cap1.slice(0, 80)}"; post ${post1} paper ${paper1}${got1 ? '' : ` | sent ${sent.map((x) => x.method).join(',')} | texts ${json('sendMessage').map((t) => t.text.slice(0, 160)).join(' / ')} | bot log: ${botLog.slice(-400)}`}`);
   const edits = json('editMessageText').map((e) => e.text);
   check('Progress: a "working…" note is sent, then edited to "Done"', json('sendMessage').some((t) => t.chat_id === 42 && /working/.test(t.text)) && edits.some((t) => /Done/.test(t)), edits.join(' | ').slice(0, 200));
@@ -89,8 +89,16 @@ try {
   const got3 = await waitFor(() => of('sendMediaGroup').length >= 1, 180000);
   const album = got3 ? of('sendMediaGroup')[0] : null, media = album ? JSON.parse(field(album.body, 'media') || '[]') : [];
   const slides = album ? pngs(album.body) : [];
-  check('A carousel comes back as one album of its slides (1080px each)', got3 && media.length === 3 && slides.length === 3 && slides.every((s) => s.w === 1080),
+  check('A carousel comes back as one album of its slides (2160px each)', got3 && media.length === 3 && slides.length === 3 && slides.every((s) => s.w === 2160),
     `${media.length} items, ${slides.map((s) => `${s.w}x${s.h}`).join(' ')}${got3 ? '' : ` | bot log: ${botLog.slice(-400)}`}`);
+
+  // 5. every result also comes as full-quality 2K files (Telegram compresses photos, not files)
+  const origAlbum = await waitFor(() => of('sendMediaGroup').length >= 2, 60000) ? of('sendMediaGroup')[1] : null;
+  const origMedia = origAlbum ? JSON.parse(field(origAlbum.body, 'media') || '[]') : [], origFiles = origAlbum ? pngs(origAlbum.body) : [];
+  const single = of('sendDocument').map((d) => pngs(d.body)[0]).filter(Boolean).filter((p) => p.w === 2160);
+  check('2K originals: each AI post also comes as a 2160px file, a carousel as one album of files',
+    single.length >= 2 && origMedia.length === 3 && origMedia.every((m) => m.type === 'document') && origFiles.every((f) => f.w === 2160),
+    `single files ${single.length}; album ${origMedia.map((m) => m.type).join(',')} ${origFiles.map((f) => `${f.w}x${f.h}`).join(' ')}`);
 
 } finally {
   push(42, '/new'); await sleep(1500);

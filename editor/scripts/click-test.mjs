@@ -1024,8 +1024,8 @@ await fetch(`${STUDIO_URL}/api/content`, { method: 'DELETE', headers: { 'Content
   push(tap('ty:hikma')); await waitFor(() => docs().length >= 5, 30000); await settle(800);
   const prose = tgPost(); steps.push(`asked ${asked} → ${prose.post.styleId}`);
   bot.kill(); fake.close();
-  check('Telegram bot conversation: stranger refused; bayt → PNG with buttons; "Another style" re-designs; tap several words to highlight them (neighbours become one phrase); «الله» gets the big-title style; unclear text → the bot asks the type',
-    refused && w === 1080 && h === 1350 && first.post.styleId === 'hairline-classic' && afterNext !== 'hairline-classic' && hl.startsWith('==السَّيْفُ أَصْدَقُ==') && hl.includes('==الكُتُبِ==')
+  check('Telegram bot conversation: stranger refused; bayt → 2K PNG with buttons; "Another style" re-designs; tap several words to highlight them (neighbours become one phrase); «الله» gets the big-title style; unclear text → the bot asks the type',
+    refused && w === 2160 && h === 2700 && first.post.styleId === 'hairline-classic' && afterNext !== 'hairline-classic' && hl.startsWith('==السَّيْفُ أَصْدَقُ==') && hl.includes('==الكُتُبِ==')
       && word.post.styleId === 'maroon-blush' && quote(word.post).includes('الله') && asked && prose.post.styleId === 'highlighter-quote',
     steps.join(' | ') + (docs().length < 5 ? ` | bot log: ${botLog.slice(-300)}` : ''));
   // tidy: content entries and posts made by the bot

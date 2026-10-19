@@ -101,6 +101,23 @@ async function sendImages(chat_id, files, caption) {
   }
 }
 
+// the same images as files: Telegram compresses photos, files arrive at full 2K quality (up to 10 per message)
+async function sendOriginals(chat_id, files) {
+  for (let i = 0; i < files.length; i += 10) {
+    const group = files.slice(i, i + 10), form = new FormData();
+    form.append('chat_id', String(chat_id));
+    if (group.length === 1) {
+      form.append('caption', '2K · full quality');
+      form.append('document', new Blob([fs.readFileSync(group[0])], { type: 'image/png' }), path.basename(group[0]));
+      await tg('sendDocument', form);
+      continue;
+    }
+    form.append('media', JSON.stringify(group.map((_, k) => ({ type: 'document', media: `attach://d${k}`, ...(k === group.length - 1 ? { caption: '2K · full quality' } : {}) }))));
+    group.forEach((f, k) => form.append(`d${k}`, new Blob([fs.readFileSync(f)], { type: 'image/png' }), `${String(i + k + 1).padStart(2, '0')}.png`));
+    await tg('sendMediaGroup', form);
+  }
+}
+
 const prefs = (() => {
   try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); }
   catch (e) { if (e.code !== 'ENOENT') console.error(`Could not read ${PREFS}; starting with no saved styles.`, e.message); return {}; }
@@ -230,8 +247,11 @@ async function aiTurn(chat, text) {
   const ex = await exportOpen();
   if (ex.postId) { p.postId = ex.postId; savePrefs(); }
   if (!ex.ok) return say(chat, `${r.response ? r.response + '\n\n' : ''}The post is in the studio, but the quality check stopped the export:\n• ${ex.issues.join('\n• ')}\nAsk me to fix it.`);
-  await sendImages(chat, ex.files, r.response);
-  return finish(`✅ Done in ${steps.length} steps.`);
+  // the preview may be refused (Telegram's 10 MB photo limit); the 2K files still go out
+  try { await sendImages(chat, ex.files, r.response); }
+  catch (e) { console.warn('preview photo failed, sending the files only:', e.message); if (r.response) await say(chat, r.response); }
+  await finish(`✅ Done in ${steps.length} steps.`);
+  return sendOriginals(chat, ex.files);
 }
 
 async function onButton(q) {
