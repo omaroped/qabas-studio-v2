@@ -59,7 +59,7 @@ npm run agent -- batch '{"commands":[{"action":"set_profile_preset","args":{"pre
 ## What the AI can do
 
 It has 5 tools:
-- `studio_state`: reads the open post.
+- `studio_state`: reads the open post in full (for a fast start use the `brief` action).
 - `studio_catalog`: lists styles, presets, fonts and textures.
 - `studio_do`: runs one action.
 - `studio_batch`: runs many actions at once.
@@ -72,10 +72,20 @@ Full list: `npm run agent -- help`.
 
 ## How the AI makes a post (the post protocol)
 
-Every studio AI (MCP server, ✦ AI chat, Antigravity chat) gets the same step-by-step plan from
-`src/lib/ai/postProtocol.json`, so it builds instead of reading forever:
-brief → read (2 calls) → one idea → layout plan (like a storyboard frame) → build in one batch → check and fix (2 rounds at most) → finish.
-It aims for 6 tool calls and stops at 10, telling you what is still wrong. Edit that file to change the plan for all of them.
+Every studio AI (MCP server, ✦ AI chat, Antigravity chat) gets the same plan from
+`src/lib/ai/postProtocol.json`, so it builds instead of reading forever. The **fast path** comes first:
+
+- `brief`: the base knowledge in one small read (about 8,000 characters instead of ~50,000 for state + catalog):
+  Omar's rules, hidden fonts and liked styles, every style id with what it is for, the fonts, the open post's element ids.
+  The ✦ AI chat sends it with every message, so the model makes no read calls at all.
+- `make_post {text}`: one designed post from a short text (a bayt or a few abyat, a hadith, an ayah, a quote, a paragraph)
+  in one call, about 1 second: layout, fonts that draw every letter, sizes, colours, QA.
+- `make_series {text}`: a whole carousel from a long text in one call.
+- a change to the open post: one `studio_batch` ending with `qa`.
+
+A typical job is 1 to 3 tool calls. For a hand-made design it falls back to the long protocol:
+brief → read (1 call) → one idea → layout plan → build in one batch → check and fix (2 rounds at most) → finish (10 calls at most).
+Edit that file to change the plan for all of them.
 
 ## Example prompts
 

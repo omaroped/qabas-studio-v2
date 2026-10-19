@@ -108,6 +108,34 @@ try {
   const r3 = await agent('make_series', { text: SHORT });
   check('A short series with one hadith has no errors (« » drawable)', !!r3.result?.slides?.length && r3.result.slides.every((s) => !s.errors.length), r3.error || r3.result.slides.filter((s) => s.errors.length).map((s) => `#${s.slide}: ${s.errors.join('; ')}`).join(' | '));
   check('The title star is a mark the fonts can draw', !!r3.result?.marks?.star && !!rep.marks?.star, `${JSON.stringify(rep.marks)} / ${JSON.stringify(r3.result?.marks)}`);
+  // 8. the fast path: one post from a short text in one call, and the small brief instead of state + catalog
+  const BAYT = 'إِذا غامَرتَ في شَرَفٍ مَرومِ\nفَلا تَقنَع بِما دونَ النُجومِ\nفَطَعمُ المَوتِ في أَمرٍ حَقيرٍ\nكَطَعمِ المَوتِ في أَمرٍ عَظيمِ';
+  const tb = Date.now(), pb = await agent('make_post', { text: BAYT }), secs = (Date.now() - tb) / 1000;
+  const bp = pb.result && await p.evaluate((id) => window.__studio.getState().posts.find((x) => x.id === id), pb.result.id);
+  const verseText = bp ? bare(bp.elements.filter((e) => e.type === 'verse').map((e) => e.text).join(' ')) : '';
+  check('make_post: abyat written sadr / ajuz on their own lines become one bayts post, all the text, no errors', pb.result?.kind === 'bayts' && !pb.result.errors.length && bare(BAYT).split(' ').every((w) => verseText.includes(w)), pb.error || `${pb.result?.kind}, ${secs.toFixed(1)}s, errors ${JSON.stringify(pb.result?.errors)}`);
+  check('make_post: a single post has no slide counter or dots and is not in a carousel', !!bp && !bp.carousel && !bp.elements.some((e) => !e.hidden && (e.type === 'counter' || e.type === 'dots' || e.role === 'slide-counter')), bp ? bp.elements.map((e) => e.type).join(',') : '');
+  if (bp) { await p.evaluate((id) => window.__studio.getState().selectPost(id), bp.id); await p.waitForTimeout(900); await p.locator('.studio-canvas').screenshot({ path: `${SHOTS}/post-bayts.png` }); }
+  // the planner checks that each half fits its half of the column, so auto-fit never has to shrink the abyat
+  const drawn = bp && await p.evaluate((id) => {
+    const el = window.__studio.getState().currentPost().elements.find((e) => e.type === 'verse');
+    const sizes = [...document.querySelectorAll(`.studio-canvas [data-el-id="${el.id}"] *`)].map((n) => parseFloat(getComputedStyle(n).fontSize)).filter((x) => x > 0);
+    return { set: el.fontSize, drawn: Math.max(...sizes) };
+  }, bp.id);
+  check('make_post: the abyat are drawn at the size the planner chose (not shrunk by auto-fit)', !!drawn && drawn.drawn >= drawn.set * 0.95, JSON.stringify(drawn));
+  const HADITH = 'قال رسول الله ﷺ: «كَلِمَتانِ خَفِيفَتانِ على اللِّسانِ، ثَقِيلَتانِ في المِيزانِ، حَبِيبَتانِ إلى الرَّحْمَنِ: سُبْحانَ اللَّهِ وبِحَمْدِهِ، سُبْحانَ اللَّهِ العَظِيمِ» رواه البخاري (٦٤٠٦).';
+  const ph = await agent('make_post', { text: HADITH });
+  const hp = ph.result && await p.evaluate((id) => window.__studio.getState().posts.find((x) => x.id === id), ph.result.id);
+  const hText = hp ? bare(hp.elements.map((e) => e.text ?? '').join(' ')) : '';
+  check('make_post: a hadith becomes a hero post with its lead and reference, no errors', ph.result?.kind === 'hero' && !ph.result.errors.length && hText.includes('البخاري') && hText.includes('قال رسول الله'), ph.error || `${ph.result?.kind} ${JSON.stringify(ph.result?.errors)}`);
+  if (hp) { await p.evaluate((id) => window.__studio.getState().selectPost(id), hp.id); await p.waitForTimeout(900); await p.locator('.studio-canvas').screenshot({ path: `${SHOTS}/post-hadith.png` }); }
+  const long = await agent('make_post', { text: TEXT });
+  check('make_post: a text too long for one post is refused and points to make_series', /make_series/.test(long.error ?? ''), long.error);
+  const br = await agent('brief', {}), brLen = JSON.stringify(br).length;
+  check('brief is small and has the taste, the style ids and the open post', br.ok && brLen < 15000 && Object.keys(br.result.styles).length > 10 && Array.isArray(br.result.taste.rules) && !!br.result.open?.elements?.length, `${brLen} characters`);
+  const st = await agent('state', {});
+  check('state lists only the newest posts', st.ok && st.result.posts.length <= 15 && st.result.postsTotal >= st.result.posts.length, `${st.result?.posts?.length} of ${st.result?.postsTotal}`);
+
   const bad = await agent('make_series', { text: 'قصير' });
   check('A text that is too short is refused', !!bad.error, bad.error);
 

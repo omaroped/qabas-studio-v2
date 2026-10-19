@@ -11,16 +11,16 @@ const POST_PROTOCOL = protocol.lines.join('\n'); // the shared step-by-step way 
 export interface ChatTurn { role: 'user' | 'assistant'; text: string }
 
 const TOOLS: { name: string; description: string; schema: Json }[] = [
-  { name: 'studio_state', description: 'Read the open post: format, style, look, palette, texture, every element (id, type, text, font, size, colour, position), QA issues, the list of posts and the user\'s taste (hidden fonts + rules, which you must follow). Call this first.', schema: { type: 'object', properties: {} } },
+  { name: 'studio_state', description: 'Read the open post: format, style, look, palette, texture, every element (id, type, text, font, size, colour, position, effects), QA issues and the newest posts. The studio brief in the message already has the essentials: call this only when you need full details (sizes, positions).', schema: { type: 'object', properties: {} } },
   { name: 'studio_catalog', description: 'List what can be chosen: styles, profile presets, textures, available fonts, formats, element types, text markers and every action with its arguments.', schema: { type: 'object', properties: {} } },
-  { name: 'studio_do', description: 'Run ONE action on the live editor (it updates instantly and can be undone). Common: new_post {style,format}, apply_style {style}, set_profile_preset {preset}, set_texture {texture,intensity,scale,tint,blend}, set_palette {paper,ink,accent,muted}, update_element {id or type+index, text/fontFamily/fontSize/color/x/y/width/height/rotation/baytLayout/hideTashkeel…}, set_text, mark_text {type,find,mark}, add_element {type,…}, generate_image {prompt, target?} (makes a new picture, about a minute: full-canvas background, or fills an image element), turath_search {query} then use_turath_verse {verse from it} (real verses with their book and page), remove_element, set_tashkeel {hide}, undo, redo, qa, rate_post {rating,note}, add_rule {rule}, hide_font {family}. SERIES from a long text (a topic, story or lesson; "a series of posts", "several photos"): make_series {text, title?, style?} ONCE, it designs every slide. Carousel (swipe post, several slides, one style and format): make_carousel {text (split into slides) or parts [...], title?, style?, format?, slides?}, add_slide {text?,title?}, move_slide {id?,slide}, remove_slide {id?}, export_carousel {id?} (01.png, 02.png… + zip). studio_catalog lists all actions.', schema: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object', description: 'Arguments for the action' } }, required: ['action'] } },
+  { name: 'studio_do', description: 'Run ONE action on the live editor (it updates instantly and can be undone). FASTEST: make_post {text, style?, title?} makes a whole designed post from a short text (bayt, abyat, hadith, ayah, quote, paragraph) in one call, with QA. brief = the base knowledge (styles, fonts, taste, open post). Common: new_post {style,format}, apply_style {style}, set_profile_preset {preset}, set_texture {texture,intensity,scale,tint,blend}, set_palette {paper,ink,accent,muted}, update_element {id or type+index, text/fontFamily/fontSize/color/x/y/width/height/rotation/baytLayout/hideTashkeel…}, set_text, mark_text {type,find,mark}, add_element {type,…}, generate_image {prompt, target?} (makes a new picture, about a minute: full-canvas background, or fills an image element), turath_search {query} then use_turath_verse {verse from it} (real verses with their book and page), remove_element, set_tashkeel {hide}, undo, redo, qa, rate_post {rating,note}, add_rule {rule}, hide_font {family}. SERIES from a long text (a topic, story or lesson; "a series of posts", "several photos"): make_series {text, title?, style?} ONCE, it designs every slide. Carousel (swipe post, several slides, one style and format): make_carousel {text (split into slides) or parts [...], title?, style?, format?, slides?}, add_slide {text?,title?}, move_slide {id?,slide}, remove_slide {id?}, export_carousel {id?} (01.png, 02.png… + zip). studio_catalog lists all actions.', schema: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object', description: 'Arguments for the action' } }, required: ['action'] } },
   { name: 'studio_batch', description: 'Run several actions in order in one call (faster, one undo step). commands = [{ action, args }, …]. Stops at the first error.', schema: { type: 'object', properties: { commands: { type: 'array', items: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object' } }, required: ['action'] } } }, required: ['commands'] } },
   { name: 'studio_layout_report', description: 'MEASURE the open post instead of guessing: real ink boxes, px gaps to edges and neighbours, font sizes, line counts, contrast, empty space, balance, safe-zone problems. Call it before and after a layout change.', schema: { type: 'object', properties: {} } },
   { name: 'studio_export', description: 'Export the open post as a PNG download (scale 1 = 1080px wide, 2 = 2160px). Refused while the quality check has errors (they are returned).', schema: { type: 'object', properties: { scale: { type: 'number', enum: [1, 2] } } } },
 ];
 
 const SYSTEM = `You are the design assistant inside Qabas Studio, an editor for Arabic poetry and quote posts (Instagram sizes).
-You change the open post only through the studio tools. Start with studio_state: it includes the user's taste (fonts they hid, their rules) — obey it.
+You change the open post only through the studio tools. Each user message starts with the studio brief (already read for you): the user's taste (rules, hidden fonts, liked styles), the style ids, the fonts and the open post's element ids — obey the taste and act on it directly, without reading state, taste or catalog again.
 Design rules: keep at least 50px between text and the canvas edges; never let elements touch or overlap (at least 24px apart); keep high contrast between text and what is behind it; image halos at most 85% size. Never use the Amiri font.
 Keep Arabic tashkeel unless asked. Use only fonts listed by studio_catalog. Use studio_batch for several changes, and check big layout changes with studio_layout_report.
 When the user says they like or dislike something, record it (rate_post, hide_font, favorite_font or add_rule).
@@ -72,7 +72,19 @@ export async function chat(history: ChatTurn[], message: string, ev: ChatEvents)
   if (p.info.needsKey && !p.key) throw new Error(`Add your ${p.info.name} key in AI settings (the gear button).`);
   if (!p.model) throw new Error('Choose a model in AI settings (the gear button).');
   if (!p.baseUrl) throw new Error('Enter the server address in AI settings.');
-  return p.info.id === 'anthropic' ? anthropic(p, history, message, ev) : openAi(p, history, message, ev);
+  const full = await withBrief(message);
+  return p.info.id === 'anthropic' ? anthropic(p, history, full, ev) : openAi(p, history, full, ev);
+}
+
+/** The brief goes in with the message, so the model knows the studio before its first step (no read calls: each step re-sends everything). */
+async function withBrief(message: string): Promise<string> {
+  try {
+    const { runAgentAction } = await import('../editor/agent');
+    return `[Studio brief, already read for you — do not read state, taste or catalog again]\n${JSON.stringify(await runAgentAction('brief'))}\n\n${message}`;
+  } catch (e) {
+    console.warn('Could not read the studio brief; the model will read it itself', e);
+    return message;
+  }
 }
 
 type P = ReturnType<typeof activeProvider>;

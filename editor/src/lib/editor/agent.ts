@@ -14,7 +14,7 @@ import { applyMark, stripMarkers, MarkerKind } from './markers';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot } from './elements';
 import { exportCurrentPost, exportCarousel } from './renderPng';
 import { slidesOf, splitIntoSlides } from './carousel';
-import { makeSeries } from './seriesMake';
+import { makeSeries, makePost } from './seriesMake';
 import { measureLayout } from './layoutReport';
 import { useContent } from '../content/store';
 import { fullCaption } from '../content/content';
@@ -66,7 +66,56 @@ function summary() {
     selected: s.selectedElementId, selectedGroup: selectedIds(s),
     qa: useQA.getState().issues,
     carousel: post?.carousel ? { set: post.carousel.id, slide: post.carousel.index + 1, slides: slidesOf(s.posts, post.carousel.id).map((p) => p.id) } : null,
-    posts: s.posts.map((p) => ({ id: p.id, title: p.title, style: p.styleId, format: p.format, open: p.id === s.currentPostId, ...(p.carousel ? { carousel: p.carousel.id, slide: p.carousel.index + 1 } : {}) })),
+    // the newest posts only: the whole list is thousands of words the AI would carry through every step
+    postsTotal: s.posts.length,
+    posts: s.posts.slice(-RECENT_POSTS).map((p) => ({ id: p.id, title: p.title, style: p.styleId, format: p.format, open: p.id === s.currentPostId, ...(p.carousel ? { carousel: p.carousel.id, slide: p.carousel.index + 1 } : {}) })),
+  };
+}
+const RECENT_POSTS = 15;
+
+/**
+ * The base knowledge an AI needs to work fast, in one small read (instead of state + taste + catalog, ~50,000 characters):
+ * Omar's taste, the style ids with what each is for, the fonts to use, the looks, and the open post in short.
+ */
+async function brief() {
+  const s = S(), post = s.currentPost(), T = useTaste.getState();
+  let feedback: { styles?: { name: string; like: number; dislike: number }[]; latestNotes?: { rating: string; note?: string }[] } = {};
+  try { feedback = (await (await fetch('/api/taste')).json()).feedback ?? {}; }
+  catch (e) { console.warn('Could not read the taste summary for the brief', e); }
+  const fams = useFonts.getState().families.filter((f) => !T.bannedFonts.includes(f.family));
+  const short = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+  const styles = STYLE_PRESETS.filter((x) => x.defaultFormat !== 'avatar');
+  return {
+    howToWork: [
+      'A post from a text (bayt, a few abyat, hadith, ayah, athar, quote, short paragraph): make_post {text} ONCE. It picks the layout, fonts that can draw every letter, sizes and colours, and runs QA. Give style only if the user asked for a look.',
+      'A long text, a series, a carousel, several posts about one topic: make_series {text} ONCE.',
+      'A change to the open post: ONE studio_batch of update_element / set_text / mark_text with the element ids below, ending with qa.',
+      'Then read the errors in the reply. Fix only those, in one studio_batch. Do not call state, catalog or layout_report unless something failed.',
+      'Never rewrite, shorten or translate the user\'s text. Keep tashkeel and every reference.',
+    ],
+    taste: {
+      rules: T.rules, hiddenFonts: T.bannedFonts,
+      likedStyles: (feedback.styles ?? []).filter((x) => x.like > x.dislike).slice(0, 5).map((x) => x.name),
+      dislikedStyles: (feedback.styles ?? []).filter((x) => x.dislike > x.like).slice(0, 5).map((x) => x.name),
+      notes: (feedback.latestNotes ?? []).slice(-5).map((x) => `${x.rating}: ${x.note}`),
+    },
+    styles: Object.fromEntries(styles.map((x) => [x.id, short(x.description, 110)])),
+    avatarStyles: STYLE_PRESETS.filter((x) => x.defaultFormat === 'avatar').map((x) => x.id),
+    looks: Object.fromEntries(PROFILE_PRESETS.map((p) => [p.id, `${p.name}: ${p.fonts.display} / ${p.fonts.body}`])),
+    activeLook: s.activePresetId,
+    fonts: {
+      favorites: orderFavorites(fams).map((f) => f.family),
+      arabic: fams.filter((f) => f.script === 'arabic' && !isFavorite(f)).slice(0, 25).map((f) => f.family),
+      banned: ['Amiri'],
+    },
+    formats: Object.keys(FORMAT_DIMENSIONS),
+    markers: '==highlight== *accent* **bold** [[tag]] {muted|colour}',
+    open: post && {
+      id: post.id, style: post.styleId, format: post.format,
+      elements: post.elements.filter((e) => !e.hidden).map((e) => ({ id: e.id, type: e.type, ...((e as Partial<TextElement>).text ? { text: short(stripMarkers((e as TextElement).text), 60) } : {}) })),
+      qaErrors: useQA.getState().issues.filter((i) => i.severity === 'error').map((i) => i.message),
+    },
+    postsTotal: s.posts.length,
   };
 }
 
@@ -128,6 +177,7 @@ async function run(action: string, a: Args): Promise<unknown> {
     }
     case 'state': return { ...summary(), taste: { hiddenFonts: useTaste.getState().bannedFonts, rules: useTaste.getState().rules } };
     case 'catalog': return catalog();
+    case 'brief': return brief();
     case 'new_post': {
       if (a.format && !Object.hasOwn(FORMAT_DIMENSIONS, String(a.format))) throw new Error('Unknown post format.');
       if (a.style && !STYLE_PRESETS.some((x) => x.id === a.style)) throw new Error('Unknown style.');
@@ -280,6 +330,14 @@ async function run(action: string, a: Args): Promise<unknown> {
         text: String(a.text ?? ''), title: typeof a.title === 'string' ? a.title : undefined, style: (a.style as string) || undefined,
         format: (a.format as PostFormat) || undefined, emphasis: Array.isArray(a.emphasis) ? a.emphasis.map(String) : undefined,
         maxSlides: a.maxSlides ? Number(a.maxSlides) : undefined,
+      });
+    }
+    case 'make_post': {
+      if (a.format && !Object.hasOwn(FORMAT_DIMENSIONS, String(a.format))) throw new Error('Unknown post format.');
+      if (a.style && !STYLE_PRESETS.some((x) => x.id === a.style)) throw new Error(`Unknown style ${a.style}. See brief.styles.`);
+      return makePost({
+        text: String(a.text ?? ''), title: typeof a.title === 'string' ? a.title : undefined, style: (a.style as string) || undefined,
+        format: (a.format as PostFormat) || undefined, emphasis: Array.isArray(a.emphasis) ? a.emphasis.map(String) : undefined,
       });
     }
     case 'add_slide': {

@@ -13,6 +13,7 @@ import type { PostFormat } from './types';
 
 // Series composer, part 3 (in the studio): read → choose fonts that can draw every letter → measure → plan → build →
 // save as one carousel → run the quality check on every slide. The AI calls it once with the whole text.
+// makePost does the same for one post (one slide, no counter).
 
 const S = () => useEditorStore.getState();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -92,15 +93,17 @@ async function fontsThatDraw(want: SeriesFonts, units: Unit[]): Promise<SeriesFo
   }
 }
 
-export async function makeSeries(a: SeriesArgs): Promise<SeriesReport> {
+/** Read the text, pick fonts that draw it, measure and plan (one slide only when single), then build the posts (not saved yet). */
+async function compose(a: SeriesArgs, single: boolean) {
   const text = String(a.text ?? '');
-  if (text.trim().length < 20) throw new Error('Give the whole text of the series in { text }.');
+  if (text.trim().length < (single ? 2 : 20)) throw new Error(single ? 'Give the text of the post in { text }.' : 'Give the whole text of the series in { text }.');
   let units = readSeries(text);
   if (a.title?.trim()) units = [{ kind: 'title', text: a.title.trim() }, ...units.filter((u) => u.kind !== 'title')];
   const title = units[0]?.kind === 'title' ? units[0].text : undefined;
   if (units.filter((u) => u.kind !== 'title').length === 0) throw new Error('The text has nothing after its title.');
 
-  const template = S().carouselTemplate({ styleId: a.style, format: a.format });
+  // a single post starts from a clean copy of the open post's style (never from a filled slide of another post)
+  const template = S().carouselTemplate({ styleId: a.style ?? (single ? S().currentPost()?.styleId : undefined), format: a.format });
   const preset = template.presetId ? presetById(template.presetId) : null;
   const base = fontsOfTemplate(template);
   const pick = (f: string | undefined, fallback: string) => (f && usable(f) ? f : fallback);
@@ -112,27 +115,60 @@ export async function makeSeries(a: SeriesArgs): Promise<SeriesReport> {
 
   const kw = keywordOf(title);
   const emphasis = (a.emphasis?.length ? a.emphasis : kw ? [kw] : []).map(String);
-  const { zone, columnPx } = frameOf(template);
+  const { zone, columnPx } = frameOf(template, single);
   const { measure, done } = await domMeasurer(fonts);
-  let built;
-  let sizes;
   try {
-    const plan = planSeries(units, { widthPx: columnPx, heightPx: zone.bottom - zone.top }, measure, { emphasis, maxSlides: a.maxSlides, marks });
-    sizes = plan.sizes;
-    built = buildSlides(template, plan, { title, measure, fonts, ctx: { sizes: plan.sizes, widthPx: columnPx, emphasis, marks } });
+    // a single post: with its heading when that fits on one page, else the heading is left out (a hadith or bayt needs no cover)
+    const tries = single && title ? [units, units.filter((u) => u.kind !== 'title')] : [units];
+    let plan;
+    for (const [i, us] of tries.entries()) {
+      // one post has the whole page: it may use bigger type than a carousel, whose slides must match
+      try { plan = planSeries(us, { widthPx: columnPx, heightPx: zone.bottom - zone.top }, measure, { emphasis, maxSlides: single ? 1 : a.maxSlides, marks, ...(single ? { bodySizes: SINGLE_SIZES } : {}) }); break; }
+      catch (e) {
+        if (i < tries.length - 1) continue;
+        const n = /needs (\d+) slides/.exec((e as Error).message)?.[1];
+        throw single ? new Error(`This text is too long for one post${n ? ` (it needs ${n} slides)` : ''}. Use make_series for it.`) : e;
+      }
+    }
+    const built = buildSlides(template, plan!, { title: single ? a.title?.trim() || undefined : title, measure, fonts, single, ctx: { sizes: plan!.sizes, widthPx: columnPx, emphasis, marks } });
+    return { built, sizes: plan!.sizes, fonts, marks };
   } finally { done(); }
+}
+
+const SINGLE_SIZES = [60, 56, 52, 48, 44, 42, 40, 38, 36, 34];
+
+async function issuesOf(id: string) {
+  S().selectPost(id);
+  await wait(700); // fonts, auto-fit
+  const post = S().currentPost(), canvas = document.querySelector('.studio-canvas') as HTMLElement | null;
+  return post && canvas ? await runQA(post, canvas) : [];
+}
+const errorsOf = (issues: Awaited<ReturnType<typeof issuesOf>>) => ({ errors: issues.filter((x) => x.severity === 'error').map((x) => x.message), warnings: issues.filter((x) => x.severity === 'warning').map((x) => x.message) });
+
+export async function makeSeries(a: SeriesArgs): Promise<SeriesReport> {
+  const { built, sizes, fonts, marks } = await compose(a, false);
   const ids = S().commitCarousel(built.slides);
 
   // the quality check runs on the slide that is shown: open each one in turn
   const slides: SeriesReport['slides'] = [];
   for (const [i, id] of ids.entries()) {
-    S().selectPost(id);
-    await wait(700); // fonts, auto-fit
-    const post = S().currentPost(), canvas = document.querySelector('.studio-canvas') as HTMLElement | null;
-    const issues = post && canvas ? await runQA(post, canvas) : [];
+    const issues = await issuesOf(id);
     if (i === ids.length - 1) useQA.getState().set(issues);
-    slides.push({ id, slide: i + 1, kind: built.kinds[i], errors: issues.filter((x) => x.severity === 'error').map((x) => x.message), warnings: issues.filter((x) => x.severity === 'warning').map((x) => x.message) });
+    slides.push({ id, slide: i + 1, kind: built.kinds[i], ...errorsOf(issues) });
   }
   S().selectPost(ids[0]);
   return { set: S().posts.find((p) => p.id === ids[0])?.carousel?.id, open: ids[0], bodySize: sizes.body, fonts, marks, slides };
+}
+
+export interface PostReport { id: string; kind: SlideKind; bodySize: number; fonts: SeriesFonts; marks: Marks; errors: string[]; warnings: string[] }
+
+/** One designed post from a short text (a bayt or a few, a hadith, an ayah, a quote, a paragraph) in one call, checked by QA. */
+export async function makePost(a: Omit<SeriesArgs, 'maxSlides'>): Promise<PostReport> {
+  const { built, sizes, fonts, marks } = await compose(a, true);
+  const words = stripMarkers(a.title?.trim() || String(a.text)).replace(/[«»﴿﴾]/g, '').trim().split(/\s+/).slice(0, 6).join(' ');
+  S().importPosts([{ ...built.slides[0], title: words }]);
+  const id = S().currentPostId!;
+  const issues = await issuesOf(id);
+  useQA.getState().set(issues);
+  return { id, kind: built.kinds[0], bodySize: sizes.body, fonts, marks, ...errorsOf(issues) };
 }

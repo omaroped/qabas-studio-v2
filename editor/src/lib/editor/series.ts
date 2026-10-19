@@ -57,11 +57,27 @@ function splitBayt(line: string): { sadr: string; ajuz: string } | null {
   return { sadr: m[0], ajuz: m[1] };
 }
 
+/** Abyat written the studio's way: sadr and ajuz on lines of their own, two lines per bayt (short halves, no sentence ends, no quotes). */
+function baytPairs(lines: string[]): { sadr: string; ajuz: string }[] | null {
+  if (lines.length < 2 || lines.length % 2 || lines.length > 16) return null;
+  const half = (l: string) => { const n = visibleLength(l); return n >= 8 && n <= 60 && l.trim().split(/\s+/).length >= 2 && !/[«»﴿﴾:.!؟?]\s*$/.test(l.trim()) && !/[«﴿]/.test(l); };
+  if (!lines.every(half)) return null;
+  const out: { sadr: string; ajuz: string }[] = [];
+  for (let i = 0; i < lines.length; i += 2) {
+    const [a, b] = [visibleLength(lines[i]), visibleLength(lines[i + 1])];
+    if (Math.max(a, b) / Math.min(a, b) > 2) return null;
+    out.push({ sadr: lines[i].trim(), ajuz: lines[i + 1].trim() });
+  }
+  return out;
+}
+
 /** One block (the text between blank lines) → units, in reading order. */
 function readBlock(block: string, para: number): Unit[] {
   const out: Unit[] = [];
   const lines = block.split('\n');
   if (lines.length && lines.every((l) => splitBayt(l))) return lines.map((l) => ({ kind: 'bayt', ...splitBayt(l)!, para }));
+  const pairs = baytPairs(lines);
+  if (pairs) return pairs.map((b) => ({ kind: 'bayt', ...b, para }));
   // tokens: plain text, «quote», ﴿ayah﴾ (with its [ref])
   type Tok = { t: 'plain' | 'hadith' | 'ayah'; s: string; ref?: string };
   const toks: Tok[] = [];
@@ -271,6 +287,13 @@ function splitToFit(units: Unit[], fits: (u: Unit) => boolean): Unit[] {
   return out;
 }
 
+/** Side-by-side abyat: every half must stay on one line in its half of the column (else auto-fit shrinks the whole bayt). */
+function baytsFit(b: TextBox, measure: Measure): boolean {
+  if (b.role !== 'bayts') return true;
+  const half = Math.floor(b.widthPx * 0.46); // two halves and the gap between them
+  return b.text.split('\n').every((t) => measure({ ...b, text: t, widthPx: half, rows: undefined }) <= b.size * b.lineHeight * 1.3);
+}
+
 export interface PlanResult { slides: SlidePlan[]; sizes: SeriesSizes; cost: number }
 
 /**
@@ -283,7 +306,10 @@ export function planSeries(units: Unit[], box: PlanBox, measure: Measure, opts: 
   let best: PlanResult | null = null;
   for (const body of opts.bodySizes ?? [42, 40, 38, 36, 34]) {
     const ctx: PlanContext = { sizes: sizesFor(body), widthPx: box.widthPx, emphasis: opts.emphasis ?? [], marks: opts.marks };
-    const fillOf = (kind: SlideKind, run: Unit[]) => stackHeight(boxesOf({ kind, units: run }, ctx), measure, ctx.sizes) / box.heightPx;
+    const fillOf = (kind: SlideKind, run: Unit[]) => {
+      const boxes = boxesOf({ kind, units: run }, ctx);
+      return boxes.every((b) => baytsFit(b, measure)) ? stackHeight(boxes, measure, ctx.sizes) / box.heightPx : Infinity;
+    };
     const pieces = splitToFit(units, (u) => fillOf(u.kind === 'quote' ? (u.q === 'ayah' ? 'ayat' : 'hero') : 'prose', [u]) <= 0.88);
     const n = pieces.length;
     const KINDS: (SlideKind | null)[] = [null, 'cover', 'prose', 'hero', 'ayat', 'bayts', 'closing'];

@@ -75,15 +75,15 @@ const ROLE: Record<TextBox['role'], AnyElement['role']> = {
   quote: 'quote', ayah: 'quote', source: 'source', bayts: 'quote', closing: 'quote',
 };
 
-export interface BuildOptions { title?: string; measure: Measure; fonts: SeriesFonts; ctx: PlanContext }
+export interface BuildOptions { title?: string; measure: Measure; fonts: SeriesFonts; ctx: PlanContext; single?: boolean }
 
-/** The frame every slide keeps (with a slide counter added when the template has none) and the free zone inside it. */
-export function frameOf(template: Post) {
+/** The frame every slide keeps (with a slide counter added when the template has none, not on a single post) and the free zone inside it. */
+export function frameOf(template: Post, single = false) {
   const pal = template.palette;
   const decor = decorOf(template);
   const z = Math.max(1, ...decor.map((e) => e.zIndex || 1)) + 1;
   // every slide shows where you are: the template's counter or dots, else a small "01 / 07" bottom right
-  if (!decor.some((e) => e.type === 'counter' || e.role === 'slide-counter' || e.role === 'counter-label' || e.type === 'dots')) {
+  if (!single && !decor.some((e) => e.type === 'counter' || e.role === 'slide-counter' || e.role === 'counter-label' || e.type === 'dots')) {
     decor.push(counter({ role: 'slide-counter', text: '01 / 01', x: 88, y: 94, color: readable(pal.muted, pal), fontSize: 16, zIndex: z }));
   }
   const zone = contentZone(decor, template.format);
@@ -94,7 +94,7 @@ export function frameOf(template: Post) {
 /** One post per planned slide, in order (not yet saved: the store numbers and saves the set). */
 export function buildSlides(template: Post, plan: PlanResult, o: BuildOptions): { slides: Post[]; kinds: SlideKind[] } {
   const pal = template.palette;
-  const { decor, zone, z } = frameOf(template);
+  const { decor, zone, z } = frameOf(template, o.single);
   const { w, h } = { w: zone.width, h: zone.height };
   const slides = plan.slides.map((slide, i) => {
     const boxes = boxesOf(slide, o.ctx);
@@ -117,10 +117,11 @@ export function buildSlides(template: Post, plan: PlanResult, o: BuildOptions): 
         ...(b.role === 'bayts' ? { baytLayout: 'side-by-side' as const } : {}),
       } as Partial<AnyElement> & { text: string });
     });
-    const frame = decor.map((e) => {
+    // a single post: no slide counter or dots, and a running label only when it has a title
+    const frame = decor.filter((e) => !o.single || !(e.type === 'counter' || e.type === 'dots' || e.role === 'slide-counter' || e.role === 'counter-label' || (e.type === 'label' && !o.title))).map((e) => {
       const copy = { ...JSON.parse(JSON.stringify(e)), id: uid() } as AnyElement;
       // a running label shows the series title (Arabic letters must not be spaced apart); the cover has the big title
-      if (copy.type === 'label' && o.title) Object.assign(copy, { text: o.title, letterSpacing: 0, fontFamily: css(o.fonts.body), fontSize: 22, width: 70, hidden: slide.kind === 'cover' });
+      if (copy.type === 'label' && o.title) Object.assign(copy, { text: o.title, letterSpacing: 0, fontFamily: css(o.fonts.body), fontSize: 22, width: 70, hidden: !o.single && slide.kind === 'cover' });
       return copy;
     });
     const post: Post = {
