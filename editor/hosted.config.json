@@ -4,7 +4,9 @@
     "ArefRuqaa-Regular.ttf", "ArefRuqaa-Bold.ttf", "Cairo[slnt,wght].ttf", "DejaVuSans.ttf", "DejaVuSansMono.ttf",
     "ElMessiri[wght].ttf", "Geist[wght].ttf", "Inter[opsz,wght].ttf", "Lateef-Regular.ttf", "MarkaziText[wght].ttf",
     "NotoNaskhArabic[wght].ttf", "ReemKufi[wght].ttf", "ScheherazadeNew-Regular.ttf", "ScheherazadeNew-Bold.ttf",
-    "Kasem-VF.ttf", "Tajawal-Bold.ttf", "DigitalKhatt-OldMadina.otf"
+    "Kasem-VF.ttf", "Tajawal-Regular.ttf", "Tajawal-Bold.ttf", "DigitalKhatt-OldMadina.otf",
+    "AMoshref-Naskh.ttf", "IBMPlexSansArabic-Regular.woff2", "IBMPlexSansArabic-Medium.woff2", "IBMPlexSansArabic-SemiBold.woff2",
+    "NotoSansArabic[wdth,wght].ttf"
   ],
   "fontAliases": {
     "thmanyah serif display": "Markazi Text",
