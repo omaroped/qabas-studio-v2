@@ -10,3 +10,8 @@ Omar will come back to these later. Keep every option open; add new ones here.
 - `open-source-references.md`: open-source data, editors, token tools and pattern generators we could build on
   (Crello's ~23k templates, OpenCOLE, Penpot, yft-design, Style Dictionary, Leonardo, girih generators).
 - `psd-import/`: working prototype, PSD → editable Qabas post.
+
+## Editor V3 (2026-10-19)
+
+- `editor-v3-from-open-source.md`: code analysis of Penpot, Canvix, OpenDesign, yft-design and Artboard; every
+  feature we lack, what it would be in Qabas, effort, what stays special to us, and one possible V3 order.
