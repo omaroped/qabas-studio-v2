@@ -186,6 +186,30 @@ async function run(action: string, a: Args): Promise<unknown> {
       else if (a.id || a.type) { const el = target(a); s.setSelection([el.id]); }
       s.pasteStyle(); return { to: selectedIds(S()) };
     }
+    case 'generate_image': {
+      const prompt = String(a.prompt ?? '').trim();
+      if (prompt.length < 3) throw new Error('Give prompt: what the picture shows. No words in it: the studio writes the text.');
+      const post = s.currentPost();
+      if (!post) throw new Error('No post is open.');
+      const into = a.target && a.target !== 'background' ? target({ id: a.target }) : null; // check before the minute-long wait
+      if (into && into.type !== 'image') throw new Error(`Element ${into.id} is a ${into.type}, not an image.`);
+      const { w, h } = FORMAT_DIMENSIONS[post.format], r = w / h;
+      const aspect = typeof a.aspect === 'string' ? a.aspect : r > 1.3 ? 'landscape' : r < 0.65 ? 'story' : r < 0.9 ? 'portrait' : 'square';
+      const res = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, aspect, stub: !!(window as unknown as { __qabasAgyStub?: boolean }).__qabasAgyStub }) });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || `Making the picture failed (${res.status}).`);
+      const now = S();
+      if (now.currentPostId !== post.id || (into && !now.currentPost()!.elements.some((e) => e.id === into.id)))
+        throw new Error(`The open post changed while the picture was being made. It is saved: add it with add_element { type: "image", src: "${data.url}" }.`);
+      if (into) { now.updateElement(into.id, { src: data.url } as Partial<AnyElement>); return { id: into.id, url: data.url, fileName: data.fileName, seconds: data.seconds }; }
+      const el = imageSlot({ x: 50, y: 50, width: 100, height: 100, src: data.url, fit: 'cover', fadeMask: false, name: 'AI background' });
+      validatePost({ ...now.currentPost()!, elements: [...now.currentPost()!.elements, el] });
+      now.addElement(el);
+      S().reorderLayer(el.id, S().currentPost()!.elements.length - 1); // to the back: index 0 is the front
+      finishHistoryGroup(now); // add + send to back = one undo step
+      return { id: el.id, url: data.url, fileName: data.fileName, seconds: data.seconds };
+    }
     case 'reorder_layer': { const el = target(a); s.reorderLayer(el.id, Number(a.index)); return { id: el.id }; }
     case 'set_tashkeel': {
       if (a.id || a.type) { const el = target(a); s.updateElement(el.id, { hideTashkeel: !!a.hide } as Partial<AnyElement>); return { id: el.id }; }

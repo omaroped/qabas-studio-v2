@@ -2,7 +2,8 @@
 // Stand-in for the Antigravity CLI, used ONLY by the click test (`npm run test:click`) so the chat can be
 // tested without an account. It behaves like `agy -p … --output-format stream-json`: it reads the MCP config
 // from ./.agents/mcp_config.json exactly as agy does, starts the studio MCP server from it, and calls its tools.
-// Understands one kind of request: a #hex colour in the message → background (paper) colour.
+// Understands two kinds of request: a #hex colour in the message → background (paper) colour; and the
+// generate_image job (see below).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -14,6 +15,23 @@ const prompt = opt('-p') ?? '';
 const conv = opt('--conversation') ?? `stub-${Math.random().toString(36).slice(2, 10)}`;
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 const t0 = Date.now();
+
+// generate_image (src/lib/server/agyImage.ts): agy saves the picture in brain/<conversation id>/. The stand-in
+// writes a small solid PNG there instead — into the folder the studio names in QABAS_AGY_BRAIN, never agy's own.
+if (prompt.startsWith('Generate exactly ONE image')) {
+  const brain = process.env.QABAS_AGY_BRAIN;
+  if (!brain) { process.stderr.write('AGY_ERROR: QABAS_AGY_BRAIN is not set\n'); process.exit(3); }
+  const { deflateSync, crc32 } = await import('node:zlib');
+  const chunk = (type, data) => { const len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type), data]))); return Buffer.concat([len, Buffer.from(type), data, crc]); };
+  const W = 80, H = 100, row = Buffer.concat([Buffer.from([0]), Buffer.alloc(W * 3, Buffer.from([0x2e, 0x5e, 0x8c]))]);
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr.set([8, 2, 0, 0, 0], 8);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.concat(Array(H).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
+  fs.mkdirSync(path.join(brain, conv), { recursive: true });
+  fs.writeFileSync(path.join(brain, conv, `stub_image_${Date.now()}.png`), png);
+  out({ event: 'init', conversation_id: conv, init: { cwd: process.cwd(), tools: [], permission_mode: 'default', model: 'stub' } });
+  out({ event: 'result', result: { conversation_id: conv, status: 'SUCCESS', response: 'done', duration_seconds: (Date.now() - t0) / 1000, num_turns: 1, usage: { total_tokens: 0 } } });
+  process.exit(0);
+}
 
 const cfg = JSON.parse(fs.readFileSync(path.join(process.cwd(), '.agents', 'mcp_config.json'), 'utf8'));
 const [name, server] = Object.entries(cfg.mcpServers)[0];

@@ -26,6 +26,7 @@ export const AGENT_ACTIONS: Record<string, string> = {
   set_text: '{ id | type+index, text } — markers: ==highlight== *accent* **bold** [[tag]] {muted|colour}. A bayt: sadr and ajuz on separate lines.',
   mark_text: '{ id | type+index, find, mark, color? } — style the first occurrence of "find": mark = bold | accent | highlight | tag | color | plain.',
   add_element: '{ type, ...props } — verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, image.',
+  generate_image: '{ prompt, target?, aspect? } — MAKE a new picture with the Antigravity CLI (about a minute; uses Omar\'s Antigravity credits; only on his computer). prompt = what it shows, in English; never ask for words in it. target = "background" (default: a full-canvas photo behind everything) or the id of an image element to fill. aspect = square | portrait | story | landscape (default: from the post format). Saved in data/generated (also in the photo library). Then check contrast with layout_report.',
   remove_element: '{ id | type+index }',
   select_element: '{ id | type+index } — or null to deselect.',
   select_elements: '{ ids: [...] } — select several elements (the first is the main one).',

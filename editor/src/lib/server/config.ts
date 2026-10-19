@@ -25,11 +25,12 @@ export function loadConfig(): StudioConfig {
   }
   const dirs = raw.fontsDirs ?? (raw.fontsDir ? [raw.fontsDir] : ['./fonts']);
   const pDirs = raw.photosDirs ?? (raw.photosDir ? [raw.photosDir] : ['./templates']);
+  const dataDir = path.resolve(ROOT, process.env.QABAS_DATA_DIR || raw.dataDir || './data');
   return {
     fontsDirs: dirs.map((d) => path.resolve(ROOT, d)),
-    photosDirs: pDirs.map((d) => path.resolve(ROOT, d)),
+    photosDirs: [...pDirs.map((d) => path.resolve(ROOT, d)), path.join(dataDir, 'generated')], // + pictures made by generate_image
     favoritesFile: raw.favoritesFile ? path.resolve(ROOT, raw.favoritesFile) : undefined,
-    dataDir: path.resolve(ROOT, process.env.QABAS_DATA_DIR || raw.dataDir || './data'),
+    dataDir,
     agyCommand: raw.agy?.command || 'agy',
     agyArgs: Array.isArray(raw.agy?.args) ? raw.agy!.args.map(String) : [],
   };

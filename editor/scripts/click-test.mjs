@@ -492,6 +492,31 @@ const st1 = await p.evaluate(() => fetch('/api/assistant').then((r) => r.json())
 const settingsTxt = fs.existsSync(st1.settingsFile) ? fs.readFileSync(st1.settingsFile, 'utf8') : '';
 check('AI chat setup: “Allow” lets agy use only the studio tools (rule saved in its settings)', st1.allowed && JSON.parse(settingsTxt).permissions.allow.includes('mcp(qabas-studio/*)') && (await p.getByTestId('assistant-allow').count()) === 0,
   `${st1.settingsFile}: ${JSON.stringify(JSON.parse(settingsTxt).permissions)}`);
+// generate_image: the studio runs agy (here the stand-in) for ONE picture, finds it by conversation id, copies it into
+// data/generated (a photo folder) and puts it behind the post as one undo step; or fills a given image element.
+{
+  const elsBefore = (await post()).elements.length;
+  const gi = await agent('generate_image', { prompt: 'calm desert dunes at dusk' }); await settle(800);
+  const giPost = await post(), giEl = giPost.elements.find((e) => e.id === gi.result?.id);
+  const giFile = gi.result?.url ? await fetch(`${STUDIO_URL}${gi.result.url}`) : null;
+  const giType = giFile?.headers.get('content-type');
+  const atBack = !!giEl && giEl.zIndex === Math.min(...giPost.elements.map((e) => e.zIndex));
+  const full = !!giEl && giEl.width === 100 && giEl.height === 100 && giEl.fit === 'cover';
+  await p.screenshot({ path: `${SHOTS}/31b-ai-generated-background.png` });
+  await agent('undo'); await settle(500);
+  const undone = (await post()).elements.length === elsBefore;
+  const slotId = (await agent('add_element', { type: 'image', x: 50, y: 30, width: 40, height: 30 })).result.id;
+  const gi2 = await agent('generate_image', { prompt: 'olive branch on linen', target: slotId }); await settle(500);
+  const filled = (await post()).elements.find((e) => e.id === slotId)?.src === gi2.result?.url;
+  const wrong = await agent('generate_image', { prompt: 'x y z', target: (await post()).elements.find((e) => e.type !== 'image').id });
+  await agent('remove_element', { id: slotId });
+  // the test pictures go to data/_to_delete/generated-test/ (moved, never deleted)
+  const moveDir = path.join(DATA, '_to_delete', 'generated-test'); fs.mkdirSync(moveDir, { recursive: true });
+  for (const r of [gi, gi2]) { const f = r.result?.fileName && path.join(DATA, 'generated', r.result.fileName); if (f && fs.existsSync(f)) fs.renameSync(f, path.join(moveDir, path.basename(f))); }
+  check('generate_image: a new picture (agy stand-in) becomes a full-canvas background behind everything, one undo step; it can also fill an image element; a text element is refused',
+    gi.ok && giFile?.ok && giType === 'image/png' && atBack && full && undone && gi2.ok && filled && !wrong.ok,
+    `url ${gi.result?.url} (${giFile?.status} ${giType}), at back: ${atBack}, full canvas: ${full}, undo removes it: ${undone}, fills slot: ${filled}, text target refused: “${wrong.error}”`);
+}
 await p.getByTestId('assistant-close').click(); await p.evaluate(() => { window.__qabasAgyStub = false; }); await settle(300);
 
 // ── Arabic interface: the studio mirrors, the post does not change ──

@@ -1,5 +1,21 @@
 # Can Antigravity (agy) make images for Qabas posts?
 
+## Update: built (same branch)
+
+`studio_do { action: "generate_image", args: { prompt, target?, aspect? } }` now works from the in-studio chat, MCP and `/api/agent`.
+
+- `editor/src/lib/server/agyImage.ts`: runs agy headless in an empty folder (`data/agy-images/work`, so this agy has no studio tools), finds the picture in `brain/<conversation id>/`, and copies it to `data/generated/`.
+- `editor/src/app/api/generate-image/route.ts`: `POST { prompt, aspect }`. Local only; one picture at a time.
+- `editor/src/lib/server/config.ts`: `data/generated` is always a photo folder, so the picture gets an `/api/photos/file/<id>` link and shows up in the photo library.
+- `editor/src/lib/editor/agent.ts` + `agentActions.ts`: the action. With no target (default), the picture becomes a full-canvas background behind everything, as one undo step. Or it fills an image element (`target: <id>`). Any other element type is refused before the minute-long wait.
+- Time limits: 240 s for the action (300 s in a batch); agy's MCP `timeoutSeconds: 300`.
+- `scripts/agy-stub.mjs` fakes the image run (a small PNG, written only into `data/agy-images/stub-brain`). `scripts/click-test.mjs` has a new check.
+
+Verified:
+- `tsc` and eslint pass.
+- Click test: 99/101. The new `generate_image` check passes. The 2 failures are font-favorite checks; they need Omar's favorites file, and this worktree's fresh `data/` folder has none. Nothing in this change touches fonts.
+- Real run: `generate_image { prompt: "old stone arches of a quiet mosque courtyard at dawn…" }` on a feed post gave an 896×1200 JPEG in 45 s. It became the full-canvas background behind the verse.
+
 Checked 2026-10-19 with agy 1.4.2 (`~/.local/bin/agy`). No keys or tokens were read or printed; the test used the agy sign-in already on this computer.
 
 ## 1. Can agy generate images? — Yes

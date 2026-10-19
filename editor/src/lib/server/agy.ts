@@ -16,7 +16,7 @@ const ROOT = process.cwd();
 export function agyWorkspace(port: string, page?: string): string {
   const dir = ensureDir(path.join(loadConfig().dataDir, 'agy-workspace'));
   ensureDir(path.join(dir, '.agents'));
-  const cfg = { mcpServers: { [SERVER_NAME]: { command: process.execPath, args: [path.join(ROOT, 'scripts', 'mcp-server.mjs')], env: { QABAS_PORT: port, ...(page ? { QABAS_PAGE: page } : {}) } } } }; // QABAS_PAGE: the tab the chat was typed in
+  const cfg = { mcpServers: { [SERVER_NAME]: { command: process.execPath, args: [path.join(ROOT, 'scripts', 'mcp-server.mjs')], timeoutSeconds: 300, env: { QABAS_PORT: port, ...(page ? { QABAS_PAGE: page } : {}) } } } }; // QABAS_PAGE: the tab the chat was typed in; timeoutSeconds: generate_image takes about a minute
   const file = path.join(dir, '.agents', 'mcp_config.json');
   const text = JSON.stringify(cfg, null, 2);
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
