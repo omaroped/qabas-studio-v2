@@ -103,6 +103,11 @@ try {
       await p.locator('.studio-canvas').screenshot({ path: `${SHOTS}/hairline-${String(s.slide).padStart(2, '0')}-${s.kind}.png` });
     }
   }
+  // 7. a short series with one hadith: the quote font must have « » too (it was picked without them), and the star is drawable
+  const SHORT = 'التسبيح بين يدي الدعاء:\n\nمن أدب الدخول على الله والدعاء بين يديه التسبيح.\n\nوفي دعاء كفارة المجلس يقول ﷺ: «سبحانك اللهم وبحمدك أشهد ألا إله إلا أنت أستغفرك وأتوب إليك» أحمد (٢٠٠٥٠)\n\nفالتسبيح ثناءٌ على الله، وأدب في المناجاة.';
+  const r3 = await agent('make_series', { text: SHORT });
+  check('A short series with one hadith has no errors (« » drawable)', !!r3.result?.slides?.length && r3.result.slides.every((s) => !s.errors.length), r3.error || r3.result.slides.filter((s) => s.errors.length).map((s) => `#${s.slide}: ${s.errors.join('; ')}`).join(' | '));
+  check('The title star is a mark the fonts can draw', !!r3.result?.marks?.star && !!rep.marks?.star, `${JSON.stringify(rep.marks)} / ${JSON.stringify(r3.result?.marks)}`);
   const bad = await agent('make_series', { text: 'قصير' });
   check('A text that is too short is refused', !!bad.error, bad.error);
 

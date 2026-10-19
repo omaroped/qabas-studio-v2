@@ -6,7 +6,7 @@ import { useTaste, orderFavorites } from './taste';
 import { useQA, runQA } from './qa';
 import { stripMarkers } from './markers';
 import { presetById } from '../styles/profilePresets';
-import { readSeries, planSeries, keywordOf, type FontRole, type Unit, type SlideKind } from './series';
+import { readSeries, planSeries, keywordOf, type FontRole, type Marks, type Unit, type SlideKind } from './series';
 import { buildSlides, fontsOfTemplate, frameOf, type SeriesFonts } from './seriesBuild';
 import { domMeasurer } from './measureText';
 import type { PostFormat } from './types';
@@ -19,7 +19,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface SeriesArgs { text: string; title?: string; style?: string; format?: PostFormat; emphasis?: string[]; maxSlides?: number }
 export interface SeriesReport {
-  set: string | undefined; open: string; bodySize: number; fonts: SeriesFonts;
+  set: string | undefined; open: string; bodySize: number; fonts: SeriesFonts; marks: Marks;
   slides: { id: string; slide: number; kind: SlideKind; errors: string[]; warnings: string[] }[];
 }
 
@@ -38,10 +38,40 @@ function textsByRole(units: Unit[]): Record<FontRole, string> {
     else if (u.kind === 'prose') out.body += u.text;
     else if (u.kind === 'closing') out.display += u.text;
     else if (u.kind === 'bayt') out.display += u.sadr + u.ajuz;
-    else { out.display += u.text; out.body += (u.lead ?? '') + (u.ref ?? '') + u.text; } // a short quote may sit in the story
+    else { // the slides draw a quote inside «» and an ayah inside ﴿﴾, so the font must have those too; a short quote may sit in the story
+      const q = u.q === 'ayah' ? '﴿﴾' : '«»';
+      out.display += u.text + q; out.body += (u.lead ?? '') + (u.ref ?? '') + u.text + q;
+    }
   }
-  out.body += '★─◆❁اسحب←'; out.title += '★';
   return out;
+}
+
+/** Look-alikes for each decorative mark, best first; the first one the fonts can draw is used ('' = none fits, leave it out). */
+const MARK_CHOICES: { [K in keyof Marks]: { chars: string[]; roles: FontRole[] } } = {
+  star: { chars: ['★', '✦', '٭', '۞', '◆', '•'], roles: ['title', 'body'] }, // before the title and the lead lines (٭ = the Arabic star, nearly every Arabic font has it)
+  flower: { chars: ['❁', '✿', '❀', '۞', '٭', '◆'], roles: ['body'] }, // above the closing line
+  arrow: { chars: ['←', '⟵', '⬅', '◀'], roles: ['body'] }, // the swipe cue on the cover
+};
+
+async function checkGlyphs(items: { id: string; family: string; text: string }[]): Promise<Record<string, string[]>> {
+  const res = await fetch('/api/fonts/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
+  if (!res.ok) throw new Error(`font check failed (${res.status})`);
+  return ((await res.json()) as { results?: Record<string, string[]> }).results ?? {};
+}
+
+/** The decorative marks the series fonts can really draw, so no slide shows an empty box. */
+async function marksThatDraw(fonts: SeriesFonts): Promise<Marks> {
+  const keys = Object.keys(MARK_CHOICES) as (keyof Marks)[];
+  const items = keys.flatMap((k) => MARK_CHOICES[k].chars.flatMap((ch) => MARK_CHOICES[k].roles.map((r) => ({ id: `${k}:${ch}:${r}`, family: fonts[r], text: ch }))));
+  try {
+    const results = await checkGlyphs(items);
+    const out = { star: '', flower: '', arrow: '' } as Marks;
+    for (const k of keys) out[k] = MARK_CHOICES[k].chars.find((ch) => MARK_CHOICES[k].roles.every((r) => !(results[`${k}:${ch}:${r}`] ?? [ch]).length)) ?? '';
+    return out;
+  } catch (e) {
+    console.warn('Could not check the decorative marks; leaving them out', e);
+    return { star: '', flower: '', arrow: '' };
+  }
 }
 
 /** Keep each role's font if it has every letter of its text (Uthmani ayat need full tashkeel), else the first one that does. */
@@ -52,9 +82,7 @@ async function fontsThatDraw(want: SeriesFonts, units: Unit[]): Promise<SeriesFo
   const candidates = (r: FontRole) => [...new Set([want[r], ...roles.map((x) => want[x]), 'NT Panorama Naskh', 'thmanyah serif display', ...favs])].filter(usable);
   const items = roles.flatMap((r) => candidates(r).map((family) => ({ id: `${r}:${family}`, family, text: stripMarkers(texts[r]) })));
   try {
-    const res = await fetch('/api/fonts/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
-    if (!res.ok) throw new Error(`font check failed (${res.status})`);
-    const { results } = (await res.json()) as { results?: Record<string, string[]> };
+    const results = await checkGlyphs(items);
     const out = { ...want };
     for (const r of roles) out[r] = candidates(r).find((f) => !(results?.[`${r}:${f}`] ?? []).length) ?? candidates(r)[0] ?? want[r];
     return out;
@@ -80,6 +108,8 @@ export async function makeSeries(a: SeriesArgs): Promise<SeriesReport> {
     ? { body: pick(preset.fonts.body, base.body), display: pick(preset.fonts.display, base.display), title: pick(preset.fonts.display, base.title) }
     : base, units);
 
+  const marks = await marksThatDraw(fonts);
+
   const kw = keywordOf(title);
   const emphasis = (a.emphasis?.length ? a.emphasis : kw ? [kw] : []).map(String);
   const { zone, columnPx } = frameOf(template);
@@ -87,9 +117,9 @@ export async function makeSeries(a: SeriesArgs): Promise<SeriesReport> {
   let built;
   let sizes;
   try {
-    const plan = planSeries(units, { widthPx: columnPx, heightPx: zone.bottom - zone.top }, measure, { emphasis, maxSlides: a.maxSlides });
+    const plan = planSeries(units, { widthPx: columnPx, heightPx: zone.bottom - zone.top }, measure, { emphasis, maxSlides: a.maxSlides, marks });
     sizes = plan.sizes;
-    built = buildSlides(template, plan, { title, measure, fonts, ctx: { sizes: plan.sizes, widthPx: columnPx, emphasis } });
+    built = buildSlides(template, plan, { title, measure, fonts, ctx: { sizes: plan.sizes, widthPx: columnPx, emphasis, marks } });
   } finally { done(); }
   const ids = S().commitCarousel(built.slides);
 
@@ -104,5 +134,5 @@ export async function makeSeries(a: SeriesArgs): Promise<SeriesReport> {
     slides.push({ id, slide: i + 1, kind: built.kinds[i], errors: issues.filter((x) => x.severity === 'error').map((x) => x.message), warnings: issues.filter((x) => x.severity === 'warning').map((x) => x.message) });
   }
   S().selectPost(ids[0]);
-  return { set: S().posts.find((p) => p.id === ids[0])?.carousel?.id, open: ids[0], bodySize: sizes.body, fonts, slides };
+  return { set: S().posts.find((p) => p.id === ids[0])?.carousel?.id, open: ids[0], bodySize: sizes.body, fonts, marks, slides };
 }
