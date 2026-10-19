@@ -2,8 +2,8 @@
 // Stand-in for the Antigravity CLI, used ONLY by the click test (`npm run test:click`) so the chat can be
 // tested without an account. It behaves like `agy -p … --output-format stream-json`: it reads the MCP config
 // from ./.agents/mcp_config.json exactly as agy does, starts the studio MCP server from it, and calls its tools.
-// Understands two kinds of request: a #hex colour in the message → background (paper) colour; and the
-// generate_image job (see below).
+// Understands three kinds of request: a #hex colour in the message → background (paper) colour; the word
+// "carousel" → a 3-slide carousel from the lines after it; and the generate_image job (see below).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -53,10 +53,15 @@ const call = async (tool, args) => {
 };
 
 const state = await call('studio_state', {});
-const hex = prompt.match(/#[0-9a-fA-F]{6}\b/)?.[0];
+const asked = prompt.slice(prompt.lastIndexOf('\nOmar: ') + 1); // only Omar's words: the first message also carries the protocol, which names carousels
+const hex = asked.match(/#[0-9a-fA-F]{6}\b/)?.[0];
 let answer;
 if (!state.ok) answer = `Studio not reachable: ${state.error}`;
-else if (hex) {
+else if (/\bcarousel\b/i.test(asked)) { // a word: not export_carousel in the Telegram bot's note
+  const parts = asked.split('\n').slice(-3).map((t) => t.trim()).filter(Boolean);
+  const r = await call('studio_do', { action: 'make_carousel', args: { parts } });
+  answer = r.ok ? `Done — a carousel of ${r.result.slides.length} slides.` : `Could not make it: ${r.error}`;
+} else if (hex) {
   const r = await call('studio_do', { action: 'set_palette', args: { paper: hex } });
   answer = r.ok ? `Done — the background is now ${hex}.` : `Could not change it: ${r.error}`;
 } else answer = `The open post uses the “${state.result.style}” style.`;
