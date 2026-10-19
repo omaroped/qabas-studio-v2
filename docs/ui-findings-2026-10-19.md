@@ -1,0 +1,38 @@
+# UI / UX findings — web edition and studio (2026-10-19)
+
+Checked on: the live site (qabas-studio-v2.pages.dev), a fresh web build served locally, and a test
+studio. Views tried: desktop 1440×900, tablet 800 px, phone 375×812, English and Arabic interface.
+Screenshots: `docs/screenshots/ui-pass-2026-10-19/` (`*-before.png` / `*-after.png`).
+
+Status: **fixed** = done in this pass, **open** = written down, not changed.
+
+## Phone
+
+| # | What | Why it matters | Status |
+|---|------|----------------|--------|
+| P1 | The post preview on a phone uses only ~80% of the width (a fixed 48 px margin around it), so the verse is small and there is a big empty grey area. | The canvas is the whole point of the page; on a phone it should be as big as it can be. | **fixed** — smaller margin on narrow screens |
+| P2 | The "saved in this browser only" notice takes three lines (about a quarter of the first screen) on a phone. | First-time visitors see a warning before they see the design. | **fixed** — one short line on phones, the full sentence on wider screens |
+| P3 | Export is offered twice on the empty-selection phone screen (top-right button and bottom bar). | Wastes one of four bottom-bar slots. | open — the bottom-bar button is checked by `test:track-b`; changing it needs a decision on what replaces it (Posts or AI) |
+| P4 | The poet name in the default post is very small at phone zoom (~6 px on screen). | Design of the "Hairline Classic" style, not the interface. | open — a style choice, not changed here |
+
+## Desktop top bar
+
+| # | What | Why it matters | Status |
+|---|------|----------------|--------|
+| D1 | Export size buttons say "1080" and "2×": two different units side by side. | A visitor can't tell what "2×" gives. | **fixed** — "1080" / "2160" (pixels wide), with a tooltip |
+| D2 | The AI button's tooltip says "AI assistant (Antigravity)" on the public web edition, which uses the visitor's own key (OpenRouter etc.), not Antigravity. | Wrong information on the public site. | **fixed** — the web edition says "AI assistant (your own key)" |
+| D3 | The Arabic interface switch "ع" is an 11 px Arabic letter in a Latin UI font; it looks like a speck next to "EN". | Arabic speakers are the main audience; the switch to their language should be easy to see. | **fixed** — larger letter |
+| D4 | Six format icons and the left rail are icons only; names show only on hover (and only at very wide screens for formats). | Learnable, but slow for new visitors. | open — needs a layout decision (labels make the bar wider) |
+| D5 | "Ready" (the QA badge) does not say what is ready. | Unclear until clicked. | open |
+
+## Settings panel (Inspector)
+
+| # | What | Why it matters | Status |
+|---|------|----------------|--------|
+| I1 | Format, Look, Style, Texture, Blend, Role and Weight dropdowns and the Title box have no accessible name (screen readers say just "combobox"). | Accessibility; also makes the panel hard for automated tests and agents to address. | **fixed** — each row names its control |
+| I2 | In the Arabic interface a new post is still titled "Untitled post". | Mixed languages in an Arabic UI. | open — the title is stored post data; changing the default needs care with existing posts |
+
+## Speed
+
+Live page: DOMContentLoaded ≈ 90 ms (cached), ~500 KB transferred, fonts load only when a style
+uses them. No console errors on load. Nothing slow found worth changing.
