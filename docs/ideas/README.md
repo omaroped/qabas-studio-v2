@@ -15,3 +15,7 @@ Omar will come back to these later. Keep every option open; add new ones here.
 
 - `editor-v3-from-open-source.md`: code analysis of Penpot, Canvix, OpenDesign, yft-design and Artboard; every
   feature we lack, what it would be in Qabas, effort, what stays special to us, and one possible V3 order.
+
+## Parked for later
+
+- Video and audio export: `../plans/audio-video-export.md`. Omar parked it on 2026-10-19 (start small, grow step by step).

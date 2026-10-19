@@ -1,6 +1,6 @@
 # Plan — audio on a post or carousel, exported as MP4
 
-Status: **plan only, nothing built.** Written 2026-10-19.
+Status: **future work, parked by Omar on 2026-10-19** (start small, grow step by step; come back after the editor V3 quick wins). Plan only, nothing built.
 
 ## Goal
 
