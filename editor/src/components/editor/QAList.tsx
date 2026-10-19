@@ -1,6 +1,6 @@
 'use client';
 
-import { tr, plural } from '@/lib/i18n';
+import { tr, plural, useT } from '@/lib/i18n';
 import React from 'react';
 import { AlertTriangle, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useQA } from '@/lib/editor/qa';
@@ -40,10 +40,12 @@ export const QABadge: React.FC<{ onClick: () => void }> = ({ onClick }) => {
   const checking = useQA((s) => s.checking);
   const errors = issues.filter((i) => i.severity === 'error').length;
   const warnings = issues.length - errors;
+  const t = useT();
+  const tip = checking ? t('Checking…') : errors || warnings ? t('Design checks found something — click to see the list') : t('All design checks passed: text fits, nothing overlaps or crosses the edges, every letter has a font, colours are readable. Click to see the checks.');
   return (
-    <button data-testid="qa-badge" data-checking={checking} title={checking ? tr('Checking…') : undefined} onClick={onClick} className={`${checking ? 'opacity-60 ' : ''}h-7 px-2.5 rounded-md text-[11px] whitespace-nowrap shrink-0 flex items-center gap-1.5 border ${errors ? 'text-red-700 bg-red-50 border-red-200' : warnings ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'}`}>
+    <button data-testid="qa-badge" data-checking={checking} title={tip} onClick={onClick} className={`${checking ? 'opacity-60 ' : ''}h-7 px-2.5 rounded-md text-[11px] whitespace-nowrap shrink-0 flex items-center gap-1.5 border ${errors ? 'text-red-700 bg-red-50 border-red-200' : warnings ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'}`}>
       {errors ? <AlertCircle className="h-3.5 w-3.5" /> : warnings ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-      {errors ? plural('{n} problem(s)', errors) : warnings ? plural('{n} note(s)', warnings) : tr('Ready')}
+      {errors ? plural('{n} problem(s)', errors) : warnings ? plural('{n} note(s)', warnings) : t('Checks passed')}
     </button>
   );
 };

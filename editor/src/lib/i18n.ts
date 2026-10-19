@@ -36,7 +36,9 @@ const AR: Record<string, string> = {
   'Saved {file} to data/exports': 'حُفظ {file} في data/exports',
   'Interface language': 'لغة الواجهة',
   // save / QA badge
-  'Saved': 'محفوظ', 'Saving…': 'جارٍ الحفظ…', 'Not saved': 'لم يُحفظ', 'Ready': 'جاهز',
+  'Saved': 'محفوظ', 'Saving…': 'جارٍ الحفظ…', 'Not saved': 'لم يُحفظ', 'Ready': 'جاهز', 'Checks passed': 'الفحص سليم',
+  'All design checks passed: text fits, nothing overlaps or crosses the edges, every letter has a font, colours are readable. Click to see the checks.': 'نجحت فحوص التصميم كلها: النص يتسع لمكانه، ولا تداخل ولا خروج عن الحواف، ولكل حرف خط، والألوان مقروءة. انقر لعرض الفحوص.',
+  'Design checks found something — click to see the list': 'وجدت فحوص التصميم ما يستحق النظر — انقر لعرض القائمة',
   '{n} problem(s)': 'مشكلات: {n}', '{n} note(s)': 'ملاحظات: {n}',
   'No problems. Ready to export.': 'لا مشكلات. جاهز للتصدير.',
   // rail + panels
