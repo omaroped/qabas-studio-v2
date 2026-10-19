@@ -58,3 +58,24 @@ All in `editor/src/lib/editor/seriesMake.ts` and `editor/scripts/test-series.mjs
 - `agy-image-check`: checks whether Antigravity can generate images and be added as an agent (report only).
 - `repo-tidy`: reorganizes the qabas-studio folders into a company-style layout on its own branch (not merged without review).
   Its REORG-PLAN.md lists the moves to apply to the series files after this branch is in main.
+
+## Fast path for the studio AI (2026-10-19, commit after 8561b27)
+
+Omar asked for a much faster studio AI that "knows" the studio without exploring. Where the time went: every job started with
+`state` (22,000 chars, mostly the list of all posts) + `catalog` (29,000 chars), re-sent to the model at every step, then 6–10 steps.
+
+- **`brief` action** (`agent.ts`): the base knowledge in ~7,600 chars: how to work, Omar's rules / hidden fonts / liked styles,
+  every style id with what it is for, looks, fonts, the open post's element ids. The ✦ chat (`chat.ts` `withBrief`) sends it with
+  every message, so the model makes no read calls. MCP and Antigravity are told to call it once.
+- **`make_post {text, title?, style?, format?, emphasis?}`** (`seriesMake.ts` `makePost`, sharing `compose()` with `makeSeries`):
+  one designed post from a short text in ~1–1.5 s, QA errors in the reply. One slide only (`maxSlides: 1`), sizes up to 60px
+  (`SINGLE_SIZES`), no slide counter/dots, running label only with a title, a clean copy of the open post's style. Too long → error
+  pointing to make_series.
+- **Reader**: abyat with sadr and ajuz on their own lines (`baytPairs` in series.ts) are bayts now, not prose.
+- **Planner**: `baytsFit` — each half of a side-by-side bayt must fit 46% of the column, else that size does not count
+  (before, auto-fit silently shrank 63px abyat to 42px).
+- **`state`** lists the newest 15 posts + `postsTotal`.
+- **Protocol**: FAST PATH (F1–F6) first; the long hand-made protocol only for special designs. AGENT.md updated.
+- Tests: series 27/27 (7 new), click 101/101, carousel 29/29.
+- Note: main's f2541ef keeps paid fonts out of git, so new worktrees lack Georgia etc. Copy `editor/fonts/*` from the main
+  checkout into a test worktree, or the Scholar Portrait check and 3 series checks fail on fonts.
