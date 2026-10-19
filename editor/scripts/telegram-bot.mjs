@@ -9,10 +9,17 @@
 //   3. npm run telegram, then send any message to your bot: it answers with your Telegram id.
 //   4. Add that id to .env.local:   TELEGRAM_ALLOWED_USER_IDS=<your id>   and restart.
 // Only the ids in TELEGRAM_ALLOWED_USER_IDS can use the bot. .env.local is ignored by git.
+//
+// Two ways to work (per chat, switch with /ai and /quick; TELEGRAM_MODE=quick in .env.local makes quick the default):
+//   ai    — every message goes to the laptop AI agent (agy, the studio's ✦ chat). It designs in the bot's
+//           hidden studio page; the bot exports the post and sends it back (a carousel as an album).
+//           Follow-ups ("make the title bigger") edit the same post. /new starts a new conversation.
+//   quick — no AI: the text is read by rule (bayt / quote / word) and comes back with style buttons.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO, botPage, KINDS, KIND_STYLE, contentFor, render, nextStyle } from './telegram-core.mjs';
+import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO, botPage, KINDS, KIND_STYLE, contentFor, render, nextStyle, agent } from './telegram-core.mjs';
+import { askAgent, exportOpen, openPostId } from './telegram-agent.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PREFS = path.join(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'), 'telegram.json');
@@ -47,6 +54,8 @@ if (!/^\d{6,}:[A-Za-z0-9_-]{30,}$/.test(TOKEN)) {
 }
 const ALLOWED = new Set(String(env.TELEGRAM_ALLOWED_USER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const BASE = env.TELEGRAM_API_BASE || 'https://api.telegram.org'; // overridden only by the click test's stand-in server
+const DEFAULT_MODE = String(env.TELEGRAM_MODE || '').trim() === 'quick' ? 'quick' : 'ai';
+const STUB = env.TELEGRAM_AGENT_STUB === '1'; // the click test's stand-in for agy (scripts/agy-stub.mjs), never set by Omar
 const API = (method) => `${BASE}/bot${TOKEN}/${method}`; // never logged
 
 // a network error can carry the request URL (and so the token) in its message or cause: errors leave tg() without it
@@ -74,6 +83,24 @@ async function sendFile(chat_id, file, caption, reply_markup) {
   return tg('sendDocument', form);
 }
 
+// a photo (Telegram shows it inline); several files = an album of up to 10 per message
+async function sendImages(chat_id, files, caption) {
+  const cap = String(caption || '').slice(0, 1000); // Telegram's caption limit is 1024
+  for (let i = 0; i < files.length; i += 10) {
+    const group = files.slice(i, i + 10), form = new FormData();
+    form.append('chat_id', String(chat_id));
+    if (group.length === 1) {
+      if (i === 0 && cap) form.append('caption', cap);
+      form.append('photo', new Blob([fs.readFileSync(group[0])], { type: 'image/png' }), path.basename(group[0]));
+      await tg('sendPhoto', form);
+      continue;
+    }
+    form.append('media', JSON.stringify(group.map((_, k) => ({ type: 'photo', media: `attach://p${k}`, ...(i === 0 && k === 0 && cap ? { caption: cap } : {}) }))));
+    group.forEach((f, k) => form.append(`p${k}`, new Blob([fs.readFileSync(f)], { type: 'image/png' }), `${String(i + k + 1).padStart(2, '0')}.png`));
+    await tg('sendMediaGroup', form);
+  }
+}
+
 const prefs = (() => {
   try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); }
   catch (e) { if (e.code !== 'ENOENT') console.error(`Could not read ${PREFS}; starting with no saved styles.`, e.message); return {}; }
@@ -85,7 +112,17 @@ const savePrefs = () => { // temp file then rename: stopping the bot mid-write n
   fs.renameSync(tmp, PREFS);
 };
 
-const HELP = `أرسل بيتًا وسأرسل لك التصميم جاهزًا.
+const HELP_AI = `اكتب ما تريد كما تكلّم المصمّم، مثل:
+«اصنع منشورًا بهذا البيت، بمظهر داكن» ثم البيت في السطر التالي.
+ثم اطلب التعديل في الرسالة التالية: «كبّر العنوان»، «نمط آخر»… فيُعدَّل المنشور نفسه وتصلك صورته.
+طلب «كاروسيل» يصلك ألبومًا.
+
+/new — محادثة جديدة ومنشور جديد
+/quick — الطريقة السريعة بلا ذكاء اصطناعي (أرسل البيت فقط)
+/ai — العودة إلى المصمّم الذكي`;
+
+const HELP = `الطريقة السريعة (/ai للعودة إلى المصمّم الذكي)
+أرسل بيتًا وسأرسل لك التصميم جاهزًا.
 
 • سطران = صدر وعجز (أو سطر واحد بينهما « * »)
 • سطر يبدأ بـ «—» = اسم الشاعر
@@ -161,6 +198,42 @@ async function make(chat, text, kind) {
   return deliver(chat, r, sessions.get(chat) ?? { m: parseMessage(text) });
 }
 
+const modeOf = (chat) => prefs[chat]?.mode ?? DEFAULT_MODE;
+
+// one message to the laptop AI agent; it works in the bot's hidden studio page, then the open post goes back as a photo
+async function aiTurn(chat, text) {
+  if (!(await ensureStudioTab())) return say(chat, 'The studio is not running on the laptop. Start it with npm run studio, then send again.');
+  const p = (prefs[chat] ??= {});
+  // back to the post this chat works on (the hidden page may have been reopened since, with another post open)
+  if (p.postId) {
+    try { if ((await openPostId()) !== p.postId) await agent('select_post', { id: p.postId }); }
+    catch (e) { console.error(`Could not reopen post ${p.postId} (the agent will start from the open post):`, e.message); }
+  }
+  const note = await say(chat, '⏳ working…');
+  const steps = []; let shown = 0;
+  const edit = (t) => tg('editMessageText', { chat_id: chat, message_id: note.message_id, text: t });
+  const onTool = (name) => {
+    steps.push(name);
+    if (Date.now() - shown < 2500) return; // Telegram limits edits; one every few seconds is enough
+    shown = Date.now();
+    edit(`⏳ working… step ${steps.length}${/^call_mcp_tool$/.test(name) ? '' : `: ${name}`}`).catch((e) => console.warn('progress note:', e.message));
+  };
+  const typing = setInterval(() => tg('sendChatAction', { chat_id: chat, action: 'upload_photo' }).catch((e) => console.warn('typing indicator failed:', e.message)), 5000);
+  let r;
+  try { r = await askAgent(text, { conversationId: p.conv, onTool, stub: STUB }); }
+  finally { clearInterval(typing); }
+  if (r.conversationId && r.conversationId !== p.conv) { p.conv = r.conversationId; savePrefs(); }
+  const finish = (t) => edit(t).catch((e) => { console.warn('final note edit failed, sending it instead:', e.message); return say(chat, t); });
+  if (r.error) return finish(`❌ The AI could not finish: ${r.error}`);
+  if (!r.changed) return finish(r.response || 'Nothing changed.');
+  await finish(`✅ ${steps.length} steps. Exporting…`);
+  const ex = await exportOpen();
+  if (ex.postId) { p.postId = ex.postId; savePrefs(); }
+  if (!ex.ok) return say(chat, `${r.response ? r.response + '\n\n' : ''}The post is in the studio, but the quality check stopped the export:\n• ${ex.issues.join('\n• ')}\nAsk me to fix it.`);
+  await sendImages(chat, ex.files, r.response);
+  return finish(`✅ Done in ${steps.length} steps.`);
+}
+
 async function onButton(q) {
   const chat = q.message?.chat?.id, user = String(q.from?.id ?? '');
   await tg('answerCallbackQuery', { callback_query_id: q.id }).catch((e) => console.warn('answerCallbackQuery failed:', e.message));
@@ -191,7 +264,17 @@ async function handle(msg) {
   if (!ALLOWED.size) return say(chat, `Your Telegram id is ${user}.\nAdd it to .env.local as TELEGRAM_ALLOWED_USER_IDS=${user} and restart the bot.`);
   if (!ALLOWED.has(user)) { console.log(`Ignored a message from Telegram id ${user} (not allowed).`); return say(chat, 'This is a private bot.'); }
   if (!text) return say(chat, 'أرسل النص كرسالة نصية.');
-  if (/^\/(start|help)/.test(text)) return say(chat, HELP);
+  if (/^\/(start|help)/.test(text)) return say(chat, modeOf(chat) === 'ai' ? HELP_AI : HELP);
+  if (/^\/(ai|quick)\b/.test(text)) {
+    const mode = text.startsWith('/ai') ? 'ai' : 'quick';
+    prefs[chat] = { ...(prefs[chat] || {}), mode }; savePrefs();
+    return say(chat, mode === 'ai' ? HELP_AI : HELP);
+  }
+  if (/^\/new\b/.test(text)) {
+    const { conv, postId, ...rest } = prefs[chat] || {};
+    prefs[chat] = rest; savePrefs();
+    return say(chat, conv || postId ? 'New conversation. Your next message starts a new post.' : 'Ready. Send what you want.');
+  }
   if (/^\/styles/.test(text)) return say(chat, STYLES.map((s) => `• ${aliasOf(s) ?? ''} — ${s}`).join('\n'));
   const st = /^\/style\s+(.+)$/.exec(text);
   if (st) {
@@ -200,6 +283,7 @@ async function handle(msg) {
     prefs[chat] = { ...(prefs[chat] || {}), style: id }; savePrefs();
     return say(chat, `النمط الافتراضي الآن: ${aliasOf(id) ?? id} (${id})`);
   }
+  if (modeOf(chat) === 'ai' && !/^\/style/.test(text)) return aiTurn(chat, text);
   return make(chat, text);
 }
 
@@ -222,7 +306,7 @@ try {
     : `Cannot reach Telegram: ${e.message}`);
   process.exit(1);
 }
-console.log(`Qabas Studio Telegram bot is running (studio: ${STUDIO}). ${ALLOWED.size ? `Allowed ids: ${[...ALLOWED].join(', ')}` : 'No allowed ids yet: message the bot to get yours.'}`);
+console.log(`Qabas Studio Telegram bot is running (studio: ${STUDIO}, default mode: ${DEFAULT_MODE}). ${ALLOWED.size ? `Allowed ids: ${[...ALLOWED].join(', ')}` : 'No allowed ids yet: message the bot to get yours.'}`);
 if (!(await ensureStudioTab())) console.log('Note: the studio server is not running yet. Start it with npm run studio.');
 for (;;) {
   try {
