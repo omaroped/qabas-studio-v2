@@ -52,7 +52,7 @@ export function newElement(kind: AnyElement['type']): AnyElement | null {
 }
 
 /** Export the current post with the usual toasts; onBlocked runs when the checker stops the export. */
-export async function exportWithToast(onBlocked: () => void) {
+async function exportWithToast(onBlocked: () => void) {
   try {
     const r = await exportCurrentPost();
     if (!r.ok) {

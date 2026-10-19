@@ -52,9 +52,17 @@ const centre = async (loc) => { const r = await loc.boundingBox(); return { x: r
   check('Phone: trimmed top bar (Undo · Redo · title · Export) and the bottom bar show; desktop tools are hidden',
     await p.getByTestId('phone-topbar').isVisible() && await p.getByTestId('mobile-bar').isVisible() && !(await p.locator('.studio-inspector').isVisible()),
     `bar=${await p.getByTestId('mobile-bar').getAttribute('data-kind')}`);
-  check('Phone: nothing selected → Add text · Add image · Style · Export',
-    (await p.getByTestId('mobile-bar').getAttribute('data-kind')) === 'none' && await p.getByTestId('mbar-add-text').isVisible() && await p.getByTestId('mbar-export').isVisible());
+  const noneIds = await p.getByTestId('mobile-bar').locator('button, label').evaluateAll((els) => els.map((e) => e.dataset.testid.replace('mbar-', '')));
+  check('Phone: nothing selected → Add text · Add image · Style · Posts (Export stays in the top bar, offered once)',
+    (await p.getByTestId('mobile-bar').getAttribute('data-kind')) === 'none' && noneIds.join(',') === 'add-text,add-image,style,posts'
+      && await p.getByTestId('mbar-add-text').isVisible() && await p.getByTestId('mbar-posts').isVisible()
+      && await p.getByTestId('topbar-export').isVisible() && (await p.getByTestId('mbar-export').count()) === 0,
+    noneIds.join(','));
   await p.screenshot({ path: `${SHOTS}/phone-01-empty.png` });
+  await p.getByTestId('mbar-posts').tap(); await p.waitForTimeout(350);
+  const postsOk = await p.getByTestId('sheet-posts').isVisible();
+  await p.getByTestId('sheet-close').tap(); await p.waitForTimeout(300);
+  check('Posts button opens the Posts sheet and × closes it', postsOk && !(await p.getByTestId('sheet-posts').isVisible()));
 
   // tap selects without moving
   const verse = p.locator('[data-el-type="verse"]').first();

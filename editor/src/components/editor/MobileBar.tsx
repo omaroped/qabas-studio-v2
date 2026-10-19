@@ -4,7 +4,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Type, TextCursorInput, Palette as PaletteIcon, AlignRight, AlignCenter, AlignLeft, AlignJustify, Layers, Lock, Unlock,
-  MoreHorizontal, ImagePlus, Crop, Droplet, Plus, Download, Paintbrush, ArrowUpToLine, ArrowUp, ArrowDown, ArrowDownToLine, Minus,
+  MoreHorizontal, ImagePlus, Crop, Droplet, Plus, LayoutTemplate, Paintbrush, ArrowUpToLine, ArrowUp, ArrowDown, ArrowDownToLine, Minus,
 } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
 import { AnyElement, ImageElement, Post, TextAlign, TextElement } from '@/lib/editor/types';
@@ -21,7 +21,7 @@ import { Inspector, useLibraryPhotos } from './Inspector';
 import { ColorPicker } from './controls/ColorPicker';
 import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
-import { PhoneMenu, newElement, exportWithToast } from './TopBar';
+import { PhoneMenu, newElement } from './TopBar';
 
 const ContentPanel = dynamic(() => import('./ContentPanel').then((m) => m.ContentPanel));
 
@@ -90,7 +90,7 @@ export const MobileBar: React.FC = () => {
       { id: 'add-text', label: 'Add text', icon: icon(Plus), onClick: () => { const p = newElement('paragraph'); if (p) addElement(p); } },
       { id: 'add-image', label: 'Add image', icon: icon(ImagePlus), fileFor: fileId },
       sheet('style', 'Style', Paintbrush),
-      { id: 'export', label: 'Export', icon: icon(Download), onClick: () => { void exportWithToast(() => open('render')); } },
+      sheet('posts', 'Posts', LayoutTemplate),
     ];
   }
 
