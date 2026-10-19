@@ -22,5 +22,5 @@ export async function POST(req: Request) {
   }
   if (typeof body.action !== 'string') return NextResponse.json({ ok: false, error: 'Send { action, args } or { commands: [...] }. GET /api/agent lists the actions.' }, { status: 400 });
   if (!Object.hasOwn(AGENT_ACTIONS, body.action) || (body.args != null && (typeof body.args !== 'object' || Array.isArray(body.args)))) return NextResponse.json({ ok: false, error: 'Unknown action or invalid arguments.' }, { status: 400 });
-  return NextResponse.json(await sendToStudio(body.action, body.args ?? {}, body.action === 'export' ? 60000 : body.action === 'export_carousel' || body.action === 'generate_image' ? 240000 : 30000, target, page));
+  return NextResponse.json(await sendToStudio(body.action, body.args ?? {}, body.action === 'export' ? 60000 : body.action === 'export_carousel' || body.action === 'generate_image' ? 240000 : body.action === 'make_series' ? 120000 : 30000, target, page));
 }

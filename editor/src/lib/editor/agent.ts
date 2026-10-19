@@ -14,6 +14,7 @@ import { applyMark, stripMarkers, MarkerKind } from './markers';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot } from './elements';
 import { exportCurrentPost, exportCarousel } from './renderPng';
 import { slidesOf, splitIntoSlides } from './carousel';
+import { makeSeries } from './seriesMake';
 import { measureLayout } from './layoutReport';
 import { useContent } from '../content/store';
 import { fullCaption } from '../content/content';
@@ -271,6 +272,15 @@ async function run(action: string, a: Args): Promise<unknown> {
       await wait(300);
       const first = S().posts.find((p) => p.id === ids[0]);
       return { set: first?.carousel?.id, slides: ids, open: ids[0] };
+    }
+    case 'make_series': {
+      if (a.format && !Object.hasOwn(FORMAT_DIMENSIONS, String(a.format))) throw new Error('Unknown post format.');
+      if (a.style && !STYLE_PRESETS.some((x) => x.id === a.style)) throw new Error(`Unknown style ${a.style}. See catalog.styles.`);
+      return makeSeries({
+        text: String(a.text ?? ''), title: typeof a.title === 'string' ? a.title : undefined, style: (a.style as string) || undefined,
+        format: (a.format as PostFormat) || undefined, emphasis: Array.isArray(a.emphasis) ? a.emphasis.map(String) : undefined,
+        maxSlides: a.maxSlides ? Number(a.maxSlides) : undefined,
+      });
     }
     case 'add_slide': {
       const id = s.addSlide(typeof a.text === 'string' ? a.text : '', typeof a.title === 'string' ? a.title : undefined);

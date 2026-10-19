@@ -23,7 +23,8 @@
     "telegram": "node scripts/telegram-bot.mjs",
     "typecheck": "tsc --noEmit --incremental false",
     "test:upgrade": "node scripts/upgrade-test.mjs",
-    "test:turath": "node scripts/turath-test.mjs"
+    "test:turath": "node scripts/turath-test.mjs",
+    "test:series": "node scripts/test-series.mjs"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "^1.1.11",
