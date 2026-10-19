@@ -132,6 +132,25 @@ function catalog() {
   };
 }
 
+/** target of generate_image / use_photo: "background" (or nothing) = a new full-canvas photo; else an image element's id. */
+function photoTarget(a: Args): AnyElement | null {
+  const into = a.target && a.target !== 'background' ? target({ id: a.target }) : null;
+  if (into && into.type !== 'image') throw new Error(`Element ${into.id} is a ${into.type}, not an image.`);
+  return into;
+}
+
+/** Put a library photo into an image element, or behind everything as a full-canvas background (one undo step). */
+function placePhoto(url: string, into: AnyElement | null, name: string) {
+  const now = S();
+  if (into) { now.updateElement(into.id, { src: url } as Partial<AnyElement>); return { id: into.id, url }; }
+  const el = imageSlot({ x: 50, y: 50, width: 100, height: 100, src: url, fit: 'cover', fadeMask: false, name });
+  validatePost({ ...now.currentPost()!, elements: [...now.currentPost()!.elements, el] });
+  now.addElement(el);
+  S().reorderLayer(el.id, S().currentPost()!.elements.length - 1); // to the back: index 0 is the front
+  finishHistoryGroup(now); // add + send to back = one undo step
+  return { id: el.id, url };
+}
+
 function makeElement(a: Args): AnyElement {
   const post = S().currentPost()!;
   const pal = post.palette;
@@ -242,24 +261,42 @@ async function run(action: string, a: Args): Promise<unknown> {
       if (prompt.length < 3) throw new Error('Give prompt: what the picture shows. No words in it: the studio writes the text.');
       const post = s.currentPost();
       if (!post) throw new Error('No post is open.');
-      const into = a.target && a.target !== 'background' ? target({ id: a.target }) : null; // check before the minute-long wait
-      if (into && into.type !== 'image') throw new Error(`Element ${into.id} is a ${into.type}, not an image.`);
+      const into = photoTarget(a); // check before the minute-long wait
       const { w, h } = FORMAT_DIMENSIONS[post.format], r = w / h;
       const aspect = typeof a.aspect === 'string' ? a.aspect : r > 1.3 ? 'landscape' : r < 0.65 ? 'story' : r < 0.9 ? 'portrait' : 'square';
       const res = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt, aspect, stub: !!(window as unknown as { __qabasAgyStub?: boolean }).__qabasAgyStub }) });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || `Making the picture failed (${res.status}).`);
+      // no new picture (quota, agy missing…): the library still has photos, so say how to use one instead of designing without
+      if (!res.ok || !data.ok) throw new Error(`${data.error || `Making the picture failed (${res.status}).`} Instead, choose a fitting photo from the library: list_photos { search? }, then use_photo { id, target? }.`);
       const now = S();
       if (now.currentPostId !== post.id || (into && !now.currentPost()!.elements.some((e) => e.id === into.id)))
         throw new Error(`The open post changed while the picture was being made. It is saved: add it with add_element { type: "image", src: "${data.url}" }.`);
-      if (into) { now.updateElement(into.id, { src: data.url } as Partial<AnyElement>); return { id: into.id, url: data.url, fileName: data.fileName, seconds: data.seconds }; }
-      const el = imageSlot({ x: 50, y: 50, width: 100, height: 100, src: data.url, fit: 'cover', fadeMask: false, name: 'AI background' });
-      validatePost({ ...now.currentPost()!, elements: [...now.currentPost()!.elements, el] });
-      now.addElement(el);
-      S().reorderLayer(el.id, S().currentPost()!.elements.length - 1); // to the back: index 0 is the front
-      finishHistoryGroup(now); // add + send to back = one undo step
-      return { id: el.id, url: data.url, fileName: data.fileName, seconds: data.seconds };
+      return { ...placePhoto(data.url, into, 'AI background'), fileName: data.fileName, seconds: data.seconds };
+    }
+    case 'list_photos': {
+      const res = await fetch('/api/photos');
+      if (!res.ok) throw new Error(`The photo library did not answer (${res.status}).`);
+      const words = String(a.search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const all = ((await res.json()).photos ?? []) as { id: string; label: string; fileName: string; category: string; url: string; file: string }[];
+      const found = all.filter((x) => (!a.category || x.category === a.category) && words.every((w) => `${x.label} ${x.fileName} ${x.category}`.toLowerCase().includes(w)));
+      const limit = Math.min(Math.max(Number(a.limit) || 40, 1), 200);
+      // where it came from tells what it is: Omar's own (sent from Telegram), made by generate_image, or the templates
+      const from = (f: string) => /[\\/]uploads[\\/]/.test(f) ? 'sent by Omar' : /[\\/]generated[\\/]/.test(f) ? 'generated' : 'library';
+      return { total: all.length, matched: found.length, photos: found.slice(0, limit).map((x) => ({ id: x.id, label: x.label, category: x.category, from: from(x.file), url: x.url })) };
+    }
+    case 'use_photo': {
+      if (!s.currentPost()) throw new Error('No post is open.');
+      const into = photoTarget(a);
+      let url = typeof a.url === 'string' && /^\/api\/photos\/file\/[\w-]+$/.test(a.url) ? a.url : '';
+      if (!url) {
+        if (typeof a.id !== 'string' || !a.id) throw new Error('Give id (from list_photos) or url (/api/photos/file/…).');
+        const res = await fetch('/api/photos');
+        const hit = (((await res.json()).photos ?? []) as { id: string; url: string }[]).find((x) => x.id === a.id);
+        if (!hit) throw new Error(`No photo ${a.id} in the library. list_photos shows what is there.`);
+        url = hit.url;
+      }
+      return placePhoto(url, into, 'Photo');
     }
     case 'reorder_layer': { const el = target(a); s.reorderLayer(el.id, Number(a.index)); return { id: el.id }; }
     case 'set_tashkeel': {

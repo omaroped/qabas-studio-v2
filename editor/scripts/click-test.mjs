@@ -510,6 +510,18 @@ check('AI chat setup: “Allow” lets agy use only the studio tools (rule saved
   const filled = (await post()).elements.find((e) => e.id === slotId)?.src === gi2.result?.url;
   const wrong = await agent('generate_image', { prompt: 'x y z', target: (await post()).elements.find((e) => e.type !== 'image').id });
   const quota = await agent('generate_image', { prompt: 'quota-test night sky' }); // the stand-in answers like agy with no quota left
+  // no new picture → a photo from the library: list_photos, then use_photo (background, or into an image element)
+  const lp = await agent('list_photos', { limit: 3 }), pick = lp.result?.photos?.[0];
+  const elsBeforeUse = (await post()).elements.length;
+  const up = pick ? await agent('use_photo', { id: pick.id }) : { ok: false, error: 'the library is empty' }; await settle(500);
+  const upPost = await post(), upEl = upPost.elements.find((e) => e.id === up.result?.id);
+  const upBack = !!upEl && upEl.src === pick?.url && upEl.width === 100 && upEl.height === 100 && upEl.zIndex === Math.min(...upPost.elements.map((e) => e.zIndex));
+  await p.screenshot({ path: `${SHOTS}/31c-library-photo-background.png` });
+  await agent('undo'); await settle(500);
+  const upUndone = (await post()).elements.length === elsBeforeUse;
+  const upFill = pick ? await agent('use_photo', { url: pick.url, target: slotId }) : { ok: false }; await settle(300);
+  const upFilled = (await post()).elements.find((e) => e.id === slotId)?.src === pick?.url;
+  const upUnknown = await agent('use_photo', { id: 'no-such-photo' });
   await agent('remove_element', { id: slotId });
   // the test pictures go to data/_to_delete/generated-test/ (moved, never deleted)
   const moveDir = path.join(DATA, '_to_delete', 'generated-test'); fs.mkdirSync(moveDir, { recursive: true });
@@ -519,6 +531,24 @@ check('AI chat setup: “Allow” lets agy use only the studio tools (rule saved
     `url ${gi.result?.url} (${giFile?.status} ${giType}), at back: ${atBack}, full canvas: ${full}, undo removes it: ${undone}, fills slot: ${filled}, text target refused: “${wrong.error}”`);
   check('generate_image: when the free picture quota is used up, the error says so with the reset time (not "try a simpler description")',
     !quota.ok && /quota is used up/.test(quota.error ?? '') && /1 h 20 min/.test(quota.error ?? '') && !/simpler description/.test(quota.error ?? ''), `error: “${quota.error}”`);
+  check('No new picture → a library photo: the generate_image error names list_photos and use_photo; list_photos lists the library; use_photo puts a photo behind everything (one undo step) or into an image element; an unknown id is refused',
+    /list_photos/.test(quota.error ?? '') && /use_photo/.test(quota.error ?? '') && lp.ok && lp.result.total > 0 && lp.result.photos.length <= 3 && !!pick?.id
+      && up.ok && upBack && upUndone && upFill.ok && upFilled && !upUnknown.ok,
+    `listed ${lp.result?.photos?.length}/${lp.result?.total}; background ${upBack}; undo ${upUndone}; fills slot ${upFilled}; unknown id: “${upUnknown.error}”`);
+}
+// a photo sent to the studio (the Telegram bot does this) joins the library in data/uploads; a file that is not a photo is refused
+{
+  const png = fs.readFileSync(path.join(SHOTS, '31c-library-photo-background.png'));
+  const form = new FormData(); form.append('name', 'click test'); form.append('file', new Blob([png]), 'x.png');
+  const okR = await fetch(`${STUDIO_URL}/api/photos`, { method: 'POST', body: form }), okJ = await okR.json();
+  const bad = new FormData(); bad.append('file', new Blob([Buffer.from('not a photo at all')]), 'evil.png');
+  const badR = await fetch(`${STUDIO_URL}/api/photos`, { method: 'POST', body: bad });
+  const listed = ((await (await fetch(`${STUDIO_URL}/api/photos`)).json()).photos ?? []).some((x) => x.id === okJ.photo?.id);
+  const served = okJ.photo ? (await fetch(`${STUDIO_URL}${okJ.photo.url}`)).headers.get('content-type') : null;
+  const saved = okJ.photo?.file && fs.existsSync(okJ.photo.file) && /[\\/]uploads[\\/]click-test-\d+\.png$/.test(okJ.photo.file);
+  if (saved) { const to = path.join(DATA, '_to_delete', 'uploads-test'); fs.mkdirSync(to, { recursive: true }); fs.renameSync(okJ.photo.file, path.join(to, path.basename(okJ.photo.file))); } // moved, never deleted
+  check('Photo upload: a PNG joins the photo library (data/uploads, listed, served as image/png); a file that is not a photo is refused (415)',
+    okR.ok && okJ.ok && saved && listed && served === 'image/png' && badR.status === 415, `${okR.status} ${okJ.photo?.fileName ?? okJ.error}; listed ${listed}; served ${served}; not a photo → ${badR.status}`);
 }
 await p.getByTestId('assistant-close').click(); await p.evaluate(() => { window.__qabasAgyStub = false; }); await settle(300);
 

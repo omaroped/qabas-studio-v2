@@ -38,7 +38,7 @@ export function quotaMessage(text: string): string | null {
   if (!/\b429\b|RESOURCE_EXHAUSTED|exhausted your capacity|quota (?:is )?(?:currently )?exhausted|quota exhaustion/i.test(text)) return null;
   const m = /reset(?:s)? (?:after|in) (?:approx(?:imately|\.)? )?(\d+h ?\d+m|\d+ hours?(?: and \d+ minutes?)?|\d+ minutes?)/i.exec(text);
   const when = m ? m[1].replace(/(\d+)h ?(\d+)m/, '$1 h $2 min') : 'a while';
-  return `Google's free picture quota is used up for now (429): it resets in about ${when}. No picture was made. Do not try again before then; use a photo already in the library, or design without one, and tell Omar.`;
+  return `Google's free picture quota is used up for now (429): it resets in about ${when}. No picture was made. Do not try again before then; choose a fitting photo already in the library instead (list_photos, then use_photo), and tell Omar.`;
 }
 
 const g = globalThis as unknown as { __qabasAgyImage?: ChildProcess | null };
