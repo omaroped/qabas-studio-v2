@@ -2,8 +2,10 @@
 // Stand-in for the Antigravity CLI, used ONLY by the click test (`npm run test:click`) so the chat can be
 // tested without an account. It behaves like `agy -p … --output-format stream-json`: it reads the MCP config
 // from ./.agents/mcp_config.json exactly as agy does, starts the studio MCP server from it, and calls its tools.
-// Understands three kinds of request: a #hex colour in the message → background (paper) colour; the word
-// "carousel" → a 3-slide carousel from the lines after it; and the generate_image job (see below).
+// Understands these requests: a #hex colour in the message → background (paper) colour; the word
+// "carousel" → a 3-slide carousel from the lines after it; a photo the Telegram bot names (use_photo { id: "…" })
+// → that photo as the background; "quota-test" → generate_image fails (no quota), so a library photo is used;
+// and the generate_image job itself (see below).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -62,7 +64,19 @@ const asked = prompt.slice(prompt.lastIndexOf('\nOmar: ') + 1); // only Omar's w
 const hex = asked.match(/#[0-9a-fA-F]{6}\b/)?.[0];
 let answer;
 if (!state.ok) answer = `Studio not reachable: ${state.error}`;
-else if (/\bcarousel\b/i.test(asked)) { // a word: not export_carousel in the Telegram bot's note
+else if (/use_photo \{ id: "([\w-]+)"/.test(asked)) { // a photo Omar sent from Telegram (the bot names its library id)
+  const r = await call('studio_do', { action: 'use_photo', args: { id: asked.match(/use_photo \{ id: "([\w-]+)"/)[1] } });
+  answer = r.ok ? 'Done — your photo is now the background.' : `Could not use the photo: ${r.error}`;
+} else if (/quota-test/.test(asked)) { // generate_image fails (no free quota): pick a photo from the library instead
+  const gi = await call('studio_do', { action: 'generate_image', args: { prompt: 'quota-test calm night sky' } });
+  if (gi.ok) answer = 'Made a new picture.';
+  else {
+    const list = await call('studio_do', { action: 'list_photos', args: { limit: 5 } });
+    const pick = list.ok ? list.result.photos[0] : null;
+    const r = pick ? await call('studio_do', { action: 'use_photo', args: { id: pick.id } }) : { ok: false, error: list.error || 'the library is empty' };
+    answer = r.ok ? `No new picture: ${gi.error.split('.')[0]}. I used the library photo “${pick.label}” instead.` : `Could not use a library photo: ${r.error}`;
+  }
+} else if (/\bcarousel\b/i.test(asked)) { // a word: not export_carousel in the Telegram bot's note
   const parts = asked.split('\n').slice(-3).map((t) => t.trim()).filter(Boolean);
   const r = await call('studio_do', { action: 'make_carousel', args: { parts } });
   answer = r.ok ? `Done — a carousel of ${r.result.slides.length} slides.` : `Could not make it: ${r.error}`;

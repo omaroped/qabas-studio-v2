@@ -133,6 +133,7 @@ const HELP_AI = `اكتب ما تريد كما تكلّم المصمّم، مث�
 «اصنع منشورًا بهذا البيت، بمظهر داكن» ثم البيت في السطر التالي.
 ثم اطلب التعديل في الرسالة التالية: «كبّر العنوان»، «نمط آخر»… فيُعدَّل المنشور نفسه وتصلك صورته.
 طلب «كاروسيل» يصلك ألبومًا.
+أرسل صورة (مع نص أو بدونه) فتُحفظ في مكتبة الصور ويضعها المصمّم في المنشور.
 
 /new — محادثة جديدة ومنشور جديد
 /quick — الطريقة السريعة بلا ذكاء اصطناعي (أرسل البيت فقط)
@@ -161,7 +162,9 @@ async function openHiddenStudio() {
   const { chromium } = await import('playwright');
   const exe = process.env.CHROME_PATH || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
   hiddenBrowser = await chromium.launch(exe ? { executablePath: exe } : {});
-  const page = await (await hiddenBrowser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const context = await hiddenBrowser.newContext({ viewport: { width: 1440, height: 900 } });
+  if (STUB) await context.addInitScript(() => { window.__qabasAgyStub = true; }); // the click test: generate_image uses the stand-in agy too
+  const page = await context.newPage();
   page.on('pageerror', (e) => console.error('Studio page error:', e.message));
   botPage.id = `bot-${Math.random().toString(36).slice(2, 10)}`;
   await page.goto(`${STUDIO}/?agentTab=bot&page=${botPage.id}`); // a bot page with its own id: the bot talks only to it, and it never takes commands meant for your tab
@@ -216,6 +219,31 @@ async function make(chat, text, kind) {
 }
 
 const modeOf = (chat) => prefs[chat]?.mode ?? DEFAULT_MODE;
+
+// a photo Omar sends: the biggest size Telegram has (or an image sent as a file, which keeps full quality)
+const photoOf = (msg) => msg.photo?.length ? msg.photo.at(-1).file_id
+  : /^image\/(png|jpe?g|webp)$/.test(msg.document?.mime_type ?? '') ? msg.document.file_id : null;
+
+/** Download the photo from Telegram and add it to the studio's photo library (data/uploads). Returns the library item. */
+async function savePhoto(fileId) {
+  const f = await tg('getFile', { file_id: fileId });
+  let buf;
+  try {
+    const r = await fetch(`${BASE}/file/bot${TOKEN}/${f.file_path}`); // never logged: the URL carries the token
+    if (!r.ok) throw new Error(`status ${r.status}`);
+    buf = Buffer.from(await r.arrayBuffer());
+  } catch (e) { throw new Error(`Downloading the photo from Telegram: ${hideToken(e.message)}`); }
+  const form = new FormData();
+  form.append('name', `telegram-${path.basename(f.file_path ?? 'photo').replace(/\.\w+$/, '')}`);
+  form.append('file', new Blob([buf]), path.basename(f.file_path ?? 'photo.jpg'));
+  const r = await fetch(`${STUDIO}/api/photos`, { method: 'POST', body: form });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(`The studio did not keep the photo: ${j.error || r.status}`);
+  return j.photo;
+}
+
+// what the AI is told about the photo, before Omar's caption (if any)
+const photoNote = (photo, caption) => `[Omar sent a photo from Telegram. It is now in the photo library: id ${photo.id}, url ${photo.url}. Use it as the post's photo: studio_do use_photo { id: "${photo.id}", target? } (target = the post's image element if it has one, else the background). Keep the text readable on it.]\n${caption || 'Put this photo in the open post.'}`;
 
 // one message to the laptop AI agent; it works in the bot's hidden studio page, then the open post goes back as a photo
 async function aiTurn(chat, text) {
@@ -283,7 +311,16 @@ async function handle(msg) {
   const text = (msg.text || msg.caption || '').trim();
   if (!ALLOWED.size) return say(chat, `Your Telegram id is ${user}.\nAdd it to .env.local as TELEGRAM_ALLOWED_USER_IDS=${user} and restart the bot.`);
   if (!ALLOWED.has(user)) { console.log(`Ignored a message from Telegram id ${user} (not allowed).`); return say(chat, 'This is a private bot.'); }
-  if (!text) return say(chat, 'أرسل النص كرسالة نصية.');
+  const photoId = photoOf(msg);
+  if (photoId) {
+    if (!(await ensureStudioTab())) return say(chat, 'The studio is not running on the laptop. Start it with npm run studio, then send the photo again.');
+    const photo = await savePhoto(photoId);
+    console.log(`Saved a Telegram photo in the library: ${photo.fileName}`);
+    if (modeOf(chat) === 'ai') return aiTurn(chat, photoNote(photo, text));
+    await say(chat, `📷 Saved in the studio photo library (${photo.fileName}). The quick way does not use photos: send /ai, then the photo, to design with it.`);
+    return text ? make(chat, text) : undefined;
+  }
+  if (!text) return say(chat, 'أرسل النص كرسالة نصية، أو صورة.');
   if (/^\/(start|help)/.test(text)) return say(chat, modeOf(chat) === 'ai' ? HELP_AI : HELP);
   if (/^\/(ai|quick)\b/.test(text)) {
     const mode = text.startsWith('/ai') ? 'ai' : 'quick';

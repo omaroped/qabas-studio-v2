@@ -3,11 +3,14 @@
 // A stand-in Telegram server feeds the bot a conversation; the stand-in agy (scripts/agy-stub.mjs) plays the AI.
 // Checks: a message → the agent edits the bot's studio page → the post comes back as a 2160px (2K) photo plus the same image as a full-quality file with the
 // agent's answer; a follow-up edits the SAME post in the same conversation; a carousel comes back as an album;
-// progress is shown ("working…" edited to "Done"); a stranger is refused; /quick and /ai switch the mode.
+// progress is shown ("working…" edited to "Done"); a stranger is refused; /quick and /ai switch the mode;
+// a photo with no text joins the photo library and becomes the post's photo; when generate_image has no quota
+// left, the AI puts a library photo in instead of designing without one.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,6 +23,7 @@ function check(step, ok, detail = '') { results.push({ step, ok: !!ok, detail })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch (e) { if (!/ENOENT|JSON/.test(e.message)) throw e; } await sleep(300); } return false; }
 
+const UPLOADS = path.join(DATA, 'uploads'), uploadsBefore = new Set(fs.existsSync(UPLOADS) ? fs.readdirSync(UPLOADS) : []);
 const postsBefore = new Set(fs.existsSync(path.join(DATA, 'posts')) ? fs.readdirSync(path.join(DATA, 'posts')).map((f) => f.replace(/\.json$/, '')) : []);
 const disk = (id) => JSON.parse(fs.readFileSync(path.join(DATA, 'posts', `${id}.json`), 'utf8'));
 const PREFS_FILE = path.join(DATA, 'telegram.json'), prefsBefore = fs.existsSync(PREFS_FILE) ? fs.readFileSync(PREFS_FILE, 'utf8') : null; // put back at the end
@@ -28,12 +32,24 @@ const prefs = () => JSON.parse(fs.readFileSync(path.join(DATA, 'telegram.json'),
 // ── stand-in Telegram server: it hands out the queued messages and records everything the bot sends ──
 const sent = [], queue = []; let upd = 0, msgId = 100;
 const push = (from, text) => queue.push({ update_id: ++upd, message: { message_id: ++msgId, chat: { id: from }, from: { id: from }, text } });
+const pushPhoto = (from, caption) => queue.push({ update_id: ++upd, message: { message_id: ++msgId, chat: { id: from }, from: { id: from }, photo: [{ file_id: 'small-1' }, { file_id: 'big-1' }], ...(caption ? { caption } : {}) } });
+// the photo Telegram hands out for getFile → /file/bot<token>/photos/…: a small solid PNG
+const PHOTO_PNG = (() => {
+  const { deflateSync, crc32 } = zlib;
+  const chunk = (type, data) => { const len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type), data]))); return Buffer.concat([len, Buffer.from(type), data, crc]); };
+  const W = 120, H = 150, row = Buffer.concat([Buffer.from([0]), Buffer.alloc(W * 3, Buffer.from([0x8c, 0x5e, 0x2e]))]);
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.concat(Array(H).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
+})();
+const fileGets = [];
 const fake = http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c); const body = Buffer.concat(chunks);
   const method = req.url.split('/').pop();
   const reply = (result) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, result })); };
   if (method === 'getUpdates') { if (queue.length) return reply(queue.splice(0)); return setTimeout(() => reply(queue.splice(0)), 500); }
   if (method === 'getMe') return reply({ username: 'stand_in_bot' });
+  if (req.url.startsWith('/file/bot')) { fileGets.push(req.url); res.setHeader('Content-Type', 'application/octet-stream'); return res.end(PHOTO_PNG); }
+  if (method === 'getFile') { const { file_id } = JSON.parse(body.toString('utf8')); sent.push({ method, body }); return reply({ file_id, file_path: `photos/${file_id}.png` }); }
   sent.push({ method, body });
   reply({ message_id: ++msgId });
 });
@@ -84,6 +100,35 @@ try {
     got2 && post2 === post1 && paper2?.toLowerCase() === '#445566' && /first message: false/.test(cap2) && prefs().conv === conv1,
     `post ${post1} → ${post2}; paper ${paper2}; conversation ${conv1} → ${prefs().conv}`);
 
+  // 3b. a photo with no text → it joins the studio photo library and the AI makes it the post's photo
+  const photosSent = of('sendPhoto').length;
+  pushPhoto(42);
+  const gotP = await waitFor(() => of('sendPhoto').length > photosSent, 120000);
+  const newUploads = fs.existsSync(UPLOADS) ? fs.readdirSync(UPLOADS).filter((f) => !uploadsBefore.has(f)) : [];
+  const lib = (await (await fetch(`${STUDIO_URL}/api/photos?rescan=1`)).json()).photos ?? [];
+  const mine = lib.find((x) => newUploads.includes(x.fileName));
+  const usedP = await waitFor(() => disk(prefs().postId).elements.some((e) => e.type === 'image' && e.src === mine?.url), 10000);
+  const capP = gotP ? field(of('sendPhoto').at(-1).body, 'caption') : '';
+  check('A photo with no text: the bot fetches the biggest size, it joins the studio photo library, and the AI puts it in the post (no "send text")',
+    gotP && json('getFile').some((g) => g.file_id === 'big-1') && fileGets.length === 1 && newUploads.length === 1 && !!mine && usedP && /your photo/.test(capP)
+      && !json('sendMessage').some((t) => /كرسالة نصية/.test(t.text)) && prefs().postId === post1,
+    `uploads ${newUploads.join(',')}; library item ${mine?.url}; in post ${prefs().postId}: ${usedP}; caption "${capP.slice(0, 80)}"${gotP ? '' : ` | texts ${json('sendMessage').map((t) => t.text.slice(0, 160)).join(' / ')} | bot log: ${botLog.slice(-400)}`}`);
+  const shot = (name) => { const b = of('sendPhoto').at(-1).body, img = pngs(b)[0]; if (img) fs.writeFileSync(path.join(DATA, 'test-shots', name), b.subarray(img.at)); }; // the post the bot sent back
+  if (gotP) shot('51-telegram-photo-post.png');
+
+  // 3c. a new picture when Google's free picture quota is used up → the AI uses a library photo instead
+  const imagesBefore = new Set(disk(post1).elements.filter((e) => e.type === 'image').map((e) => e.id));
+  push(42, 'make a background picture for this post quota-test');
+  const gotQ = await waitFor(() => of('sendPhoto').length > photosSent + 1, 120000);
+  const capQ = gotQ ? field(of('sendPhoto').at(-1).body, 'caption') : '';
+  if (gotQ) shot('52-telegram-no-quota-library-photo.png');
+  const libUrls = new Set(lib.map((x) => x.url));
+  const added = () => disk(post1).elements.filter((e) => e.type === 'image' && !imagesBefore.has(e.id));
+  const usedQ = await waitFor(() => added().length === 1 && libUrls.has(added()[0].src), 10000);
+  check('No picture quota left: the AI says so and puts a fitting library photo in the post instead of designing without one',
+    gotQ && /quota is used up/.test(capQ) && /library photo/.test(capQ) && usedQ,
+    `caption "${capQ.slice(0, 160)}"; new image ${added().map((e) => e.src).join(',') || 'none'}${gotQ ? '' : ` | bot log: ${botLog.slice(-400)}`}`);
+
   // 4. a carousel comes back as an album
   push(42, 'make it a carousel with these slides\nالصَّبْرُ مِفْتَاحُ الفَرَجِ\nمَنْ جَدَّ وَجَدَ\nالعِلْمُ نُورٌ');
   const got3 = await waitFor(() => of('sendMediaGroup').length >= 1, 180000);
@@ -109,6 +154,8 @@ try {
   const made = fs.readdirSync(path.join(DATA, 'posts')).map((f) => f.replace(/\.json$/, '')).filter((id) => !postsBefore.has(id));
   for (const id of made) await fetch(`${STUDIO_URL}/api/posts/${id}`, { method: 'DELETE' }).catch((e) => console.error(`Could not move test post ${id}:`, e.message));
   console.log(`   moved ${made.length} test posts to data/_to_delete/`);
+  const madeUploads = fs.existsSync(UPLOADS) ? fs.readdirSync(UPLOADS).filter((f) => !uploadsBefore.has(f)) : []; // the test photo: moved, never deleted
+  if (madeUploads.length) { const to = path.join(DATA, '_to_delete', 'uploads-test'); fs.mkdirSync(to, { recursive: true }); for (const f of madeUploads) fs.renameSync(path.join(UPLOADS, f), path.join(to, f)); }
   const reviewFile = path.join(DATA, 'content', 'review.json'); // the /quick step's content entry
   const tgIds = fs.existsSync(reviewFile) ? Object.keys(JSON.parse(fs.readFileSync(reviewFile, 'utf8'))).filter((k) => k.startsWith('TG-') && Number(k.slice(3)) > Date.now() - 20 * 60000) : [];
   if (tgIds.length) await fetch(`${STUDIO_URL}/api/content`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: tgIds }) }).catch((e) => console.error('Could not tidy the content entries:', e.message));
