@@ -67,7 +67,7 @@ function Section({ title, children, defaultOpen = true }: { title: string; child
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div role="group" aria-label={tr(label)} className="flex items-center justify-between gap-3">
       <Label className="text-[11px] text-[var(--studio-muted)] shrink-0">{tr(label)}</Label>
       <div className="flex-1 flex items-center justify-end gap-2">{children}</div>
     </div>
@@ -133,11 +133,11 @@ const PostInspector: React.FC = () => {
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
         <Section title="Document">
           <Row label="Title">
-            <Input value={post.title} onChange={(e) => updatePost({ title: e.target.value })} className="h-7 text-xs w-40" />
+            <Input aria-label={tr('Title')} value={post.title} onChange={(e) => updatePost({ title: e.target.value })} className="h-7 text-xs w-40" />
           </Row>
           <Row label="Format">
             <Select value={post.format} onValueChange={(v) => setFormat(v as PostFormat)}>
-              <SelectTrigger className="h-7 text-xs w-40"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={tr('Format')} className="h-7 text-xs w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {(Object.keys(FORMAT_DIMENSIONS) as PostFormat[]).map((f) => (
                   <SelectItem key={f} value={f}>{tr(FORMAT_DIMENSIONS[f].label)}</SelectItem>
@@ -161,7 +161,7 @@ const PostInspector: React.FC = () => {
             <p data-testid="post-look-own" className="text-[11px] text-[var(--studio-muted)] leading-snug">{tr('This style is designed around its own colours (a photo or a profile picture): profile looks are not applied, so its text always stays readable.')}</p>
           ) : (
           <Select value={post.followProfile === false ? (post.presetId ?? 'style') : 'profile'} onValueChange={setPostLook}>
-            <SelectTrigger data-testid="post-look" className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger data-testid="post-look" aria-label={tr('Look')} className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="profile"><span className="text-xs">{tr('Follow profile ({name})', { name: (ar ? presetById(activePresetId)?.nameAr : presetById(activePresetId)?.name) ?? tr('style colours') })}</span></SelectItem>
               {PROFILE_PRESETS.map((p) => <SelectItem key={p.id} value={p.id}><span className="text-xs">{tr('{name} — this post only', { name: ar ? p.nameAr : p.name })}</span></SelectItem>)}
@@ -173,7 +173,7 @@ const PostInspector: React.FC = () => {
 
         <Section title="Style">
           <Select value={post.styleId} onValueChange={applyStyle}>
-            <SelectTrigger className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={tr('Style')} className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {STYLE_PRESETS.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
@@ -189,7 +189,7 @@ const PostInspector: React.FC = () => {
 
         <Section title="Texture">
           <Select value={post.textureId} onValueChange={applyTexture}>
-            <SelectTrigger data-testid="texture-select" className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger data-testid="texture-select" aria-label={tr('Texture')} className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {TEXTURES.map((t) => (
                 <SelectItem key={t.id} value={t.id}><span className="text-xs">{tr(t.name)}</span></SelectItem>
@@ -213,7 +213,7 @@ const PostInspector: React.FC = () => {
           </Row>
           <Row label="Blend">
             <Select value={post.textureConfig.blend} onValueChange={(v) => updateTextureConfig({ blend: v })}>
-              <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={tr('Blend')} className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {['multiply', 'screen', 'overlay', 'darken', 'lighten', 'normal'].map((b) => (
                   <SelectItem key={b} value={b}><span className="text-xs capitalize">{tr(b)}</span></SelectItem>
@@ -272,7 +272,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
         <Section title="Transform">
           <Row label="Role">
             <Select value={element.role || 'none'} onValueChange={(v) => g.update({ role: v === 'none' ? undefined : (v as ElementRole) })}>
-              <SelectTrigger className="h-7 text-xs w-36"><SelectValue placeholder={tr('None')} /></SelectTrigger>
+              <SelectTrigger aria-label={tr('Role')} className="h-7 text-xs w-36"><SelectValue placeholder={tr('None')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">{tr('None')}</SelectItem>
                 <SelectItem value="quote">{tr('Quote')}</SelectItem>
@@ -402,7 +402,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       </Row>
       <Row label="Weight">
         <Select value={String(element.fontWeight)} onValueChange={(v) => g.update({ fontWeight: parseInt(v) } as Partial<AnyElement>)}>
-          <SelectTrigger className="h-7 text-xs w-24"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={tr('Weight')} className="h-7 text-xs w-24"><SelectValue /></SelectTrigger>
           <SelectContent>
             {[300, 400, 500, 600, 700, 800, 900].map((w) => (
               <SelectItem key={w} value={String(w)}>{w}</SelectItem>
@@ -579,13 +579,13 @@ const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string
       )}
       <Row label="Fit">
         <Select value={element.fit} onValueChange={(v) => g.update({ fit: v as 'cover' | 'contain' })}>
-          <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={tr('Fit')} className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="cover">{tr('Cover')}</SelectItem><SelectItem value="contain">{tr('Contain')}</SelectItem></SelectContent>
         </Select>
       </Row>
       <Row label="Position">
         <Select value={element.objectPosition} onValueChange={(v) => g.update({ objectPosition: v as 'center' | 'top' | 'bottom' })}>
-          <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={tr('Position')} className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="center">{tr('Center')}</SelectItem><SelectItem value="top">{tr('Top')}</SelectItem><SelectItem value="bottom">{tr('Bottom')}</SelectItem></SelectContent>
         </Select>
       </Row>
