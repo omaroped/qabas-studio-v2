@@ -106,8 +106,8 @@ export const Canvas: React.FC = () => {
     if (!containerSize.w || !containerSize.h) return 0.1;
     if (zoomMode === '100') return 1;
     if (zoomMode === '50') return 0.5;
-    // fit
-    const pad = 48;
+    // fit (a phone-width canvas area keeps a thin margin, so the post fills the screen)
+    const pad = containerSize.w < 500 ? 16 : 48;
     const sx = (containerSize.w - pad) / nativeW;
     const sy = (containerSize.h - pad) / nativeH;
     return Math.max(0.05, Math.min(sx, sy, 1.2));

@@ -35,8 +35,12 @@ export const BrowserNotice: React.FC = () => {
         <span>{t('You are offline. Your edits are still saved in this browser; the AI assistant needs a connection.')}</span>
       </> : <>
         <HardDrive className="h-3.5 w-3.5 shrink-0" />
-        <span>{t('Your posts are saved in this browser only. Clearing site data deletes them — keep a backup.')}</span>
-        <button data-testid="browser-notice-backup" className="underline font-medium shrink-0" onClick={() => downloadBackup(useEditorStore.getState().posts)}>{t('Save a backup now')}</button>
+        {/* a phone gets one short line, so the post is not pushed down the first screen */}
+        <span className="sm:hidden">{t('Saved in this browser only.')}</span>
+        <span className="hidden sm:inline">{t('Your posts are saved in this browser only. Clearing site data deletes them — keep a backup.')}</span>
+        <button data-testid="browser-notice-backup" className="underline font-medium shrink-0" onClick={() => downloadBackup(useEditorStore.getState().posts)}>
+          <span className="sm:hidden">{t('Back up')}</span><span className="hidden sm:inline">{t('Save a backup now')}</span>
+        </button>
         <button data-testid="browser-notice-close" className="ms-auto p-0.5 rounded hover:bg-amber-100" aria-label={t('Close')} onClick={dismiss}><X className="h-3.5 w-3.5" /></button>
       </>}
     </div>

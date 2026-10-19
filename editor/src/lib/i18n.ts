@@ -220,6 +220,9 @@ const AR: Record<string, string> = {
   "{name}: “{f}” is a font you hid (you don't like it).": '{name}: «{f}» خط أخفيته (لا يعجبك).',
   // AI assistant panel
   'AI assistant (Antigravity)': 'المساعد الذكي (Antigravity)',
+  'AI assistant (your own key)': 'المساعد الذكي (بمفتاحك الخاص)',
+  'Saved in this browser only.': 'محفوظ في هذا المتصفح فقط.', 'Back up': 'نسخة احتياطية',
+  'Export 1080 px wide': 'تصدير بعرض 1080 بكسل', 'Export 2160 px wide (sharper text)': 'تصدير بعرض 2160 بكسل (نص أوضح)',
   'AI': 'الذكاء',
   'AI assistant': 'المساعد الذكي',
   'Antigravity CLI on this computer': 'Antigravity CLI على هذا الجهاز',
