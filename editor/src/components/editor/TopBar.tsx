@@ -152,7 +152,7 @@ export const PhoneMenu: React.FC = () => {
       <div className="studio-menu-row"><span>{t('Export size')}</span>
         <div className="studio-segs">
           {([1, 2] as const).map((k) => (
-            <button key={k} aria-pressed={exportScale === k} className={seg(exportScale === k)} onClick={() => setExportScale(k)}>{k === 1 ? '1080' : '2×'}</button>
+            <button key={k} aria-pressed={exportScale === k} title={t(k === 1 ? 'Export 1080 px wide' : 'Export 2160 px wide (sharper text)')} className={seg(exportScale === k)} onClick={() => setExportScale(k)}>{k === 1 ? '1080' : '2160'}</button>
           ))}
         </div>
       </div>
@@ -308,7 +308,7 @@ const DesktopTopBar: React.FC = () => {
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title={t('Interface language')}>
             {(['en', 'ar'] as const).map((l) => (
               <button key={l} data-testid={`lang-${l}`} aria-label={l === 'en' ? 'English' : 'العربية'} aria-pressed={lang === l} onClick={() => setLang(l)}
-                className={`h-7 px-2 rounded text-[11px] ${lang === l ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
+                className={`h-7 px-2 rounded ${l === 'ar' ? 'text-[15px] leading-none' : 'text-[11px]'} ${lang === l ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
                 {l === 'en' ? 'EN' : 'ع'}
               </button>
             ))}
@@ -321,9 +321,9 @@ const DesktopTopBar: React.FC = () => {
           <QABadge onClick={() => setLeftDock('render')} />
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5" title={t('Export size')}>
             {([1, 2] as const).map((k) => (
-              <button key={k} data-testid={`export-scale-${k}`} aria-pressed={exportScale === k} onClick={() => setExportScale(k)}
+              <button key={k} data-testid={`export-scale-${k}`} aria-pressed={exportScale === k} title={t(k === 1 ? 'Export 1080 px wide' : 'Export 2160 px wide (sharper text)')} onClick={() => setExportScale(k)}
                 className={`h-7 px-2 rounded text-[11px] ${exportScale === k ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}>
-                {k === 1 ? '1080' : '2×'}
+                {k === 1 ? '1080' : '2160'}
               </button>
             ))}
           </div>
