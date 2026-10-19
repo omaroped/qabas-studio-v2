@@ -14,11 +14,11 @@ One codebase, two builds:
 Try the web build locally: `npm run build:web && npm run preview:web` → http://127.0.0.1:8790
 
 ## Cloudflare Pages (recommended: free, commercial use allowed, unlimited static bandwidth)
-1. Push the repo to GitHub.
+1. Push the repo to GitHub. Exact one-time steps: `docs/guides/github-and-cloudflare.md` (at the repo root).
 2. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick the repo.
 3. Settings:
    - Root directory: `editor`
-   - Build command: `npm run build:web`
+   - Build command: `npm ci && npm run build:web`
    - Build output directory: `out`
    - Environment variable: `NODE_VERSION` = `22`
 4. Deploy. Security and cache headers come from `public/_headers` (copied into `out/`).
@@ -28,5 +28,5 @@ Import the repo, set Root Directory to `editor`. `vercel.json` already sets the 
 
 ## Before making the repo or site public — Omar must decide
 - **Fonts:** Thmanyah, Asal, Panorama, Arsenica, Milan, Azahar and Georgia are NOT published. Posts that use them show an open-licence stand-in on the web (`fontAliases` in `hosted.config.json`). Add a font to `hosted.config.json` only after confirming its licence allows web embedding.
-- **Scholar photos:** only `study-night`, `paper-canvas`, `paper-patch` are published. Note the 33 scholar photos are committed in git, so they become public if the GitHub repo is public — make the repo private, or move them out first.
+- **Scholar photos:** only `study-night`, `paper-canvas`, `paper-patch` are published. Photos of people and Georgia are no longer tracked (`.gitignore`), but older commits still hold them — keep the repo private, or start a fresh history before making it public.
 - **AI keys:** never put a key in the code or the build. Each visitor enters their own in AI settings; it stays in their browser and goes only to the provider they picked.

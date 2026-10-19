@@ -9,3 +9,35 @@ shots/
 .env*.local
 editor/.env*
 editor/out/
+
+# Never published (the GitHub repo feeds the public web edition). These files stay on Omar's laptop.
+# Fonts: only open-licence (SIL OFL / Apache / free) fonts are tracked. Paid, trial or Microsoft fonts stay local.
+editor/fonts/*
+!editor/fonts/Amiri-*.ttf
+!editor/fonts/ArefRuqaa-*.ttf
+!editor/fonts/Cairo[[]slnt,wght[]].ttf
+!editor/fonts/DejaVuSans*.ttf
+!editor/fonts/ElMessiri[[]wght[]].ttf
+!editor/fonts/Geist[[]wght[]].ttf
+!editor/fonts/Inter[[]opsz,wght[]].ttf
+!editor/fonts/Lateef-*.ttf
+!editor/fonts/MarkaziText[[]wght[]].ttf
+!editor/fonts/NotoNaskhArabic[[]wght[]].ttf
+!editor/fonts/ReemKufi[[]wght[]].ttf
+!editor/fonts/ScheherazadeNew-*.ttf
+# Photos of people (scholars, family) and renders that show them. Only the paper textures are published.
+editor/templates/user_prepared_photos/**
+!editor/templates/user_prepared_photos/user_paper_canvas_1080.png
+!editor/templates/user_prepared_photos/user_paper_texture_patch.png
+editor/templates/cutouts/
+editor/templates/dr_nayef_speaker_clean.png
+editor/templates/sheikh_tarefe_circle_badge.png
+editor/exports/
+# Settings, keys, backups and archives
+.env
+.env.*
+**/.env*
+backups/
+*.tar
+*.zip
+_to_delete/
