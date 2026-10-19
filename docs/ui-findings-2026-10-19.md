@@ -31,6 +31,8 @@ Status: **fixed** = done in this pass, **open** = written down, not changed.
 |---|------|----------------|--------|
 | I1 | Format, Look, Style, Texture, Blend, Role and Weight dropdowns and the Title box have no accessible name (screen readers say just "combobox"). | Accessibility; also makes the panel hard for automated tests and agents to address. | **fixed** — each row names its control |
 | I2 | In the Arabic interface a new post is still titled "Untitled post". | Mixed languages in an Arabic UI. | open — the title is stored post data; changing the default needs care with existing posts |
+| I3 | Turning on an option did not show its settings next to it: the Tashkeel With / Without switch is in Typography, but the tashkeel colour switch was ~25 rows lower in the folded "Text effects" section; the Boxed, Outline and Shadow settings were plain rows with nothing tying them to their switch. (Omar: "it will be confusing") | You switch something on and then have to hunt for its settings. | **fixed** — one pattern everywhere: switch → its settings in an indented card right below it. The tashkeel colour now sits under the Tashkeel switch (shown while tashkeel is "With"); Boxed, Outline and Shadow open their cards under themselves; the highlight bar uses the same card. Screenshots `ui-pass-2026-10-19/inline-settings-{before,after}-inspector.png` |
+| I4 | Typography showed every raw setting at once (Line H, Tracking, Weight, Italic next to Size, Align, Colour). | Too many controls for a normal edit. | **fixed** — Line height, Tracking, Weight and Italic folded under "Spacing, weight, italic" (closed by default, remembered); the panel is ~230 px shorter. `inline-settings-after-more-open-inspector.png` shows it open |
 
 ## Speed
 

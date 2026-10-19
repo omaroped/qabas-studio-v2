@@ -169,7 +169,7 @@ const AR: Record<string, string> = {
   'Double-click the text on the canvas, select words, use the toolbar. Or type:': 'انقر مرتين على النص في اللوحة، حدّد الكلمات، واستخدم شريط الأدوات. أو اكتب:',
   'Font': 'الخط', 'Apply to all': 'تطبيق على الكل', 'Auto-fit': 'ملاءمة تلقائية', 'ON': 'تشغيل', 'OFF': 'إيقاف', 'Size': 'الحجم', 'Line H': 'تباعد الأسطر', 'Tracking': 'تباعد الحروف',
   'Weight': 'السماكة', 'Align': 'المحاذاة', 'Color': 'اللون', 'Colour': 'اللون', 'Position': 'الموضع', 'Highlight bar': 'شريط التظليل',
-  'Bayt': 'البيت', 'Stacked (sadr / ajuz)': 'متتابع (صدر / عجز)', 'Side-by-side (diwan)': 'متجاور (ديوان)', 'Boxed': 'داخل إطار', 'Box bg': 'خلفية الإطار', 'Box fg': 'لون نص الإطار',
+  'Bayt': 'البيت', 'Stacked (sadr / ajuz)': 'متتابع (صدر / عجز)', 'Side-by-side (diwan)': 'متجاور (ديوان)', 'Boxed': 'داخل إطار', 'Spacing, weight, italic': 'التباعد والسماكة والمائل', 'Box bg': 'خلفية الإطار', 'Box fg': 'لون نص الإطار',
   'Cover': 'تغطية', 'Contain': 'احتواء', 'Center': 'الوسط', 'Top': 'الأعلى', 'Bottom': 'الأسفل', 'Fade mask': 'تلاشٍ',
   'Thickness': 'السماكة', 'Count': 'العدد', 'Text': 'النص', 'Ring': 'الإطار', 'Bg': 'الخلفية',
   'Drag to move · Handles resize (Shift keeps proportions) · Top knob rotates · Arrow keys nudge 2px, Shift+Arrow 20px · Alt while dragging turns snapping off · Double-click edits text · Ctrl+D duplicate · Delete removes · Ctrl+Z undo':

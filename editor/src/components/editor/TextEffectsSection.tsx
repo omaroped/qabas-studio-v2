@@ -10,10 +10,12 @@ import { AnyElement, TextElement } from '@/lib/editor/types';
 import { isArcType, markerColor } from './ElementContent';
 import { tr } from '@/lib/i18n';
 
-// Text effects for the selected text element: tashkeel colour, outline, shadow, arc.
+// Text effects for the selected text element: outline, shadow, arc. The tashkeel colour lives under the
+// Tashkeel switch in Typography (TashkeelColourRows). A switch's own settings sit right below it in a SubCard.
 // A slider drag is ONE undo step: the moves skip history and the whole drag is recorded when it ends.
 
-const TASHKEEL_RE = /[\u064B-\u0652\u0670]/;
+/** Arabic harakat (fatha … sukun) and the dagger alif: text with any of these has tashkeel. */
+export const TASHKEEL_RE = /[\u064B-\u0652\u0670]/;
 type Patch = Partial<TextElement>;
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -55,6 +57,32 @@ function SliderRow({ label, value, min, max, step = 1, onChange, onEnd, testId, 
   );
 }
 
+/** The settings that belong to the switch just above: indented, tied to it by a line on the start side. */
+export function SubCard({ children, testId }: { children: React.ReactNode; testId?: string }) {
+  return (
+    <div data-testid={testId} className="ms-1 space-y-2.5 rounded-md border-s-2 border-[var(--studio-border)] bg-black/[0.025] p-2">
+      {children}
+    </div>
+  );
+}
+
+/** Tashkeel colour switch and its colour, shown under the Tashkeel With / Without switch. */
+export const TashkeelColourRows: React.FC<{ element: TextElement }> = ({ element }) => {
+  const updateElement = useEditorStore((s) => s.updateElement);
+  const palette = useEditorStore((s) => s.currentPost()?.palette);
+  if (!palette) return null;
+  const set = (patch: Patch) => updateElement(element.id, patch as Partial<AnyElement>);
+  const swatches = [palette.accent, palette.ink, palette.paper, palette.muted, '#D4A017', '#B8312F'];
+  return (
+    <>
+      <Row label="Tashkeel colour">
+        <Toggle testId="tashkeel-color-toggle" on={!!element.tashkeelColor} onClick={() => set({ tashkeelColor: element.tashkeelColor ? undefined : '#D4A017' })} />
+      </Row>
+      {element.tashkeelColor && <Row label="Colour"><ColorPick swatches={swatches} testId="tashkeel-color" value={markerColor(element.tashkeelColor, palette)} onChange={(c) => set({ tashkeelColor: c })} /></Row>}
+    </>
+  );
+};
+
 export const TextEffectsSection: React.FC<{ element: TextElement }> = ({ element }) => {
   const [open, setOpen] = useState(false);
   const updateElement = useEditorStore((s) => s.updateElement);
@@ -79,35 +107,26 @@ export const TextEffectsSection: React.FC<{ element: TextElement }> = ({ element
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="px-4 pb-4 pt-1 space-y-3.5">
-          {TASHKEEL_RE.test(element.text) && (
-            <>
-              <Row label="Tashkeel colour">
-                <Toggle testId="tashkeel-color-toggle" on={!!element.tashkeelColor} onClick={() => set({ tashkeelColor: element.tashkeelColor ? undefined : '#D4A017' })} />
-              </Row>
-              {element.tashkeelColor && <Row label="Colour"><ColorPick swatches={swatches} testId="tashkeel-color" value={colour(element.tashkeelColor, '#D4A017')} onChange={(c) => set({ tashkeelColor: c })} /></Row>}
-            </>
-          )}
-
           <Row label="Outline">
             <Toggle testId="outline-toggle" on={!!element.strokeWidth} onClick={() => set(element.strokeWidth ? { strokeWidth: undefined } : { strokeWidth: 3, strokeColor: element.strokeColor ?? palette.paper })} />
           </Row>
           {!!element.strokeWidth && (
-            <>
+            <SubCard>
               <SliderRow onEnd={slideEnd} label="Width" testId="outline-width" value={element.strokeWidth} min={0.5} max={20} step={0.5} onChange={(v) => slide({ strokeWidth: v })} />
               <Row label="Colour"><ColorPick swatches={swatches} testId="outline-color" value={colour(element.strokeColor, palette.paper)} onChange={(c) => set({ strokeColor: c })} /></Row>
-            </>
+            </SubCard>
           )}
 
           <Row label="Shadow">
             <Toggle testId="shadow-toggle" on={shadowOn} onClick={() => set(shadowOn ? { shadow: undefined, shadowBlur: undefined, shadowX: undefined, shadowY: undefined, shadowColor: undefined } : { shadow: true })} />
           </Row>
           {shadowOn && (
-            <>
+            <SubCard>
               <SliderRow onEnd={slideEnd} label="Blur" testId="shadow-blur" value={element.shadowBlur ?? 10} min={0} max={60} onChange={(v) => slide({ shadowBlur: v })} />
               <SliderRow onEnd={slideEnd} label="Offset X" testId="shadow-x" value={element.shadowX ?? 0} min={-40} max={40} onChange={(v) => slide({ shadowX: v })} />
               <SliderRow onEnd={slideEnd} label="Offset Y" testId="shadow-y" value={element.shadowY ?? 2} min={-40} max={40} onChange={(v) => slide({ shadowY: v })} />
               <Row label="Colour"><ColorPick swatches={swatches} testId="shadow-color" value={colour(element.shadowColor, '#000000')} onChange={(c) => set({ shadowColor: c })} /></Row>
-            </>
+            </SubCard>
           )}
 
           {isArcType(element) && (
