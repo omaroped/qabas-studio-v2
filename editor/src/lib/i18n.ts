@@ -309,7 +309,7 @@ const AR: Record<string, string> = {
   'Exporting…': 'يصدّر…',
   // Track B
   'Editing text': 'تحرير النص',
-  'Untitled': 'بلا عنوان',
+  'Untitled': 'بلا عنوان', 'Untitled post': 'منشور بلا عنوان',
   'More': 'المزيد',
   'Layer': 'الطبقة',
   'Lock': 'قفل',

@@ -10,6 +10,7 @@ import { textureById } from '../styles/textures';
 import { carryText } from './carryText';
 import { makePost, uid } from './elements';
 import { registerSavedBrandKit } from './brandKitApply';
+import { tr } from '../i18n';
 import { presetById } from '../styles/profilePresets';
 import { withLook } from '../styles/look';
 import { recolorElements } from '../styles/recolor';
@@ -206,9 +207,10 @@ async function guardFonts(pairs: { before: Post; after: Post }[]) {
   } catch (e) { console.warn('Checking the new fonts failed; QA will still flag missing letters', e); }
 }
 
-/** A new, unsaved post of a style (fonts you hid already swapped). */
+/** A new, unsaved post of a style (fonts you hid already swapped), titled in the interface language.
+ *  Only new posts get the translated title: saved posts keep the title they were stored with. */
 function freshOf(st: ReturnType<typeof styleById>, format: PostFormat): Post {
-  return dropHidden({ ...makePost(st.id, { ...st.palette }, st.buildElements(format), format, st.defaultTextureId), createdAt: Date.now(), followProfile: !st.keepsOwnLook });
+  return dropHidden({ ...makePost(st.id, { ...st.palette }, st.buildElements(format), format, st.defaultTextureId), title: tr('Untitled post'), createdAt: Date.now(), followProfile: !st.keepsOwnLook });
 }
 
 /** A post just laid out by a style: its centred column becomes one auto-stack (styles with `autoStack: false` stay loose). */
@@ -309,7 +311,7 @@ export const useEditorStore = create<EditorState>()(
 
       newPost: (styleId = 'hairline-classic', format = 'feed') => {
         const style = styleById(styleId);
-        const base = stackedOf(style, dropHidden({ ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now(), followProfile: !style.keepsOwnLook }));
+        const base = stackedOf(style, freshOf(style, format));
         const active = style.keepsOwnLook ? null : presetById(get().activePresetId);
         const post = active ? withLook(base, active, fontsAvail()) : base;
         if (active) setTimeout(() => guardFonts([{ before: base, after: post }]), 0);
