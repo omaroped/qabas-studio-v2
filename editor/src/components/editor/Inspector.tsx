@@ -16,7 +16,7 @@ import { ChevronDown, RotateCcw, Copy, Trash2, ArrowUp, ArrowDown, ChevronsUpDow
 import { useEditorStore } from '@/lib/editor/store';
 import { FontPicker } from './FontPicker';
 import { QAList } from './QAList';
-import { TextEffectsSection } from './TextEffectsSection';
+import { TextEffectsSection, TashkeelColourRows, SubCard, TASHKEEL_RE } from './TextEffectsSection';
 import { styleById, STYLE_PRESETS } from '@/lib/styles/presets';
 import { TEXTURES } from '@/lib/styles/textures';
 import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
@@ -60,6 +60,30 @@ function Section({ title, children, defaultOpen = true }: { title: string; child
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="px-4 pb-4 pt-1 space-y-3.5">{children}</div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** Settings most posts never change, folded under one link; open / closed is remembered like a section. */
+function MoreRows({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
+  const [open, setOpenState] = useState(() => readSections()[title] ?? false);
+  const setOpen = (o: boolean) => {
+    setOpenState(o);
+    try {
+      localStorage.setItem(SECTIONS_KEY, JSON.stringify({ ...readSections(), [title]: o }));
+    } catch (err) {
+      console.warn('Inspector sections: could not save', err);
+    }
+  };
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2.5">
+      <CollapsibleTrigger data-testid={testId} className="group flex items-center gap-1 text-[11px] text-[var(--studio-muted)] hover:text-neutral-700 transition-colors">
+        <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${open ? '' : '-rotate-90 rtl:rotate-90'}`} />
+        <span>{tr(title)}</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <SubCard>{children}</SubCard>
       </CollapsibleContent>
     </Collapsible>
   );
@@ -388,34 +412,6 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
           );
         })}
       </div>
-      <Row label="Line H">
-        <div className="flex items-center gap-2 w-40">
-          <Slider {...sp(g)} value={[element.lineHeight * 100]} min={80} max={300} step={5} onValueChange={([v]) => g.update({ lineHeight: v / 100 } as Partial<AnyElement>)} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.lineHeight} onChange={(v) => g.update({ lineHeight: v } as Partial<AnyElement>)} step={0.05} min={0.5} max={4} />
-        </div>
-      </Row>
-      <Row label="Tracking">
-        <div className="flex items-center gap-2 w-40">
-          <Slider {...sp(g)} value={[element.letterSpacing]} min={-5} max={20} step={0.5} onValueChange={([v]) => g.update({ letterSpacing: v } as Partial<AnyElement>)} className="flex-1" />
-          <ScrubNumber {...gp(g)} value={element.letterSpacing} onChange={(v) => g.update({ letterSpacing: v } as Partial<AnyElement>)} step={0.5} min={-20} max={60} />
-        </div>
-      </Row>
-      <Row label="Weight">
-        <Select value={String(element.fontWeight)} onValueChange={(v) => g.update({ fontWeight: parseInt(v) } as Partial<AnyElement>)}>
-          <SelectTrigger aria-label={tr('Weight')} className="h-7 text-xs w-24"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {[300, 400, 500, 600, 700, 800, 900].map((w) => (
-              <SelectItem key={w} value={String(w)}>{w}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Row>
-      <Row label="Style">
-        <div className="flex items-center gap-1">
-          <Pill on={(element.fontStyle || 'normal') === 'normal'} onClick={() => g.update({ fontStyle: 'normal' } as Partial<AnyElement>)}>{tr('Normal')}</Pill>
-          <Pill on={element.fontStyle === 'italic'} onClick={() => g.update({ fontStyle: 'italic' } as Partial<AnyElement>)} className="italic font-serif">{tr('Italic')}</Pill>
-        </div>
-      </Row>
       <Row label="Align">
         <div className="flex items-center gap-1">
           {(['right', 'center', 'left', 'justify'] as TextAlign[]).map((a) => (
@@ -428,19 +424,52 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       <Row label="Color">
         <ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c } as Partial<AnyElement>)} swatches={paletteSwatches} testId="text-color" />
       </Row>
-      {/[\u064B-\u0652]/.test(element.text) && (
-        <Row label="Tashkeel">
-          <div className="flex items-center gap-1">
-            {[false, true].map((hide) => (
-              <Pill key={String(hide)} on={!!element.hideTashkeel === hide} data-testid={hide ? 'tashkeel-hide' : 'tashkeel-show'}
-                onClick={() => g.update({ hideTashkeel: hide } as Partial<AnyElement>)}
-              >{hide ? tr('Without') : tr('With')}</Pill>
-            ))}
+      <MoreRows title="Spacing, weight, italic" testId="more-typography">
+        <Row label="Line H">
+          <div className="flex items-center gap-2 w-40">
+            <Slider {...sp(g)} value={[element.lineHeight * 100]} min={80} max={300} step={5} onValueChange={([v]) => g.update({ lineHeight: v / 100 } as Partial<AnyElement>)} className="flex-1" />
+            <ScrubNumber {...gp(g)} value={element.lineHeight} onChange={(v) => g.update({ lineHeight: v } as Partial<AnyElement>)} step={0.05} min={0.5} max={4} />
           </div>
         </Row>
+        <Row label="Tracking">
+          <div className="flex items-center gap-2 w-40">
+            <Slider {...sp(g)} value={[element.letterSpacing]} min={-5} max={20} step={0.5} onValueChange={([v]) => g.update({ letterSpacing: v } as Partial<AnyElement>)} className="flex-1" />
+            <ScrubNumber {...gp(g)} value={element.letterSpacing} onChange={(v) => g.update({ letterSpacing: v } as Partial<AnyElement>)} step={0.5} min={-20} max={60} />
+          </div>
+        </Row>
+        <Row label="Weight">
+          <Select value={String(element.fontWeight)} onValueChange={(v) => g.update({ fontWeight: parseInt(v) } as Partial<AnyElement>)}>
+            <SelectTrigger aria-label={tr('Weight')} className="h-7 text-xs w-24"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {[300, 400, 500, 600, 700, 800, 900].map((w) => (
+                <SelectItem key={w} value={String(w)}>{w}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Row>
+        <Row label="Style">
+          <div className="flex items-center gap-1">
+            <Pill on={(element.fontStyle || 'normal') === 'normal'} onClick={() => g.update({ fontStyle: 'normal' } as Partial<AnyElement>)}>{tr('Normal')}</Pill>
+            <Pill on={element.fontStyle === 'italic'} onClick={() => g.update({ fontStyle: 'italic' } as Partial<AnyElement>)} className="italic font-serif">{tr('Italic')}</Pill>
+          </div>
+        </Row>
+      </MoreRows>
+      {TASHKEEL_RE.test(element.text) && (
+        <>
+          <Row label="Tashkeel">
+            <div className="flex items-center gap-1">
+              {[false, true].map((hide) => (
+                <Pill key={String(hide)} on={!!element.hideTashkeel === hide} data-testid={hide ? 'tashkeel-hide' : 'tashkeel-show'}
+                  onClick={() => g.update({ hideTashkeel: hide } as Partial<AnyElement>)}
+                >{hide ? tr('Without') : tr('With')}</Pill>
+              ))}
+            </div>
+          </Row>
+          {!element.hideTashkeel && <SubCard testId="tashkeel-settings"><TashkeelColourRows element={element} /></SubCard>}
+        </>
       )}
       {element.text.includes('==') && (
-        <div className="space-y-2.5 rounded-md bg-black/[0.025] p-2">
+        <SubCard>
           <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--studio-muted)]">{tr('Highlight bar')}</div>
           <Row label="Colour"><ColorPicker {...gp(g)} value={(element.highlightColor && element.highlightColor.startsWith('#')) ? element.highlightColor : (post?.palette.highlight || post?.palette.accent || '#E9D9A6')} onChange={(c) => g.update({ highlightColor: c } as Partial<AnyElement>)} swatches={[...(post?.palette.highlight ? [post.palette.highlight] : []), ...paletteSwatches]} testId="hl-color" /></Row>
           <Row label="Height">
@@ -455,7 +484,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
               <ScrubNumber {...gp(g)} testId="hl-lift" value={element.highlightLift ?? 8} onChange={(v) => g.update({ highlightLift: Math.max(0, Math.min(90, v)) } as Partial<AnyElement>)} step={1} min={0} max={90} suffix="%" />
             </div>
           </Row>
-        </div>
+        </SubCard>
       )}
       {element.type === 'verse' && (
         <Row label="Bayt">
@@ -476,7 +505,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
         </Row>
       )}
       {element.boxed && (
-        <>
+        <SubCard>
           <Row label="Box bg"><ColorPicker {...gp(g)} alpha value={element.boxBg || post?.palette?.ink || '#1a1a1a'} onChange={(c) => g.update({ boxBg: c } as Partial<AnyElement>)} swatches={paletteSwatches} /></Row>
           <Row label="Box fg"><ColorPicker {...gp(g)} against={element.boxBg || post?.palette?.ink || '#1a1a1a'} value={element.boxColor || post?.palette?.paper || '#fff'} onChange={(c) => g.update({ boxColor: c } as Partial<AnyElement>)} swatches={paletteSwatches} /></Row>
           <Row label="Border"><Input value={element.boxBorder || ''} placeholder="1px solid #D4AF73" onChange={(e) => g.update({ boxBorder: e.target.value } as Partial<AnyElement>)} className="h-7 text-xs w-36" /></Row>
@@ -486,7 +515,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
               <ScrubNumber {...gp(g)} value={element.boxRadius ?? 3} onChange={(v) => g.update({ boxRadius: v } as Partial<AnyElement>)} step={1} min={0} max={1000} suffix="px" />
             </div>
           </Row>
-        </>
+        </SubCard>
       )}
     </Section>
   );
