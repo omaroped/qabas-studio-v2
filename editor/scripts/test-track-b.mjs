@@ -135,7 +135,9 @@ const centre = async (loc) => { const r = await loc.boundingBox(); return { x: r
   // pinch zoom
   const z0 = await scaleOf(p);
   const ws = await p.locator('.studio-canvas-workspace').boundingBox();
-  const my = ws.y + ws.height / 2, mx = ws.x + ws.width / 2;
+  // fingers off the selected bayt: two fingers on the selected element scale it instead of zooming
+  const vb = await verse.boundingBox();
+  const my = Math.max(ws.y + ws.height / 2, vb.y + vb.height + 40), mx = ws.x + ws.width / 2;
   await touch('touchStart', [[mx - 40, my], [mx + 40, my]]);
   for (let i = 1; i <= 10; i++) { await touch('touchMove', [[mx - 40 - i * 8, my], [mx + 40 + i * 8, my]]); await p.waitForTimeout(16); }
   await touch('touchEnd', []); await p.waitForTimeout(300);
@@ -144,7 +146,14 @@ const centre = async (loc) => { const r = await loc.boundingBox(); return { x: r
   check('Two-finger pinch zooms in (and moves nothing)', z1 > z0 * 1.5 && vAfterPinch.x === v1.x && vAfterPinch.y === v1.y, `${z0.toFixed(3)} → ${z1.toFixed(3)}`);
   // double-tap on the empty canvas = fit again
   const wsr = await p.locator('.studio-canvas-workspace').boundingBox();
-  const emptyPt = await p.evaluate(() => { const ws = document.querySelector('.studio-canvas-workspace').getBoundingClientRect(); for (let y = ws.top + 4; y < ws.bottom; y += 8) for (let x = ws.left + 4; x < ws.right; x += 8) { const t = document.elementFromPoint(x, y); if (t && !t.closest('.canvas-el') && !t.closest('[data-handle]')) return { x, y }; } return null; });
+  // an empty spot ≥30px from every element and handle: on a touch phone Chrome moves a tap onto a nearby element
+  const emptyPt = await p.evaluate(() => {
+    const ws = document.querySelector('.studio-canvas-workspace').getBoundingClientRect();
+    const rects = [...document.querySelectorAll('.canvas-el, [data-handle]')].map((e) => e.getBoundingClientRect());
+    const clear = (x, y) => rects.every((r) => x < r.left - 30 || x > r.right + 30 || y < r.top - 30 || y > r.bottom + 30);
+    for (let y = ws.top + 4; y < ws.bottom; y += 8) for (let x = ws.left + 4; x < ws.right; x += 8) { const t = document.elementFromPoint(x, y); if (t && !t.closest('.canvas-el') && !t.closest('[data-handle]') && clear(x, y)) return { x, y }; }
+    return null;
+  });
   await p.touchscreen.tap(emptyPt.x, emptyPt.y); await p.waitForTimeout(90); await p.touchscreen.tap(emptyPt.x, emptyPt.y); await p.waitForTimeout(400);
   const z2 = await scaleOf(p);
   check('Double-tap on empty canvas fits the post again', Math.abs(z2 - z0) < 0.002, `${z1.toFixed(3)} → ${z2.toFixed(3)} (fit ${z0.toFixed(3)}), workspace ${wsr.width.toFixed(0)}px`);
