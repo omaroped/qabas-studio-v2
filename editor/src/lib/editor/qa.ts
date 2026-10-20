@@ -7,6 +7,8 @@ import { stripMarkers, stripTashkeel } from './markers';
 import { useTaste } from './taste';
 import { tr } from '../i18n';
 import { backgroundPixels, averageUnder, toHex } from './bgPixels';
+import { heroOf, scaleBreaks, ROLE_NAME } from './typeScale';
+import { readLines, wordsPerLine, orphanLines, ARABIC_WORDS_PER_LINE } from './textLines';
 
 // ── QA gate ───────────────────────────────────────────────────────────────
 // Measures the REAL rendered DOM (not estimates). "error" issues block export.
@@ -206,6 +208,29 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
       for (let x = Math.max(0, Math.floor(r.l / G)); x < Math.min(cols, Math.ceil(r.r / G)); x++) grid[y * cols + x] = 1;
     const cover = grid.reduce((n, v) => n + v, 0) / grid.length;
     if (cover > 0.55) issues.push({ elementId: null, severity: 'warning', message: tr('The post is crowded: text covers {p}% of it — leave more empty space.', { p: Math.round(cover * 100) }) });
+  }
+
+  // 5. type scale: no text bigger than its role allows, measured from the main text as drawn (typeScale.ts)
+  const hero = heroOf(shown);
+  if (hero) {
+    for (const b of scaleBreaks(shown.map((el) => ({ el, px: pxOf(el) })), hero.id, pxOf(hero))) {
+      const target = Math.round(b.target * 1080 / W); // drawn px → the stored size (px at a 1080-wide canvas)
+      issues.push({ elementId: b.el.id, severity: 'warning', message: tr('{name} breaks the type scale: as a {role} it should be {px}px or smaller next to the main text.', { name: elementName(b.el), role: tr(ROLE_NAME[b.role]).toLowerCase(), px: target }) });
+    }
+  }
+
+  // 6. line length (Arabic): words per full line inside a comfortable range; 7. no word alone on a last line
+  for (const el of shown) {
+    if (el.type === 'verse' || !['paragraph', 'headline'].includes(el.type) || el.boxed || el.arc || el.role === 'ornament' || !ARABIC.test(stripMarkers(el.text))) continue;
+    const inner = canvasEl.querySelector(`[data-el-id="${el.id}"] [data-text-inner]`) as HTMLElement | null;
+    if (!inner) continue;
+    const lines = readLines(inner);
+    const display = el === hero || el.type === 'headline';
+    const range = ARABIC_WORDS_PER_LINE[display ? 'display' : 'body'];
+    const wpl = lines.length >= 3 ? wordsPerLine(lines) : null; // two lines are too few to call a measure
+    if (wpl != null && wpl > range.max) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: lines are long (about {n} words each) — {min}–{max} words read best. Make the box narrower or the text bigger.', { name: elementName(el), n: Math.round(wpl), min: range.min, max: range.max }) });
+    else if (wpl != null && wpl < range.min) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: lines are short (about {n} words each) — {min}–{max} words read best. Make the box wider or the text smaller.', { name: elementName(el), n: Math.round(wpl), min: range.min, max: range.max }) });
+    if (orphanLines(lines).length) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: one word sits alone on the last line — set Line breaks to Balanced or No lone word.', { name: elementName(el) }) });
   }
 
   // fonts Omar hid (taste memory): allowed, but flagged so nobody uses them by accident

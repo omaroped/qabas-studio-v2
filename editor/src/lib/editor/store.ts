@@ -20,6 +20,7 @@ import { useTaste, orderFavorites } from './taste';
 import { applyQuoteToPost, QuoteItem, ScholarInfo } from './quotes';
 import { withTurathVerse } from './turathVerse';
 import { slidesOf, numberSet, slideFrom } from './carousel';
+import { applyTypeScale } from './typeScale';
 
 export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers';
 export type ZoomMode = 'fit' | '50' | '100';
@@ -91,6 +92,8 @@ interface EditorState {
   /** Put a Turath verse (sadr, ajuz, poet, book) in the open post as one undo step; returns the bayt's and source line's ids. */
   useTurathVerse: (v: Parameters<typeof withTurathVerse>[1]) => { verseId: string; sourceId: string } | null;
   applyStyle: (styleId: string) => void;
+  /** Put the open post's text sizes on the type scale ('snap' = nearest step, 'roles' = each role's fixed size); returns how many changed. */
+  setTypeScale: (mode?: 'snap' | 'roles') => number;
   applyTexture: (textureId: string) => void;
   updateTextureConfig: (patch: Partial<TextureConfig>) => void;
   setFormat: (format: PostFormat) => void;
@@ -525,6 +528,18 @@ export const useEditorStore = create<EditorState>()(
         const prev = snapshot(post);
         const next = { ...post, elements: post.elements.map((e) => ('text' in e ? ({ ...e, hideTashkeel: hide } as AnyElement) : e)) };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
+      },
+
+      setTypeScale: (mode = 'snap') => {
+        const post = get().currentPost();
+        if (!post) return 0;
+        const elements = applyTypeScale(post.elements, mode);
+        const changed = elements.filter((e, i) => e !== post.elements[i]).length;
+        if (!changed) return 0;
+        const prev = snapshot(post);
+        const next = { ...post, elements };
+        set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
+        return changed;
       },
 
       hideFont: async (family) => {

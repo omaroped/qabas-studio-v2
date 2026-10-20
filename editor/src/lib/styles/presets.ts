@@ -1,5 +1,6 @@
 import { StylePreset, AnyElement, PostFormat, Palette } from '../editor/types';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot, BRAND } from '../editor/elements';
+import { applyTypeScale } from '../editor/typeScale';
 
 // Sample Arabic text (our own, per copyright rule) used across all presets.
 // Each verse is a real classical Arabic line with full tashkeel so fonts render properly.
@@ -1268,7 +1269,8 @@ const RAW_PRESETS: StylePreset[] = [
 // Element x/y are the element CENTER in % of the canvas. Some style layouts were written with
 // x meaning the left edge for left-aligned text (or right edge for right-aligned). Normalize them,
 // keep every text box inside the Instagram safe zone for the chosen format, and let the design
-// font size act as a maximum (auto-fit shrinks only when the text would not fit).
+// font size act as a maximum (auto-fit shrinks only when the text would not fit). Every size is then put on the
+// type scale (lib/editor/typeScale.ts): the nearest step from the main text, never above what its role allows.
 const TEXT_TYPES = new Set(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter']);
 const SAFE_PX: Record<PostFormat, { top: number; bottom: number; side: number }> = {
   feed: { top: 40, bottom: 40, side: 60 }, grid: { top: 40, bottom: 40, side: 60 }, square: { top: 40, bottom: 40, side: 60 },
@@ -1279,7 +1281,7 @@ const DIMS: Record<PostFormat, { w: number; h: number }> = { feed: { w: 1080, h:
 function normalizeLayout(elements: AnyElement[], format: PostFormat): AnyElement[] {
   const safe = SAFE_PX[format], dim = DIMS[format];
   const side = ((safe.side + 8) / dim.w) * 100, top = ((safe.top + 8) / dim.h) * 100, bottom = ((safe.bottom + 8) / dim.h) * 100;
-  return elements.map((raw) => {
+  return applyTypeScale(elements.map((raw) => {
     const e = { ...raw } as AnyElement & { textAlign?: string; fontSizeAuto?: boolean; text?: string; boxed?: boolean };
     if (!TEXT_TYPES.has(e.type)) return e;
     if (e.textAlign === 'left' && e.x < 40 && !e.boxed) e.x = e.x + e.width / 2;
@@ -1292,7 +1294,7 @@ function normalizeLayout(elements: AnyElement[], format: PostFormat): AnyElement
     e.y = Math.min(Math.max(e.y, top + e.height / 2), 100 - bottom - e.height / 2);
     e.fontSizeAuto = true;
     return e;
-  });
+  }));
 }
 
 export const STYLE_PRESETS: StylePreset[] = RAW_PRESETS.map((p) => ({ ...p, buildElements: (f: PostFormat) => normalizeLayout(p.buildElements(f), f) }));

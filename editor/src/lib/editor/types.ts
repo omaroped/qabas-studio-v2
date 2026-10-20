@@ -43,6 +43,8 @@ export type ElementRole =
   | 'ornament';      // a small decorative mark (◆, ق monogram): not text to read, so no contrast check and it may overlap text
 
 export type TextAlign = 'right' | 'center' | 'left' | 'justify';
+/** Line breaking: balance = lines of even length, pretty = never one word alone on the last line, wrap = the browser's plain breaks. */
+export type TextWrap = 'balance' | 'pretty' | 'wrap';
 export type BaytLayout = 'stacked' | 'side-by-side';
 export type ImageFit = 'cover' | 'contain';
 
@@ -95,6 +97,8 @@ export interface TextElement extends BaseElement {
   shadowX?: number;          // custom shadow: offset, px at 1080
   shadowY?: number;
   shadowColor?: string;      // custom shadow colour (#hex / #hexAA or palette key)
+  textWrap?: TextWrap;       // how lines break (unset = automatic: Balanced for short centred text, No lone word for the rest)
+  kashida?: boolean;         // justified Arabic lines are filled by stretching letters (tatweel ـ) instead of wide spaces; display only, the saved text never gets ـ
   arc?: number;              // headline / label only: bend the line into an arc, degrees (+ arches up, − sags down)
 }
 

@@ -8,6 +8,8 @@ import {
 } from '@/lib/editor/types';
 import { parseMarkers, Segment, stripTashkeel, stripMarkers } from '@/lib/editor/markers';
 import { useTashkeelFamily } from '@/lib/editor/tashkeelColor';
+import { planKashida, withKashida, lineShape } from '@/lib/editor/kashida';
+import { effectiveWrap } from '@/lib/editor/textLines';
 import { RichEditable } from './RichEditable';
 
 interface Props {
@@ -55,9 +57,14 @@ function readableHighlight(bar: string, text: string, background: string): strin
   return toHex(c);
 }
 
+/** Kashida to draw: ـ to add per character offset; `n` counts the drawn characters so far (see kashida.ts). */
+interface KashidaRun { plan: Map<number, number>; n: number }
+
 // data-mark / data-color let the on-canvas editor read the styling back into markers
-function renderSegments(segments: Segment[], palette: Palette, fontFamily: string, fontWeight: number) {
-  return segments.map((seg, i) => {
+function renderSegments(segments: Segment[], palette: Palette, fontFamily: string, fontWeight: number, kash?: KashidaRun | null) {
+  return segments.map((src, i) => {
+    let seg = src;
+    if (kash) { seg = { ...src, text: withKashida(src.text, kash.n, kash.plan) }; kash.n += src.text.length; }
     if (seg.kind === 'plain') return <React.Fragment key={i}>{seg.text}</React.Fragment>;
     if (seg.kind === 'highlight')
       return <span key={i} data-mark="highlight" className="marker-highlight" style={{ ['--marker-color' as string]: palette.highlight || `${palette.accent}55` }}>{seg.text}</span>;
@@ -74,11 +81,11 @@ function renderSegments(segments: Segment[], palette: Palette, fontFamily: strin
 }
 
 // Render multi-line text (split on \n) preserving markers per line
-function renderText(text: string, palette: Palette, fontFamily: string, fontWeight: number) {
+function renderText(text: string, palette: Palette, fontFamily: string, fontWeight: number, kash?: KashidaRun | null) {
   const lines = text.split('\n');
   return lines.map((line, i) => (
     <React.Fragment key={i}>
-      {renderSegments(parseMarkers(line), palette, fontFamily, fontWeight)}
+      {renderSegments(parseMarkers(line), palette, fontFamily, fontWeight, kash)}
       {i < lines.length - 1 && <br />}
     </React.Fragment>
   ));
@@ -168,6 +175,21 @@ const TextContent: React.FC<{
   }, [el.text, el.fontFamily, el.fontSize, el.fontSizeAuto, el.fontWeight, el.fontStyle, el.lineHeight, el.letterSpacing, el.width, el.height, el.baytLayout, el.boxed, el.hideTashkeel, el.textAlign, el.strokeWidth, el.arc, tashkeelFamily, fs, canvasW, canvasH, editing, fontsTick]);
 
   const fontSizePx = el.fontSizeAuto && fitted != null ? fitted : el.fontSize * fs;
+  const wrap = effectiveWrap(el);
+
+  // Kashida: lay the text out plain, measure each line's free room, then draw it with ـ added (kashida.ts).
+  // The plan belongs to one layout (`kashKey`): any change draws the plain text again first and measures anew.
+  const kashidaOn = !!el.kashida && el.textAlign === 'justify' && el.type !== 'verse' && !el.arc && !editing;
+  const kashKey = kashidaOn ? [el.text, el.hideTashkeel, el.fontFamily, fontSizePx, el.fontWeight, el.fontStyle, el.lineHeight, el.letterSpacing, el.width, el.height, el.boxed, wrap, tashkeelFamily, canvasW, canvasH, fontsTick].join('|') : '';
+  const [kash, setKash] = useState<{ key: string; plan: Map<number, number>; shape: string; checked: boolean } | null>(null);
+  const kashPlan = kash && kash.key === kashKey ? kash.plan : null;
+  useLayoutEffect(() => {
+    const inner = innerRef.current;
+    if (!kashidaOn || !inner) { if (kash) setKash(null); return; }
+    if (kash?.key !== kashKey) { setKash({ key: kashKey, plan: planKashida(inner), shape: lineShape(inner), checked: false }); return; }
+    // drawn with ـ: if a word moved to another line, the stretch was too much here, so this layout keeps plain spacing
+    if (!kash.checked) setKash({ ...kash, plan: lineShape(inner) === kash.shape ? kash.plan : new Map(), checked: true });
+  });
   const boxStyle: React.CSSProperties = {
     width: '100%', height: '100%',
     display: 'flex', flexDirection: 'column', justifyContent: 'center',
@@ -194,6 +216,7 @@ const TextContent: React.FC<{
     fontStyle: el.fontStyle || 'normal',
     textAlign: el.textAlign,
     textAlignLast: el.textAlign === 'justify' ? 'right' : undefined,
+    ['textWrap' as string]: wrap, // balance = even lines, pretty = no word alone on the last line (the PNG keeps it: it is drawn from this DOM)
     color: el.color,
     textShadow: textShadow(el, sourcePalette, fs),
     // outline: drawn under the fill (paint-order), so strokeWidth is what shows outside the letters
@@ -232,7 +255,7 @@ const TextContent: React.FC<{
   return (
     <div ref={boxRef} style={boxStyle} className={isLabel ? 'label-caps' : ''}>
       <div ref={innerRef} data-text-inner style={innerStyle}>
-        {el.type === 'verse' ? renderBayt(shownEl, palette) : renderText(shownEl.text, palette, el.fontFamily, el.fontWeight)}
+        {el.type === 'verse' ? renderBayt(shownEl, palette) : renderText(shownEl.text, palette, el.fontFamily, el.fontWeight, kashPlan && { plan: kashPlan, n: 0 })}
       </div>
     </div>
   );

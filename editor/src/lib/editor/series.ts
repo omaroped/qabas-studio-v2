@@ -10,6 +10,8 @@
 //
 // Pure: no DOM, no store. The measurer is passed in (DOM in the browser, an estimate in tests).
 
+import { stepSize } from './typeScale';
+
 export type QuoteKind = 'hadith' | 'ayah';
 export type Unit =
   | { kind: 'title'; text: string }
@@ -171,9 +173,10 @@ export type Measure = (box: TextBox) => number;
 export interface SeriesSizes { body: number; hero: number; ayah: number; lead: number; ref: number; title: number; closing: number; bayt: number }
 /** Line heights: metric multiples of the font size (Arabic needs ≥ 1.48 for its tall letters and tashkeel). */
 const LINE = { body: 1.9, hero: 1.85, title: 1.48, ref: 1.6, bayt: 2.1 };
+/** Every size is a step of the type scale (typeScale.ts) from the body size: the quote one step up, the title four. */
 const sizesFor = (body: number): SeriesSizes => ({
-  body, lead: Math.round(body * 0.92), ref: Math.max(22, Math.round(body * 0.62)),
-  hero: Math.round(body * 1.2), ayah: Math.round(body * 1.12), title: Math.round(body * 2), closing: Math.round(body * 1.35), bayt: Math.round(body * 1.05),
+  body, lead: body, ref: Math.max(22, stepSize(body, -3)),
+  hero: stepSize(body, 1), ayah: stepSize(body, 1), title: stepSize(body, 4), closing: stepSize(body, 2), bayt: body,
 });
 
 interface PlanBox { widthPx: number; heightPx: number }

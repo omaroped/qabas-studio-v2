@@ -22,7 +22,9 @@ import { TEXTURES } from '@/lib/styles/textures';
 import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
 import { tr, useLang } from '@/lib/i18n';
 import { STYLE_AR } from '@/lib/styles/presets';
-import { FORMAT_DIMENSIONS, AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, ElementRole, PostFormat, TextAlign, BaytLayout, Post } from '@/lib/editor/types';
+import { FORMAT_DIMENSIONS, AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, ElementRole, PostFormat, TextAlign, TextWrap, BaytLayout, Post } from '@/lib/editor/types';
+import { heroOf, scaleRoleOf, stepSize, ROLE_STEPS, ROLE_NAME } from '@/lib/editor/typeScale';
+import { effectiveWrap } from '@/lib/editor/textLines';
 import { assetUrl } from '@/lib/hosted/assets';
 import { fileToImageSrc } from '@/lib/editor/imageUpload';
 import { toast } from '@/hooks/use-toast';
@@ -369,6 +371,57 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
   );
 };
 
+const WRAP_LABEL: Record<TextWrap, string> = { balance: 'Balanced', pretty: 'No lone word', wrap: 'Plain' };
+const ARABIC_RE = /[\u0600-\u06FF]/;
+
+/** Line breaks, kashida and the type scale: how the text sits in its box and next to the other texts. */
+const LayoutRows: React.FC<{ element: TextElement; g: Gesture }> = ({ element, g }) => {
+  const post = useEditorStore((s) => s.currentPost());
+  const setTypeScale = useEditorStore((s) => s.setTypeScale);
+  const wrap = effectiveWrap(element);
+  const hero = post ? heroOf(post.elements) : undefined;
+  const role = hero ? scaleRoleOf(element, hero.id) : null;
+  const target = hero && role && role !== 'hero' ? stepSize(hero.fontSize, ROLE_STEPS[role].target) : null;
+  return (
+    <>
+      {element.type !== 'verse' && (
+        <Row label="Line breaks">
+          <div className="flex items-center gap-1" role="group" aria-label={tr('Line breaks')}>
+            {(['balance', 'pretty', 'wrap'] as TextWrap[]).map((w) => (
+              <Pill key={w} on={wrap === w} data-testid={`wrap-${w}`} onClick={() => g.update({ textWrap: w } as Partial<AnyElement>)}
+                title={tr(w === 'balance' ? 'Lines of even length' : w === 'pretty' ? 'Never one word alone on the last line' : "The browser's plain line breaks")}
+              >{tr(WRAP_LABEL[w])}</Pill>
+            ))}
+          </div>
+        </Row>
+      )}
+      {element.type !== 'verse' && ARABIC_RE.test(element.text) && (
+        <Row label="Kashida">
+          <Pill on={!!element.kashida} data-testid="kashida-toggle"
+            title={tr('Fill justified lines by stretching letters (ـ) instead of widening the spaces. The saved text does not change.')}
+            onClick={() => g.update((element.kashida ? { kashida: false } : { kashida: true, textAlign: 'justify' }) as Partial<AnyElement>)}
+          >{element.kashida ? tr('ON') : tr('OFF')}</Pill>
+        </Row>
+      )}
+      {hero && role && (
+        <Row label="Scale">
+          <div className="flex items-center gap-1" data-testid="type-scale">
+            <span className="text-[10px] text-[var(--studio-muted)] mr-1">{tr(ROLE_NAME[role])}{target != null ? ` · ${target}px` : ''}</span>
+            {target != null && (
+              <Pill on={element.fontSize === target} data-testid="scale-use" title={tr('Use the type-scale size for this role')}
+                onClick={() => g.update({ fontSize: target } as Partial<AnyElement>)}
+              >{tr('Use')}</Pill>
+            )}
+            <Pill on={false} data-testid="scale-post" title={tr('Put every text size of this post on the type scale (nearest step from the main text)')}
+              onClick={() => { const n = setTypeScale('snap'); toast({ title: n ? tr('{n} sizes moved onto the type scale', { n }) : tr('Every size is already on the type scale') }); }}
+            >{tr('Whole post')}</Pill>
+          </div>
+        </Row>
+      )}
+    </>
+  );
+};
+
 const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: string; paletteSwatches: string[]; overflowWarning: React.ReactNode }> = ({ element, g, paper, paletteSwatches, overflowWarning }) => {
   const post = useEditorStore((s) => s.currentPost());
   return (
@@ -421,6 +474,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
           ))}
         </div>
       </Row>
+      <LayoutRows element={element} g={g} />
       <Row label="Color">
         <ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c } as Partial<AnyElement>)} swatches={paletteSwatches} testId="text-color" />
       </Row>
