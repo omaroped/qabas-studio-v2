@@ -324,6 +324,18 @@ const AR: Record<string, string> = {
   'Saved as 01.png, 02.png… in one folder under data/exports, and downloaded as one zip.': 'تُحفظ ‎01.png و‎02.png… في مجلد واحد داخل data/exports، وتُنزَّل في ملف zip واحد.',
   'The slide did not open. Please export again.': 'لم تُفتح الشريحة. صدّر مرة أخرى.',
   'This post is not part of a carousel.': 'هذا المنشور ليس ضمن مجموعة شرائح.',
+  // typography layer: line breaks, kashida, type scale
+  'Line breaks': 'تقسيم الأسطر', 'Balanced': 'متوازن', 'No lone word': 'بلا كلمة يتيمة', 'Plain': 'عادي',
+  'Lines of even length': 'أسطر متقاربة الطول', 'Never one word alone on the last line': 'لا تبقى كلمة وحدها في السطر الأخير', "The browser's plain line breaks": 'تقسيم المتصفح العادي',
+  'Kashida': 'الكشيدة', 'Fill justified lines by stretching letters (ـ) instead of widening the spaces. The saved text does not change.': 'يملأ الأسطر المضبوطة بمدّ الحروف (ـ) بدل توسيع المسافات. النص المحفوظ لا يتغيّر.',
+  'Type scale': 'سلّم الأحجام', 'Whole post': 'المنشور كله', 'Poet / source': 'الشاعر / المصدر',
+  'Use the type-scale size for this role': 'استخدم حجم السلّم لهذا الدور',
+  'Put every text size of this post on the type scale (nearest step from the main text)': 'ضع كل أحجام النص في هذا المنشور على سلّم الأحجام (أقرب درجة من النص الرئيسي)',
+  '{n} sizes moved onto the type scale': 'نُقل {n} من الأحجام إلى سلّم الأحجام', 'Every size is already on the type scale': 'كل الأحجام على سلّم الأحجام',
+  '{name} breaks the type scale: as a {role} it should be {px}px or smaller next to the main text.': '{name} يخرج عن سلّم الأحجام: بصفته {role} ينبغي أن يكون {px}px أو أصغر بجانب النص الرئيسي.',
+  '{name}: lines are long (about {n} words each) — {min}–{max} words read best. Make the box narrower or the text bigger.': '{name}: الأسطر طويلة (نحو {n} كلمات في كل سطر) — الأنسب {min}–{max} كلمات. ضيّق الصندوق أو كبّر النص.',
+  '{name}: lines are short (about {n} words each) — {min}–{max} words read best. Make the box wider or the text smaller.': '{name}: الأسطر قصيرة (نحو {n} كلمات في كل سطر) — الأنسب {min}–{max} كلمات. وسّع الصندوق أو صغّر النص.',
+  '{name}: one word sits alone on the last line — set Line breaks to Balanced or No lone word.': '{name}: كلمة واحدة وحدها في السطر الأخير — اجعل تقسيم الأسطر «متوازن» أو «بلا كلمة يتيمة».',
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {

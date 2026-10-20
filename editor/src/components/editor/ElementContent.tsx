@@ -185,7 +185,7 @@ const TextContent: React.FC<{
   const kashPlan = kash && kash.key === kashKey ? kash.plan : null;
   useLayoutEffect(() => {
     const inner = innerRef.current;
-    if (!kashidaOn || !inner) { if (kash) setKash(null); return; }
+    if (!kashidaOn || !inner) return; // an old plan is ignored: its key no longer matches
     if (kash?.key !== kashKey) { setKash({ key: kashKey, plan: planKashida(inner), shape: lineShape(inner), checked: false }); return; }
     // drawn with ـ: if a word moved to another line, the stretch was too much here, so this layout keeps plain spacing
     if (!kash.checked) setKash({ ...kash, plan: lineShape(inner) === kash.shape ? kash.plan : new Map(), checked: true });

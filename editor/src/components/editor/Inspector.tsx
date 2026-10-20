@@ -404,7 +404,7 @@ const LayoutRows: React.FC<{ element: TextElement; g: Gesture }> = ({ element, g
         </Row>
       )}
       {hero && role && (
-        <Row label="Scale">
+        <Row label="Type scale">
           <div className="flex items-center gap-1" data-testid="type-scale">
             <span className="text-[10px] text-[var(--studio-muted)] mr-1">{tr(ROLE_NAME[role])}{target != null ? ` · ${target}px` : ''}</span>
             {target != null && (

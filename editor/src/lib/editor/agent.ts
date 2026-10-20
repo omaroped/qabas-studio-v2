@@ -303,6 +303,7 @@ async function run(action: string, a: Args): Promise<unknown> {
       if (a.id || a.type) { const el = target(a); s.updateElement(el.id, { hideTashkeel: !!a.hide } as Partial<AnyElement>); return { id: el.id }; }
       s.setAllTashkeel(!!a.hide); return {};
     }
+    case 'apply_type_scale': return { changed: s.setTypeScale(a.mode === 'roles' ? 'roles' : 'snap') };
     case 'undo': s.undo(); return {};
     case 'redo': s.redo(); return {};
     case 'content_import': { const r = await useContent.getState().importText(String(a.text ?? '')); return r; }
