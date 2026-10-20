@@ -17,6 +17,15 @@
         "ulimit -n $(ulimit -Hn); cd editor && exec node node_modules/next/dist/bin/next dev -H 127.0.0.1 -p 8796"
       ],
       "port": 8796
+    },
+    {
+      "name": "instagram-test-studio",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "ulimit -n $(ulimit -Hn); cd editor && INSTAGRAM_ACCESS_TOKEN=qabas-fake-token-7f3e INSTAGRAM_GRAPH_BASE=http://127.0.0.1:8799 INSTAGRAM_TUNNEL=off exec node node_modules/next/dist/bin/next dev -H 127.0.0.1 -p 8797"
+      ],
+      "port": 8797
     }
   ]
 }
