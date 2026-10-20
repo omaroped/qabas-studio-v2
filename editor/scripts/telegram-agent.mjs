@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { STUDIO, agent, botPage } from './telegram-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const EXPORTS = path.join(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'), 'exports');
+export const EXPORTS = path.join(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'), 'exports');
 
 // told to the agent with every Telegram message, so it does not export or wait for a screen it cannot see
 const NOTE = '[Sent from Telegram. Work on the open post (or make a new one when asked). When you finish, the bot exports the open post and sends the image itself: do not call studio_export or export_carousel. Answer in one short sentence.]';

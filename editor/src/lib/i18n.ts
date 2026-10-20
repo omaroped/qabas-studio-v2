@@ -325,6 +325,21 @@ const AR: Record<string, string> = {
   'Saved as 01.png, 02.png… in one folder under data/exports, and downloaded as one zip.': 'تُحفظ ‎01.png و‎02.png… في مجلد واحد داخل data/exports، وتُنزَّل في ملف zip واحد.',
   'The slide did not open. Please export again.': 'لم تُفتح الشريحة. صدّر مرة أخرى.',
   'This post is not part of a carousel.': 'هذا المنشور ليس ضمن مجموعة شرائح.',
+  // Instagram publish (Export panel)
+  'your account': 'حسابك',
+  'Slide {n} has problems (shown above). Fix them, then publish.': 'الشريحة {n} فيها مشكلات (معروضة أعلاه). أصلحها ثم انشر.',
+  'The quality check found problems (shown above). Fix them, then publish.': 'فحص الجودة وجد مشكلات (معروضة أعلاه). أصلحها ثم انشر.',
+  'Publishing to Instagram… (about a minute)': 'ينشر على إنستغرام… (نحو دقيقة)',
+  'Publishing failed.': 'فشل النشر.',
+  'Published to {a}.': 'نُشر على {a}.',
+  'Not connected yet. Follow docs/instagram-setup.md to add your own token; then restart the studio.': 'غير متصل بعد. اتبع docs/instagram-setup.md لإضافة رمزك الخاص، ثم أعد تشغيل الاستوديو.',
+  'Caption (optional)': 'النص المرافق (اختياري)',
+  'Publish the carousel…': 'انشر الشرائح…',
+  'Publish to Instagram…': 'انشر على إنستغرام…',
+  'This posts publicly on {a} right now. You can only delete it in the Instagram app.': 'سيُنشر هذا علنًا على {a} الآن. لا يمكن حذفه إلا من تطبيق إنستغرام.',
+  'Yes, publish now': 'نعم، انشر الآن',
+  'Cancel': 'إلغاء',
+  'Open it': 'افتحه',
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {
