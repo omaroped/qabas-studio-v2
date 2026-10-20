@@ -25,6 +25,8 @@ export interface Slot { at: number; priority: number } // `at`: index of the cha
 export function kashidaSlots(word: string): Slot[] {
   const bases: number[] = [];
   for (let i = 0; i < word.length; i++) if (!isMark(word[i])) bases.push(i);
+  // the name of Allah (الله, لله, بالله…) keeps its own ligature: never stretched
+  if (bases.map((i) => word[i]).join('').includes('لله')) return [];
   const out: Slot[] = [];
   for (let k = 0; k + 1 < bases.length; k++) {
     const a = word[bases[k]], b = word[bases[k + 1]];
@@ -43,6 +45,8 @@ const MAX_PER_SLOT = 4;
 /**
  * Where to add ـ (character offset → how many) so every full line of `root` reaches its width.
  * `root` must show the text without kashida, laid out as it will be drawn. Offsets count text-node characters.
+ * Each line is measured with its ـ really in it (a ـ can break a ligature and widen a word by more than its own width),
+ * so a stretched line never gets wider than the box.
  */
 export function planKashida(root: HTMLElement): Map<number, number> {
   const plan = new Map<number, number>();
@@ -50,32 +54,44 @@ export function planKashida(root: HTMLElement): Map<number, number> {
   if (!/[\u0600-\u06FF]/.test(text)) return plan;
   const saved = [root.style.textAlign, root.style.textAlignLast];
   root.style.textAlign = 'start'; root.style.textAlignLast = 'start'; // natural line widths (justify would spread them)
+  // a hidden copy of one line, in the text's own font, to measure it with and without ـ
+  const probe = document.createElement('span');
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;left:0;top:0';
+  root.appendChild(probe);
+  const measure = (s: string) => { probe.textContent = s; return probe.getBoundingClientRect().width; };
   try {
-    const probe = document.createElement('span');
-    probe.textContent = TATWEEL.repeat(20);
-    root.appendChild(probe);
-    const tw = probe.getBoundingClientRect().width / 20;
-    probe.remove();
-    if (!(tw > 0.5)) return plan;
+    const tw = measure(TATWEEL.repeat(20)) / 20;
+    if (!(tw > 0)) return plan; // the font draws no ـ
+    probe.textContent = ''; // empty while the lines are read, so it adds no words
     const width = root.getBoundingClientRect().width;
     for (const line of readLines(root)) {
-      if (line.lastOfParagraph) continue; // the last line of a paragraph keeps its natural length
-      let need = Math.floor((width - (line.right - line.left)) / tw - 0.5); // a little short: never push a word to the next line
-      if (need <= 0) continue;
-      // each word's best places; one ـ per word in turn, so the stretch spreads over the line
+      if (line.lastOfParagraph || !line.words.length) continue; // the last line of a paragraph keeps its natural length
+      const from = line.words[0].start, lineText = text.slice(from, line.words[line.words.length - 1].end);
+      const room = width - tw / 2; // a little short: never push a word to the next line
+      if (measure(lineText) >= room) continue;
+      // the order the ـ are handed out: one per word in turn (best place first), so the stretch spreads over the line
       const words = line.words.map((w) => kashidaSlots(text.slice(w.start, w.end)).slice(0, 2).map((s) => w.start + s.at)).filter((s) => s.length);
-      for (let round = 0; need > 0 && round < 2 * MAX_PER_SLOT; round++) {
-        let gave = false;
+      const order: number[] = [], count = new Map<number, number>();
+      const need = Math.ceil((width - measure(lineText)) / tw);
+      for (let round = 0; order.length < need && round < 2 * MAX_PER_SLOT; round++) {
         for (const slots of words) {
-          if (need <= 0) break;
+          if (order.length >= need) break;
           const at = slots[round < MAX_PER_SLOT || slots.length < 2 ? 0 : 1];
-          if ((plan.get(at) ?? 0) >= MAX_PER_SLOT) continue;
-          plan.set(at, (plan.get(at) ?? 0) + 1); need--; gave = true;
+          if ((count.get(at) ?? 0) >= MAX_PER_SLOT) continue;
+          count.set(at, (count.get(at) ?? 0) + 1); order.push(at);
         }
-        if (!gave) break;
       }
+      // the most ـ (the first k of `order`) that still fit the line
+      const firstK = (k: number) => { const m = new Map<number, number>(); for (const at of order.slice(0, k)) m.set(at, (m.get(at) ?? 0) + 1); return m; };
+      let lo = 0, hi = order.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (measure(withKashida(lineText, from, firstK(mid))) <= room) lo = mid; else hi = mid - 1;
+      }
+      for (const [at, n] of firstK(lo)) plan.set(at, n);
     }
   } finally {
+    probe.remove();
     root.style.textAlign = saved[0]; root.style.textAlignLast = saved[1];
   }
   return plan;
@@ -90,6 +106,13 @@ export function withKashida(text: string, base: number, plan: Map<number, number
     const n = plan.get(base + i);
     if (n) out += TATWEEL.repeat(n);
   }
+  return out;
+}
+
+/** The same plan with fewer ـ (each place keeps `f` of its count, rounded down). */
+export function shrinkPlan(plan: Map<number, number>, f: number): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const [at, n] of plan) { const m = Math.floor(n * f); if (m > 0) out.set(at, m); }
   return out;
 }
 

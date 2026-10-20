@@ -225,11 +225,11 @@ export async function runQA(post: Post, canvasEl: HTMLElement): Promise<Issue[]>
     const inner = canvasEl.querySelector(`[data-el-id="${el.id}"] [data-text-inner]`) as HTMLElement | null;
     if (!inner) continue;
     const lines = readLines(inner);
-    const display = el === hero || el.type === 'headline';
-    const range = ARABIC_WORDS_PER_LINE[display ? 'display' : 'body'];
-    const wpl = lines.length >= 3 ? wordsPerLine(lines) : null; // two lines are too few to call a measure
-    if (wpl != null && wpl > range.max) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: lines are long (about {n} words each) — {min}–{max} words read best. Make the box narrower or the text bigger.', { name: elementName(el), n: Math.round(wpl), min: range.min, max: range.max }) });
-    else if (wpl != null && wpl < range.min) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: lines are short (about {n} words each) — {min}–{max} words read best. Make the box wider or the text smaller.', { name: elementName(el), n: Math.round(wpl), min: range.min, max: range.max }) });
+    const range = ARABIC_WORDS_PER_LINE[el.type === 'headline' ? 'display' : 'body']; // a quote in running prose reads like body text
+    const avg = lines.length >= 3 ? wordsPerLine(lines) : null; // two lines are too few to call a measure (a short caption)
+    const wpl = avg == null ? null : Math.round(avg); // judged on the number the message shows
+    if (wpl != null && wpl > range.max) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: lines are long (about {n} words each) — {min}–{max} words read best. Make the box narrower or the text bigger.', { name: elementName(el), n: wpl, min: range.min, max: range.max }) });
+    else if (wpl != null && wpl < range.min) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: lines are short (about {n} words each) — {min}–{max} words read best. Make the box wider or the text smaller.', { name: elementName(el), n: wpl, min: range.min, max: range.max }) });
     if (orphanLines(lines).length) issues.push({ elementId: el.id, severity: 'warning', message: tr('{name}: one word sits alone on the last line — set Line breaks to Balanced or No lone word.', { name: elementName(el) }) });
   }
 

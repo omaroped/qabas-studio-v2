@@ -8,8 +8,8 @@ import {
 } from '@/lib/editor/types';
 import { parseMarkers, Segment, stripTashkeel, stripMarkers } from '@/lib/editor/markers';
 import { useTashkeelFamily } from '@/lib/editor/tashkeelColor';
-import { planKashida, withKashida, lineShape } from '@/lib/editor/kashida';
-import { effectiveWrap } from '@/lib/editor/textLines';
+import { planKashida, withKashida, lineShape, shrinkPlan } from '@/lib/editor/kashida';
+import { effectiveWrap, readLines, orphanLines } from '@/lib/editor/textLines';
 import { RichEditable } from './RichEditable';
 
 interface Props {
@@ -175,20 +175,34 @@ const TextContent: React.FC<{
   }, [el.text, el.fontFamily, el.fontSize, el.fontSizeAuto, el.fontWeight, el.fontStyle, el.lineHeight, el.letterSpacing, el.width, el.height, el.baytLayout, el.boxed, el.hideTashkeel, el.textAlign, el.strokeWidth, el.arc, tashkeelFamily, fs, canvasW, canvasH, editing, fontsTick]);
 
   const fontSizePx = el.fontSizeAuto && fitted != null ? fitted : el.fontSize * fs;
-  const wrap = effectiveWrap(el);
+  const chosenWrap = effectiveWrap(el);
+  // No lone word: Chrome's text-wrap pretty does not always move a word up (a two-line paragraph can end 18 + 1), so
+  // when a lone word is left on the last line this layout is drawn balanced instead
+  const layoutKey = [el.text, el.hideTashkeel, el.fontFamily, fontSizePx, el.fontWeight, el.fontStyle, el.lineHeight, el.letterSpacing, el.width, el.height, el.boxed, tashkeelFamily, canvasW, canvasH, fontsTick].join('|');
+  const [loneWordAt, setLoneWordAt] = useState<string | null>(null);
+  const wrap = chosenWrap === 'pretty' && loneWordAt === layoutKey ? 'balance' : chosenWrap;
 
   // Kashida: lay the text out plain, measure each line's free room, then draw it with ـ added (kashida.ts).
   // The plan belongs to one layout (`kashKey`): any change draws the plain text again first and measures anew.
   const kashidaOn = !!el.kashida && el.textAlign === 'justify' && el.type !== 'verse' && !el.arc && !editing;
-  const kashKey = kashidaOn ? [el.text, el.hideTashkeel, el.fontFamily, fontSizePx, el.fontWeight, el.fontStyle, el.lineHeight, el.letterSpacing, el.width, el.height, el.boxed, wrap, tashkeelFamily, canvasW, canvasH, fontsTick].join('|') : '';
-  const [kash, setKash] = useState<{ key: string; plan: Map<number, number>; shape: string; checked: boolean } | null>(null);
+  const kashKey = kashidaOn ? `${layoutKey}|${wrap}` : '';
+  const [kash, setKash] = useState<{ key: string; plan: Map<number, number>; shape: string; checked: boolean; tries: number } | null>(null);
   const kashPlan = kash && kash.key === kashKey ? kash.plan : null;
   useLayoutEffect(() => {
     const inner = innerRef.current;
+    if (!inner || editing || chosenWrap !== 'pretty' || loneWordAt === layoutKey || kashPlan?.size) return;
+    if (orphanLines(readLines(inner)).length) setLoneWordAt(layoutKey);
+  });
+  useLayoutEffect(() => {
+    const inner = innerRef.current;
     if (!kashidaOn || !inner) return; // an old plan is ignored: its key no longer matches
-    if (kash?.key !== kashKey) { setKash({ key: kashKey, plan: planKashida(inner), shape: lineShape(inner), checked: false }); return; }
-    // drawn with ـ: if a word moved to another line, the stretch was too much here, so this layout keeps plain spacing
-    if (!kash.checked) setKash({ ...kash, plan: lineShape(inner) === kash.shape ? kash.plan : new Map(), checked: true });
+    if (kash?.key !== kashKey) { setKash({ key: kashKey, plan: planKashida(inner), shape: lineShape(inner), checked: false, tries: 0 }); return; }
+    if (kash.checked) return;
+    // drawn with ـ: if a word moved to another line the stretch was too much (a ـ can break a ligature and widen the
+    // word), so try less, twice; then this layout keeps plain spacing
+    if (lineShape(inner) === kash.shape) setKash({ ...kash, checked: true });
+    else if (kash.tries < 2) setKash({ ...kash, plan: shrinkPlan(kash.plan, kash.tries ? 0.5 : 0.6), tries: kash.tries + 1 });
+    else setKash({ ...kash, plan: new Map(), checked: true });
   });
   const boxStyle: React.CSSProperties = {
     width: '100%', height: '100%',
@@ -216,7 +230,9 @@ const TextContent: React.FC<{
     fontStyle: el.fontStyle || 'normal',
     textAlign: el.textAlign,
     textAlignLast: el.textAlign === 'justify' ? 'right' : undefined,
-    ['textWrap' as string]: wrap, // balance = even lines, pretty = no word alone on the last line (the PNG keeps it: it is drawn from this DOM)
+    // with kashida the lines were chosen on the plain text and the ـ fill each one to the edge, so plain wrapping keeps
+    // those same breaks (balance would re-balance the stretched words and move them)
+    ['textWrap' as string]: kashPlan?.size ? 'wrap' : wrap, // balance = even lines, pretty = no word alone on the last line (the PNG keeps it: it is drawn from this DOM)
     color: el.color,
     textShadow: textShadow(el, sourcePalette, fs),
     // outline: drawn under the fill (paint-order), so strokeWidth is what shows outside the letters

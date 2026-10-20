@@ -1069,6 +1069,7 @@ await fetch(`${STUDIO_URL}/api/content`, { method: 'DELETE', headers: { 'Content
 }
 
 await (await import('./click/canvas-interaction.mjs')).canvasInteraction({ p, ctx, check, STUDIO_URL, SHOTS }); // Photopea-style canvas checks (session A)
+await (await import('./click/typography.mjs')).typography({ p, check, STUDIO_URL, SHOTS }); // type scale, words per line, line breaks, kashida
 check('No JavaScript errors on the page', errors.length === 0, errors.slice(0, 2).join(' | '));
 await restoreProfile();
 // tidy up: the posts this run made go to data/_to_delete/ (moved, never deleted), so Omar's post list stays his

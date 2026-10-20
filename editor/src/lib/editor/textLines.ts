@@ -49,10 +49,10 @@ export function readLines(root: HTMLElement): TextLine[] {
   return lines;
 }
 
-/** Words-per-line ranges that read comfortably in Arabic (a word ≈ 5 letters, so 6–12 words ≈ 35–70 letters). */
+/** Words-per-line ranges that read comfortably in Arabic (a word ≈ 5 letters, so 5–13 words ≈ 30–75 letters). */
 export const ARABIC_WORDS_PER_LINE = {
   body: { min: 5, max: 13 },    // explaining text, translations
-  display: { min: 2, max: 9 },  // a big quote or title: few words, read at a glance
+  display: { min: 2, max: 9 },  // a headline: few words, read at a glance
 };
 
 /** Average words on the full lines (the last line of a paragraph is allowed to be short). */
