@@ -60,7 +60,7 @@ function summary() {
           ...('color' in e ? { color: (e as { color: string }).color } : {}), x: e.x, y: e.y, width: e.width, height: e.height, rotation: e.rotation,
           ...(t.baytLayout ? { baytLayout: t.baytLayout } : {}), ...(t.hideTashkeel ? { hideTashkeel: true } : {}), ...(e.hidden ? { hidden: true } : {}),
           ...(e.name ? { name: e.name } : {}), ...(e.locked ? { locked: true } : {}), z: e.zIndex,
-          ...Object.fromEntries((['tashkeelColor', 'strokeWidth', 'strokeColor', 'shadow', 'shadowBlur', 'shadowX', 'shadowY', 'shadowColor', 'arc'] as const).filter((k) => t[k] !== undefined && t[k] !== false).map((k) => [k, t[k]])) };
+          ...Object.fromEntries((['tashkeelColor', 'tashkeelDistance', 'strokeWidth', 'strokeColor', 'shadow', 'shadowBlur', 'shadowX', 'shadowY', 'shadowColor', 'arc'] as const).filter((k) => t[k] !== undefined && t[k] !== false).map((k) => [k, t[k]])) };
       }),
     },
     selected: s.selectedElementId, selectedGroup: selectedIds(s),
@@ -300,8 +300,15 @@ async function run(action: string, a: Args): Promise<unknown> {
     }
     case 'reorder_layer': { const el = target(a); s.reorderLayer(el.id, Number(a.index)); return { id: el.id }; }
     case 'set_tashkeel': {
-      if (a.id || a.type) { const el = target(a); s.updateElement(el.id, { hideTashkeel: !!a.hide } as Partial<AnyElement>); return { id: el.id }; }
-      s.setAllTashkeel(!!a.hide); return {};
+      // distance alone leaves with / without as it is; hide alone (or nothing) works as before
+      const distance = a.distance === undefined ? undefined : Number(a.distance);
+      if (distance !== undefined && !Number.isFinite(distance)) throw new Error('distance: a number, -10…40 (% of the font size; 0 = the font\'s own).');
+      const patch = distance === undefined ? {} : { tashkeelDistance: Math.max(-10, Math.min(40, distance)) || undefined };
+      const hide = a.hide !== undefined || distance === undefined;
+      if (a.id || a.type) { const el = target(a); s.updateElement(el.id, { ...(hide ? { hideTashkeel: !!a.hide } : {}), ...patch } as Partial<AnyElement>); return { id: el.id }; }
+      if (hide) s.setAllTashkeel(!!a.hide);
+      if (distance !== undefined) for (const e of S().currentPost()?.elements ?? []) if ('text' in e) S().updateElement(e.id, patch as Partial<AnyElement>);
+      return {};
     }
     case 'undo': s.undo(); return {};
     case 'redo': s.redo(); return {};

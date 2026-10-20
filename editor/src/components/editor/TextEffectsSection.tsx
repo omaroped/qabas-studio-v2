@@ -66,15 +66,21 @@ export function SubCard({ children, testId }: { children: React.ReactNode; testI
   );
 }
 
-/** Tashkeel colour switch and its colour, shown under the Tashkeel With / Without switch. */
+/** Tashkeel colour switch and its colour, and the tashkeel distance, shown under the Tashkeel With / Without switch. */
 export const TashkeelColourRows: React.FC<{ element: TextElement }> = ({ element }) => {
   const updateElement = useEditorStore((s) => s.updateElement);
   const palette = useEditorStore((s) => s.currentPost()?.palette);
+  const dragStart = useRef<ReturnType<typeof useEditorStore.getState> | null>(null);
   if (!palette) return null;
   const set = (patch: Patch) => updateElement(element.id, patch as Partial<AnyElement>);
+  // slider: live preview without history, one undo entry on release
+  const slide = (patch: Patch) => { if (!dragStart.current) dragStart.current = useEditorStore.getState(); updateElement(element.id, patch as Partial<AnyElement>, { skipHistory: true }); };
+  const slideEnd = () => { if (dragStart.current) finishHistoryGroup(dragStart.current); dragStart.current = null; };
   const swatches = [palette.accent, palette.ink, palette.paper, palette.muted, '#D4A017', '#B8312F'];
   return (
     <>
+      {/* + moves marks above the letters up and marks below down (0 = where the font puts them) */}
+      <SliderRow onEnd={slideEnd} label="Tashkeel distance" testId="tashkeel-distance" value={element.tashkeelDistance ?? 0} min={-10} max={40} suffix="%" onChange={(v) => slide({ tashkeelDistance: v || undefined })} />
       <Row label="Tashkeel colour">
         <Toggle testId="tashkeel-color-toggle" on={!!element.tashkeelColor} onClick={() => set({ tashkeelColor: element.tashkeelColor ? undefined : '#D4A017' })} />
       </Row>
