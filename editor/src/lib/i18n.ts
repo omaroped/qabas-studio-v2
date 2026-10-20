@@ -287,7 +287,7 @@ const AR: Record<string, string> = {
   // Track C
   'Text effects': 'تأثيرات النص',
   'Tashkeel colour': 'لون التشكيل',
-  'Tashkeel distance': 'بُعد التشكيل',
+  'Distance': 'البُعد',
   'Outline': 'حدّ الحروف',
   'Shadow': 'الظل',
   'Offset X': 'الإزاحة الأفقية',

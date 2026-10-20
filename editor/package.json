@@ -14,6 +14,7 @@
     "test:carousel": "node scripts/test-carousel.mjs",
     "test:track-b": "node scripts/test-track-b.mjs",
     "test:track-c": "node scripts/test-track-c.mjs",
+    "test:tashkeel-distance": "node scripts/test-tashkeel-distance.mjs",
     "test:track-a": "node scripts/test-track-a.mjs",
     "test:fixes": "node scripts/test-fixes.mjs",
     "test:canvas": "node scripts/test-canvas.mjs",
