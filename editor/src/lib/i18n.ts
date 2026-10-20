@@ -287,6 +287,7 @@ const AR: Record<string, string> = {
   // Track C
   'Text effects': 'تأثيرات النص',
   'Tashkeel colour': 'لون التشكيل',
+  'Distance': 'البُعد',
   'Outline': 'حدّ الحروف',
   'Shadow': 'الظل',
   'Offset X': 'الإزاحة الأفقية',
@@ -336,6 +337,21 @@ const AR: Record<string, string> = {
   '{name}: lines are long (about {n} words each) — {min}–{max} words read best. Make the box narrower or the text bigger.': '{name}: الأسطر طويلة (نحو {n} كلمات في كل سطر) — الأنسب {min}–{max} كلمات. ضيّق الصندوق أو كبّر النص.',
   '{name}: lines are short (about {n} words each) — {min}–{max} words read best. Make the box wider or the text smaller.': '{name}: الأسطر قصيرة (نحو {n} كلمات في كل سطر) — الأنسب {min}–{max} كلمات. وسّع الصندوق أو صغّر النص.',
   '{name}: one word sits alone on the last line — set Line breaks to Balanced or No lone word.': '{name}: كلمة واحدة وحدها في السطر الأخير — اجعل تقسيم الأسطر «متوازن» أو «بلا كلمة يتيمة».',
+  // Instagram publish (Export panel)
+  'your account': 'حسابك',
+  'Slide {n} has problems (shown above). Fix them, then publish.': 'الشريحة {n} فيها مشكلات (معروضة أعلاه). أصلحها ثم انشر.',
+  'The quality check found problems (shown above). Fix them, then publish.': 'فحص الجودة وجد مشكلات (معروضة أعلاه). أصلحها ثم انشر.',
+  'Publishing to Instagram… (about a minute)': 'ينشر على إنستغرام… (نحو دقيقة)',
+  'Publishing failed.': 'فشل النشر.',
+  'Published to {a}.': 'نُشر على {a}.',
+  'Not connected yet. Follow docs/instagram-setup.md to add your own token; then restart the studio.': 'غير متصل بعد. اتبع docs/instagram-setup.md لإضافة رمزك الخاص، ثم أعد تشغيل الاستوديو.',
+  'Caption (optional)': 'النص المرافق (اختياري)',
+  'Publish the carousel…': 'انشر الشرائح…',
+  'Publish to Instagram…': 'انشر على إنستغرام…',
+  'This posts publicly on {a} right now. You can only delete it in the Instagram app.': 'سيُنشر هذا علنًا على {a} الآن. لا يمكن حذفه إلا من تطبيق إنستغرام.',
+  'Yes, publish now': 'نعم، انشر الآن',
+  'Cancel': 'إلغاء',
+  'Open it': 'افتحه',
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {

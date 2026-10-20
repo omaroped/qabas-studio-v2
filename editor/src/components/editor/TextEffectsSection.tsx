@@ -47,10 +47,11 @@ function ColorPick({ value, onChange, testId, swatches }: { value: string; onCha
 }
 
 function SliderRow({ label, value, min, max, step = 1, onChange, onEnd, testId, suffix = 'px' }: { label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void; onEnd: () => void; testId: string; suffix?: string }) {
+  // a key press calls onValueCommit BEFORE its onValueChange: ending the step after it keeps each press its own undo step
   return (
     <Row label={label}>
       <div className="flex items-center gap-2 w-40">
-        <Slider data-testid={testId} value={[value]} min={min} max={max} step={step} onValueChange={([v]) => onChange(v)} onValueCommit={onEnd} className="flex-1" />
+        <Slider data-testid={testId} value={[value]} min={min} max={max} step={step} onValueChange={([v]) => onChange(v)} onValueCommit={() => queueMicrotask(onEnd)} className="flex-1" />
         <span className="text-[10px] text-[var(--studio-muted)] w-10 text-end tabular-nums">{value}{suffix}</span>
       </div>
     </Row>
@@ -66,15 +67,21 @@ export function SubCard({ children, testId }: { children: React.ReactNode; testI
   );
 }
 
-/** Tashkeel colour switch and its colour, shown under the Tashkeel With / Without switch. */
+/** Tashkeel colour switch and its colour, and the tashkeel distance, shown under the Tashkeel With / Without switch. */
 export const TashkeelColourRows: React.FC<{ element: TextElement }> = ({ element }) => {
   const updateElement = useEditorStore((s) => s.updateElement);
   const palette = useEditorStore((s) => s.currentPost()?.palette);
+  const dragStart = useRef<ReturnType<typeof useEditorStore.getState> | null>(null);
   if (!palette) return null;
   const set = (patch: Patch) => updateElement(element.id, patch as Partial<AnyElement>);
+  // slider: live preview without history, one undo entry on release
+  const slide = (patch: Patch) => { if (!dragStart.current) dragStart.current = useEditorStore.getState(); updateElement(element.id, patch as Partial<AnyElement>, { skipHistory: true }); };
+  const slideEnd = () => { if (dragStart.current) finishHistoryGroup(dragStart.current); dragStart.current = null; };
   const swatches = [palette.accent, palette.ink, palette.paper, palette.muted, '#D4A017', '#B8312F'];
   return (
     <>
+      {/* + moves marks above the letters up and marks below down (0 = where the font puts them) */}
+      <SliderRow onEnd={slideEnd} label="Distance" testId="tashkeel-distance" value={element.tashkeelDistance ?? 0} min={-10} max={40} suffix="%" onChange={(v) => slide({ tashkeelDistance: v || undefined })} />
       <Row label="Tashkeel colour">
         <Toggle testId="tashkeel-color-toggle" on={!!element.tashkeelColor} onClick={() => set({ tashkeelColor: element.tashkeelColor ? undefined : '#D4A017' })} />
       </Row>

@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { familyName } from './fonts';
-import { withMarkColor } from './tashkeelFont';
+import { withTashkeelLook } from './tashkeelFont';
 
-// Tashkeel colour in the browser: for a font family + colour, build the coloured-mark copy of every @font-face file
-// of that family (see tashkeelFont.ts), register it as its own family, and hand back that family's name.
+// Tashkeel colour and distance in the browser: for a font family + colour and/or distance, build the changed copy of
+// every @font-face file of that family (see tashkeelFont.ts), register it as its own family, and hand back its name.
 // The @font-face rules live in a <style> element, so the PNG export (html-to-image) embeds them like any other font.
 
 const cache = new Map<string, Promise<string | null>>();
+const files = new Map<string, Promise<ArrayBuffer>>(); // font file URL → its bytes (a distance slider rebuilds often)
 
 /** "#RGB", "#RRGGBB" or "#RRGGBBAA" → [r, g, b, a]; anything else → null. */
 function hexRgba(c: string): [number, number, number, number] | null {
@@ -34,22 +35,25 @@ function faceRules(family: string): { rule: CSSFontFaceRule; base: string }[] {
   return out;
 }
 
-async function build(family: string, hex: string, rgba: [number, number, number, number]): Promise<string | null> {
+async function build(family: string, name: string, rgba: [number, number, number, number] | undefined, distance: number): Promise<string | null> {
   const faces = faceRules(family);
   if (!faces.length) { console.warn(`tashkeel colour: no @font-face for "${family}"`); return null; }
-  const name = `${family} tashkeel ${hex.replace('#', '')}`;
   const css: string[] = [];
   for (const { rule, base } of faces) {
     const src = /url\(\s*["']?([^"')]+)["']?\s*\)/.exec(rule.style.getPropertyValue('src'))?.[1];
     if (!src) continue;
     try {
-      const res = await fetch(new URL(src, base));
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      const url = URL.createObjectURL(new Blob([withMarkColor(await res.arrayBuffer(), rgba)], { type: 'font/ttf' }));
+      const href = new URL(src, base).href;
+      if (!files.has(href)) files.set(href, fetch(href).then((res) => {
+        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+        return res.arrayBuffer();
+      }));
+      const bytes = await files.get(href)!.catch((error) => { files.delete(href); throw error; });
+      const url = URL.createObjectURL(new Blob([withTashkeelLook(bytes, { rgba, distance })], { type: 'font/ttf' }));
       const s = rule.style;
       css.push(`@font-face{font-family:"${name}";src:url("${url}");font-weight:${s.getPropertyValue('font-weight') || 'normal'};font-style:${s.getPropertyValue('font-style') || 'normal'};${s.getPropertyValue('unicode-range') ? `unicode-range:${s.getPropertyValue('unicode-range')};` : ''}font-display:block;}`);
     } catch (error) {
-      console.warn(`tashkeel colour: cannot colour the marks of "${family}" (${src})`, error);
+      console.warn(`tashkeel colour/distance: cannot change the marks of "${family}" (${src})`, error);
     }
   }
   if (!css.length) return null;
@@ -60,25 +64,28 @@ async function build(family: string, hex: string, rgba: [number, number, number,
   return name;
 }
 
-/** The family that draws `fontFamily` with its tashkeel in `color` (null until it is ready, or when the font cannot be coloured). */
-function tashkeelFamily(fontFamily: string, color: string): Promise<string | null> {
-  const family = familyName(fontFamily), rgba = hexRgba(color);
-  if (!rgba) return Promise.resolve(null);
-  const hex = '#' + rgba.map((v) => v.toString(16).padStart(2, '0')).join('');
-  const key = `${family}|${hex}`;
+/** The family that draws `fontFamily` with its tashkeel in `color` and/or `distance` % of the font size further from
+ *  the letters (null until it is ready, or when the font cannot be changed). */
+function tashkeelFamily(fontFamily: string, color: string | undefined, distance: number): Promise<string | null> {
+  const family = familyName(fontFamily), rgba = color ? hexRgba(color) ?? undefined : undefined;
+  if (!rgba && !distance) return Promise.resolve(null);
+  const hex = rgba ? rgba.map((v) => v.toString(16).padStart(2, '0')).join('') : '';
+  const name = `${family} tashkeel${hex ? ` ${hex}` : ''}${distance ? ` d${String(distance).replace('-', 'm').replace('.', '_')}` : ''}`;
   // no @font-face yet (the font stylesheet is still loading): try again next time instead of remembering "no"
-  if (!cache.has(key)) cache.set(key, build(family, hex, rgba).then((name) => { if (!name) cache.delete(key); return name; }));
-  return cache.get(key)!;
+  if (!cache.has(name)) cache.set(name, build(family, name, rgba, distance).then((n) => { if (!n) cache.delete(name); return n; }));
+  return cache.get(name)!;
 }
 
-export function useTashkeelFamily(fontFamily: string, color: string | undefined): string | null {
+export function useTashkeelFamily(fontFamily: string, color: string | undefined, distance = 0): string | null {
   const [ready, setReady] = useState<{ key: string; name: string | null } | null>(null);
-  const key = color ? `${fontFamily}|${color}` : '';
+  const key = color || distance ? `${fontFamily}|${color ?? ''}|${distance}` : '';
   useEffect(() => {
     if (!key) return;
     let live = true;
-    tashkeelFamily(fontFamily, color!).then((name) => { if (live) setReady({ key, name }); });
+    tashkeelFamily(fontFamily, color, distance).then((name) => { if (live) setReady({ key, name }); });
     return () => { live = false; };
-  }, [key, fontFamily, color]);
-  return ready && ready.key === key ? ready.name : null;
+  }, [key, fontFamily, color, distance]);
+  if (!key || !ready) return null;
+  // while a new look builds (dragging the distance slider), keep the last one of the same font instead of flashing the plain font
+  return ready.key === key || ready.key.startsWith(`${fontFamily}|`) ? ready.name : null;
 }

@@ -21,6 +21,7 @@ import { slidesOf } from '@/lib/editor/carousel';
 import { HOSTED } from '@/lib/hosted/mode';
 import { useQA } from '@/lib/editor/qa';
 import { QAList } from './QAList';
+import { InstagramPublish } from './InstagramPublish';
 import { carryText, isUntouched } from '@/lib/editor/carryText';
 import { postsNewestFirst } from '@/lib/editor/postOrder';
 import { useQuotesStore, QuoteItem, QuoteStatus, ScholarInfo } from '@/lib/editor/quotes';
@@ -506,6 +507,8 @@ export const RenderPanel: React.FC = () => {
               </p>
             </div>
           )}
+
+          {!HOSTED && <InstagramPublish />}
 
           {lastDataUrl && (
             <div className="bg-white rounded-md border border-[var(--studio-border)] p-3">

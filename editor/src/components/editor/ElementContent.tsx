@@ -132,8 +132,10 @@ const TextContent: React.FC<{
   const [fitted, setFitted] = useState<number | null>(null);
   const [fontsTick, setFontsTick] = useState(0);
   const isLabel = el.type === 'label' || el.type === 'footer' || el.type === 'counter';
-  // tashkeel colour = the same font with a colour table for its mark glyphs (see tashkeelFont.ts); until it is built the plain font shows
-  const tashkeelFamily = useTashkeelFamily(el.fontFamily, el.tashkeelColor && !el.hideTashkeel ? markerColor(el.tashkeelColor, sourcePalette) : undefined);
+  // tashkeel colour / distance = the same font with a colour table for its mark glyphs and moved mark anchors (see
+  // tashkeelFont.ts); until it is built the plain font shows
+  const tashkeelFamily = useTashkeelFamily(el.fontFamily, el.tashkeelColor && !el.hideTashkeel ? markerColor(el.tashkeelColor, sourcePalette) : undefined,
+    el.hideTashkeel ? 0 : el.tashkeelDistance ?? 0);
 
   // Re-measure when web fonts finish loading (metrics change once the real font arrives).
   useEffect(() => {

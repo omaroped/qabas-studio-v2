@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO, botPage, KINDS, KIND_STYLE, contentFor, render, nextStyle, agent } from './telegram-core.mjs';
-import { askAgent, exportOpen, openPostId } from './telegram-agent.mjs';
+import { askAgent, exportOpen, openPostId, EXPORTS } from './telegram-agent.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PREFS = path.join(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'), 'telegram.json');
@@ -137,7 +137,8 @@ const HELP_AI = `اكتب ما تريد كما تكلّم المصمّم، مث�
 
 /new — محادثة جديدة ومنشور جديد
 /quick — الطريقة السريعة بلا ذكاء اصطناعي (أرسل البيت فقط)
-/ai — العودة إلى المصمّم الذكي`;
+/ai — العودة إلى المصمّم الذكي
+/publish — نشر المنشور المفتوح على إنستغرام (بعد تأكيدك)`;
 
 const HELP = `الطريقة السريعة (/ai للعودة إلى المصمّم الذكي)
 أرسل بيتًا وسأرسل لك التصميم جاهزًا.
@@ -150,7 +151,8 @@ const HELP = `الطريقة السريعة (/ai للعودة إلى المصم�
 
 النمط: اكتبه في السطر الأول (مثل: ليلي) أو اختر نمطًا دائمًا بـ /style
 /styles — قائمة الأنماط
-/style ليلي — النمط الافتراضي`;
+/style ليلي — النمط الافتراضي
+/publish — نشر آخر تصميم على إنستغرام (بعد تأكيدك)`;
 
 // The studio's hands live in an open editor page. The bot always opens its OWN hidden page (Chrome via
 // Playwright): a tab you left in the background, or a sleeping laptop tab, can be frozen by the browser and
@@ -282,11 +284,52 @@ async function aiTurn(chat, text) {
   return sendOriginals(chat, ex.files);
 }
 
+// ── /publish: the open post (or its carousel) to Instagram, only after Omar taps "Yes, publish" ──
+const publishing = new Map(); // chat → { stage: 'caption' | 'confirm', caption }
+const PUBLISH_BUTTONS = kb([[{ text: '✅ نعم، انشر', callback_data: 'ig:yes' }, { text: 'إلغاء', callback_data: 'ig:no' }]]);
+
+async function instagramStatus() {
+  try { return await (await fetch(`${STUDIO}/api/instagram`)).json(); }
+  catch (e) { console.error('Instagram status check failed:', e.message); return { configured: false, error: 'The studio is not running on the laptop.' }; }
+}
+
+async function askPublish(chat, caption) {
+  const st = await instagramStatus();
+  if (!st.configured) { publishing.delete(chat); return say(chat, st.error || 'Instagram is not connected yet. Follow docs/instagram-setup.md on the laptop to add your own token, then restart the studio.'); }
+  if (st.error) { publishing.delete(chat); return say(chat, `Instagram: ${st.error}`); }
+  publishing.set(chat, { stage: 'confirm', caption });
+  return tg('sendMessage', { chat_id: chat, text: `سيُنشر آخر تصميم علنًا على @${st.username} الآن (لا يُحذف إلا من تطبيق إنستغرام).\n\nالنص المرافق:\n${caption || '— بلا نص —'}`, reply_markup: PUBLISH_BUTTONS });
+}
+
+async function doPublish(chat) {
+  const job = publishing.get(chat);
+  publishing.delete(chat);
+  if (job?.stage !== 'confirm') return say(chat, 'أرسل /publish من جديد.');
+  if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب.');
+  const p = prefs[chat] ?? {}, want = modeOf(chat) === 'ai' ? p.postId : sessions.get(chat)?.post?.id ?? p.postId;
+  if (want) {
+    try { if ((await openPostId()) !== want) await agent('select_post', { id: want }); }
+    catch (e) { console.error(`Could not reopen post ${want} before publishing:`, e.message); return say(chat, 'لم أجد المنشور في الاستوديو. اصنعه من جديد ثم /publish.'); }
+  }
+  const note = await say(chat, '⏳ يصدّر وينشر على إنستغرام… (نحو دقيقة)');
+  const ex = await exportOpen();
+  if (!ex.ok) return say(chat, `لم يُنشر شيء: فحص الجودة أوقف التصدير:\n• ${ex.issues.join('\n• ')}`);
+  const files = ex.files.map((f) => path.relative(EXPORTS, f).split(path.sep).join('/'));
+  const r = await fetch(`${STUDIO}/api/instagram`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ files, caption: job.caption, confirm: true }) });
+  const out = await r.json().catch((e) => { console.error('Instagram reply was not JSON:', e.message); return { ok: false, error: `HTTP ${r.status}` }; });
+  await tg('deleteMessage', { chat_id: chat, message_id: note.message_id }).catch((e) => console.warn('removing the progress note:', e.message));
+  if (!out.ok) return say(chat, `❌ لم يُنشر: ${out.error}`);
+  console.log(`Published to Instagram from Telegram: ${out.permalink ?? out.mediaId}`);
+  return say(chat, `✅ نُشر على إنستغرام${files.length > 1 ? ` (${files.length} شرائح)` : ''}:\n${out.permalink ?? out.mediaId}`);
+}
+
 async function onButton(q) {
   const chat = q.message?.chat?.id, user = String(q.from?.id ?? '');
   await tg('answerCallbackQuery', { callback_query_id: q.id }).catch((e) => console.warn('answerCallbackQuery failed:', e.message));
   if (!ALLOWED.has(user) || chat == null) return;
   const sess = sessions.get(chat), data = String(q.data || '');
+  if (data === 'ig:yes') return doPublish(chat);
+  if (data === 'ig:no') { publishing.delete(chat); return say(chat, 'أُلغي النشر.'); }
   if (data.startsWith('ty:') && sess?.pending) { sessions.delete(chat); return make(chat, sess.pending, data.slice(3)); }
   if (!sess?.post) return say(chat, 'أرسل النص من جديد (بدأ البوت من جديد).');
   if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب.');
@@ -311,6 +354,12 @@ async function handle(msg) {
   const text = (msg.text || msg.caption || '').trim();
   if (!ALLOWED.size) return say(chat, `Your Telegram id is ${user}.\nAdd it to .env.local as TELEGRAM_ALLOWED_USER_IDS=${user} and restart the bot.`);
   if (!ALLOWED.has(user)) { console.log(`Ignored a message from Telegram id ${user} (not allowed).`); return say(chat, 'This is a private bot.'); }
+  const pub = /^\/publish\b\s*([\s\S]*)$/.exec(text);
+  if (pub) return pub[1].trim() ? askPublish(chat, pub[1].trim()) : (publishing.set(chat, { stage: 'caption' }), say(chat, 'أرسل النص المرافق للمنشور (أو /nocaption بلا نص، أو /cancel).'));
+  if (publishing.get(chat)?.stage === 'caption' && text && !photoOf(msg)) {
+    if (/^\/cancel\b/.test(text)) { publishing.delete(chat); return say(chat, 'أُلغي النشر.'); }
+    return askPublish(chat, /^\/nocaption\b/.test(text) ? '' : text);
+  }
   const photoId = photoOf(msg);
   if (photoId) {
     if (!(await ensureStudioTab())) return say(chat, 'The studio is not running on the laptop. Start it with npm run studio, then send the photo again.');

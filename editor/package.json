@@ -14,6 +14,7 @@
     "test:carousel": "node scripts/test-carousel.mjs",
     "test:track-b": "node scripts/test-track-b.mjs",
     "test:track-c": "node scripts/test-track-c.mjs",
+    "test:tashkeel-distance": "node scripts/test-tashkeel-distance.mjs",
     "test:track-a": "node scripts/test-track-a.mjs",
     "test:fixes": "node scripts/test-fixes.mjs",
     "test:canvas": "node scripts/test-canvas.mjs",
@@ -25,7 +26,8 @@
     "typecheck": "tsc --noEmit --incremental false",
     "test:upgrade": "node scripts/upgrade-test.mjs",
     "test:turath": "node scripts/turath-test.mjs",
-    "test:series": "node scripts/test-series.mjs"
+    "test:series": "node scripts/test-series.mjs",
+    "test:instagram": "node scripts/test-instagram.mjs"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "^1.1.11",
@@ -40,27 +42,28 @@
     "@radix-ui/react-tooltip": "^1.2.7",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "fontkit": "^2.0.4",
+    "html-to-image": "^1.11.13",
     "lucide-react": "^0.525.0",
     "next": "^16.1.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "sharp": "^0.35.4",
     "tailwind-merge": "^3.3.1",
     "tailwindcss-animate": "^1.0.7",
-    "html-to-image": "^1.11.13",
     "uuid": "^11.1.0",
-    "zustand": "^5.0.6",
-    "fontkit": "^2.0.4"
+    "zustand": "^5.0.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "^16.1.1",
+    "playwright": "1.56.1",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.5",
-    "typescript": "^5",
-    "@types/node": "^22",
-    "playwright": "1.56.1"
+    "typescript": "^5"
   }
 }

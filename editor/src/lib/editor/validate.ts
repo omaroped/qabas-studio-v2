@@ -29,7 +29,7 @@ export function validatePost(value: unknown, id?: string): asserts value is Post
     if (TEXT.has(String(el.type)) && (typeof el.text !== 'string' || typeof el.fontFamily !== 'string' || !finite(el.fontSize))) throw new Error(`Element ${el.id}: invalid text settings.`);
     // Track C: optional name, tashkeel colour, outline/shadow colours are text; arc is degrees
     for (const key of ['name', 'tashkeelColor', 'strokeColor', 'shadowColor']) if (el[key] !== undefined && typeof el[key] !== 'string') throw new Error(`Element ${el.id}: ${key} must be text.`);
-    for (const key of ['strokeWidth', 'shadowBlur', 'shadowX', 'shadowY', 'arc']) if (el[key] !== undefined && !finite(el[key])) throw new Error(`Element ${el.id}: ${key} must be a number.`);
+    for (const key of ['strokeWidth', 'shadowBlur', 'shadowX', 'shadowY', 'arc', 'tashkeelDistance']) if (el[key] !== undefined && !finite(el[key])) throw new Error(`Element ${el.id}: ${key} must be a number.`);
     if (el.textWrap !== undefined && !['balance', 'pretty', 'wrap'].includes(String(el.textWrap))) throw new Error(`Element ${el.id}: textWrap is balance, pretty or wrap.`);
     if (el.kashida !== undefined && typeof el.kashida !== 'boolean') throw new Error(`Element ${el.id}: kashida is true or false.`);
     if (el.type === 'image' && typeof el.src !== 'string') throw new Error(`Element ${el.id}: invalid image source.`);

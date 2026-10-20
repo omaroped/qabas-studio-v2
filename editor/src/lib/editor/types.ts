@@ -91,6 +91,7 @@ export interface TextElement extends BaseElement {
   hideTashkeel?: boolean;    // show the text without tashkeel (the saved text keeps it)
   shadow?: boolean;          // soft dark glow under the letters (for text over photos)
   tashkeelColor?: string;    // harakat, tanwin, shadda, sukun in their own colour (palette key or #hex); letters keep `color`
+  tashkeelDistance?: number; // tashkeel moved further from the letters, in % of the font size (negative = closer); above go up, below go down
   strokeWidth?: number;      // outline around the letters, px at 1080 (0 / unset = none)
   strokeColor?: string;      // outline colour (palette key or #hex)
   shadowBlur?: number;       // custom shadow: blur, px at 1080 (any of the four set = custom shadow, replaces `shadow`)
