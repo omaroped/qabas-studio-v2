@@ -27,7 +27,8 @@
     "test:upgrade": "node scripts/upgrade-test.mjs",
     "test:turath": "node scripts/turath-test.mjs",
     "test:series": "node scripts/test-series.mjs",
-    "test:instagram": "node scripts/test-instagram.mjs"
+    "test:instagram": "node scripts/test-instagram.mjs",
+    "test:telegram-publish": "node scripts/test-telegram-publish.mjs"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "^1.1.11",

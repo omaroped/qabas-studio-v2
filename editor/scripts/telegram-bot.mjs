@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeFromText, parseMessage, studioConnected, STYLES, STYLE_ALIASES, STUDIO, botPage, KINDS, KIND_STYLE, contentFor, render, nextStyle, agent } from './telegram-core.mjs';
 import { askAgent, exportOpen, openPostId, EXPORTS } from './telegram-agent.mjs';
+import { publishTarget, openForPublish } from './telegram-publish.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PREFS = path.join(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'), 'telegram.json');
@@ -200,6 +201,7 @@ const wordKeyboard = (words, sel) => kb([
 ]);
 
 async function deliver(chat, r, sess) {
+  if (r.postId) sess.studioId = r.postId; // the studio's own id for this design: what /publish sends
   if (!r.ok) return say(chat, `لم أصدّر الصورة — ${r.postId ? 'المنشور محفوظ في الاستوديو لتعدّله' : 'لم يُصنع منشور'}:\n• ${r.issues.join('\n• ')}`);
   return sendFile(chat, r.file, `${styleName(r.style)} · ${KINDS[sess.kind] ?? ''}${sess.m.poet ? ' · ' + sess.m.poet : ''}`, POST_BUTTONS);
 }
@@ -297,7 +299,9 @@ async function askPublish(chat, caption) {
   const st = await instagramStatus();
   if (!st.configured) { publishing.delete(chat); return say(chat, st.error || 'Instagram is not connected yet. Follow docs/instagram-setup.md on the laptop to add your own token, then restart the studio.'); }
   if (st.error) { publishing.delete(chat); return say(chat, `Instagram: ${st.error}`); }
-  publishing.set(chat, { stage: 'confirm', caption });
+  const postId = publishTarget(modeOf(chat), sessions.get(chat), prefs[chat]);
+  if (!postId) { publishing.delete(chat); return say(chat, 'لا يوجد تصميم لنشره بعد. أرسل النص أولًا ثم /publish.'); }
+  publishing.set(chat, { stage: 'confirm', caption, postId }); // fixed now: a design made before "Yes" does not change what is published
   return tg('sendMessage', { chat_id: chat, text: `سيُنشر آخر تصميم علنًا على @${st.username} الآن (لا يُحذف إلا من تطبيق إنستغرام).\n\nالنص المرافق:\n${caption || '— بلا نص —'}`, reply_markup: PUBLISH_BUTTONS });
 }
 
@@ -306,13 +310,12 @@ async function doPublish(chat) {
   publishing.delete(chat);
   if (job?.stage !== 'confirm') return say(chat, 'أرسل /publish من جديد.');
   if (!(await ensureStudioTab())) return say(chat, 'الاستوديو لا يعمل على الحاسوب.');
-  const p = prefs[chat] ?? {}, want = modeOf(chat) === 'ai' ? p.postId : sessions.get(chat)?.post?.id ?? p.postId;
-  if (want) {
-    try { if ((await openPostId()) !== want) await agent('select_post', { id: want }); }
-    catch (e) { console.error(`Could not reopen post ${want} before publishing:`, e.message); return say(chat, 'لم أجد المنشور في الاستوديو. اصنعه من جديد ثم /publish.'); }
-  }
+  const select = (id) => agent('select_post', { id });
+  const opened = await openForPublish(job.postId, { openPostId, select });
+  if (!opened.ok) return say(chat, 'لم أجد هذا التصميم في الاستوديو، فلم يُنشر شيء. اصنعه من جديد ثم /publish.');
   const note = await say(chat, '⏳ يصدّر وينشر على إنستغرام… (نحو دقيقة)');
   const ex = await exportOpen();
+  if (ex.postId !== job.postId) { console.error(`Publish stopped: post ${ex.postId} was open, not ${job.postId}`); return say(chat, 'تغيّر المنشور المفتوح أثناء التصدير، فلم يُنشر شيء. أرسل /publish من جديد.'); }
   if (!ex.ok) return say(chat, `لم يُنشر شيء: فحص الجودة أوقف التصدير:\n• ${ex.issues.join('\n• ')}`);
   const files = ex.files.map((f) => path.relative(EXPORTS, f).split(path.sep).join('/'));
   const r = await fetch(`${STUDIO}/api/instagram`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ files, caption: job.caption, confirm: true }) });
