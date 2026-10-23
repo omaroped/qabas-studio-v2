@@ -1,5 +1,6 @@
 import { HOSTED } from '@/lib/hosted/mode';
 import { account, instagramConfigured, publish } from '@/lib/server/instagram';
+import { localRequestAllowed } from '@/lib/localHost';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,11 +11,9 @@ export const dynamic = 'force-dynamic';
 
 /** Only the studio page itself (or a local script, which sends no Origin) may call this: a website open in the same
  *  browser must not be able to publish through localhost. JSON is required, which a foreign page cannot send without
- *  a CORS preflight this route never answers. */
+ *  a CORS preflight this route never answers. The Host must be a local name too (DNS rebinding). */
 function sameOrigin(req: Request): boolean {
-  const origin = req.headers.get('origin');
-  if (!origin) return true;
-  try { return new URL(origin).host === req.headers.get('host'); } catch (e) { console.warn('instagram: bad Origin header', e); return false; }
+  return localRequestAllowed(req.headers.get('host'), req.headers.get('origin'), req.headers.get('sec-fetch-site'));
 }
 
 export async function GET() {

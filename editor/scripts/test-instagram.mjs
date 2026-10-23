@@ -81,6 +81,21 @@ const noConfirm = await api({ files: [square], caption: 'x' });
 check('Without confirm: true nothing is published (400)', noConfirm.status === 400 && fake.calls.length === before, noConfirm.text);
 const foreign = await api({ files: [square], caption: 'x', confirm: true }, { Origin: 'https://evil.example' });
 check('A page from another site cannot publish (403)', foreign.status === 403 && fake.calls.length === before, foreign.text);
+// DNS rebinding: a website points its own name at 127.0.0.1, so Host and Origin match each other but are not local.
+// fetch() cannot set Host, so these go out through http.request.
+const raw = (pathName, method, headers, body = '') => new Promise((ok, fail) => {
+  const u = new URL(STUDIO_URL);
+  const req = http.request({ host: u.hostname, port: u.port, path: pathName, method, headers }, (res) => { let t = ''; res.on('data', (c) => (t += c)); res.on('end', () => ok({ status: res.statusCode, text: t })); });
+  req.on('error', fail); req.end(body);
+});
+const evilHost = `evil.example:${new URL(STUDIO_URL).port}`;
+const rebound = await raw('/api/instagram', 'POST', { Host: evilHost, Origin: `http://${evilHost}`, 'Content-Type': 'application/json' }, JSON.stringify({ files: [square], caption: 'x', confirm: true }));
+check('DNS rebinding: a foreign Host name cannot publish (403)', rebound.status === 403 && fake.calls.length === before, `${rebound.status} ${rebound.text.slice(0, 80)}`);
+const reboundRead = await raw('/api/posts', 'GET', { Host: evilHost });
+check('DNS rebinding: a foreign Host name cannot read other API routes either (403)', reboundRead.status === 403, String(reboundRead.status));
+const localRaw = await raw('/api/instagram', 'GET', { Host: new URL(STUDIO_URL).host });
+const localNamed = await raw('/api/instagram', 'GET', { Host: `127.0.0.1:${new URL(STUDIO_URL).port}`, Origin: `http://127.0.0.1:${new URL(STUDIO_URL).port}` });
+check('The studio itself (localhost / 127.0.0.1) still reaches its API', localRaw.status === 200 && localNamed.status === 200, `${localRaw.status} ${localNamed.status}`);
 const plain = await fetch(`${STUDIO_URL}/api/instagram`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ files: [square], confirm: true }) });
 check('A form-style post (not JSON) is refused (403)', plain.status === 403 && fake.calls.length === before, String(plain.status));
 const escape = await api({ files: ['../posts/anything.png'], confirm: true });
