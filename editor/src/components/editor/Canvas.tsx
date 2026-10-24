@@ -17,6 +17,7 @@ import { Gap } from '@/lib/editor/gaps';
 import { elementsInMarquee, pointInElement, Marquee } from '@/lib/editor/marquee';
 import { selectedIds } from '@/lib/editor/store';
 import { MeasureLayer } from './MeasureLayer';
+import { CommentLayer } from './CommentLayer';
 import { CarouselStrip, STRIP_HEIGHT } from './CarouselStrip';
 import { SelectionOverlay, scaledContent } from './SelectionHandles';
 
@@ -31,7 +32,7 @@ const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // a pointer-down on the paper or the grey workspace around it (not on an element)
 // Empty = not on an element, and really inside the workspace: React also bubbles events from portals
 // (the text style toolbar, menus) through here, and those are not empty space.
-const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !t.closest('[data-carousel-strip]') && !!t.closest('.studio-canvas-workspace');
+const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !t.closest('[data-carousel-strip]') && !t.closest('[data-comments]') && !!t.closest('.studio-canvas-workspace');
 const NO_ELEMENTS: AnyElement[] = [];
 
 /** The guides shown during a drag live in their own little store: a drag frame re-renders only GuideLayer, not the canvas. */
@@ -461,6 +462,7 @@ export const Canvas: React.FC = () => {
               <div data-testid="marquee" className="absolute border border-sky-500 bg-sky-500/10"
                 style={{ left: `${Math.min(marquee.x0, marquee.x1)}%`, top: `${Math.min(marquee.y0, marquee.y1)}%`, width: `${Math.abs(marquee.x1 - marquee.x0)}%`, height: `${Math.abs(marquee.y1 - marquee.y0)}%`, borderWidth: 'calc(1px * var(--ui))' }} />
             )}
+            <CommentLayer canvasW={nativeW} canvasH={nativeH} />
           </div>
         </div>
 

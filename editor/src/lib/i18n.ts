@@ -423,6 +423,27 @@ const AR: Record<string, string> = {
   'Space above': 'المسافة فوقه',
   'Take the stack apart': 'فكّ العمود',
   'Stack these (they push each other down when a text grows)': 'اجعلها عمودًا (يدفع بعضها بعضًا عندما يطول النص)',
+  // comments
+  'Comments': 'التعليقات',
+  'Comment': 'تعليق',
+  'Comment {n}': 'التعليق {n}',
+  'Comment (C): click the post to pin a note': 'تعليق (C): انقر على المنشور لتثبيت ملاحظة',
+  'Comment tool: click the post to pin a note (Esc leaves it)': 'أداة التعليق: انقر على المنشور لتثبيت ملاحظة (Esc للخروج)',
+  'Notes on this post. They are never exported.': 'ملاحظات على هذا المنشور، ولا تظهر في التصدير أبدًا.',
+  'Add a comment (C)': 'أضف تعليقًا (C)',
+  'Click the post to add a note (Esc to stop)': 'انقر على المنشور لإضافة ملاحظة (Esc للإيقاف)',
+  'Show pins': 'إظهار الدبابيس',
+  'Hide pins': 'إخفاء الدبابيس',
+  'Open': 'مفتوحة',
+  'Resolved': 'محلولة',
+  'No open comments. Press C, then click the post to add one.': 'لا توجد تعليقات مفتوحة. اضغط C ثم انقر على المنشور لإضافة تعليق.',
+  'No resolved comments.': 'لا توجد تعليقات محلولة.',
+  '{n} replies': 'الردود: {n}',
+  'Write a note…': 'اكتب ملاحظة…',
+  'Reply…': 'اكتب ردًا…',
+  'Reply': 'رد',
+  'Resolve': 'تم الحل',
+  'Reopen': 'أعد فتحه',
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {

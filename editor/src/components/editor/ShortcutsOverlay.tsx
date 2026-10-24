@@ -24,6 +24,7 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
       { keys: 'Alt + point', label: 'Hold Alt on a selected element and point at another to see the distances' },
       { keys: 'Ctrl + K', label: 'Find anything: post, style, format, panel, action' },
       { keys: 'PageUp / PageDown', label: 'Previous / next post' },
+      { keys: 'C', label: 'Comment tool: click the post to pin a note (Esc leaves it)' },
       { keys: 'Ctrl + click', label: 'Select the element underneath (background panels, frames)' },
       { keys: 'Drag a handle', label: 'Resize the box (Shift on a corner scales the text with it)' },
       { keys: 'Drag the top knob', label: 'Rotate (Shift = 15° steps)' },
