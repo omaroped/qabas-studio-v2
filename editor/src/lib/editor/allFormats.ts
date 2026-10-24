@@ -73,6 +73,7 @@ export async function makeAllFormats(): Promise<FormatResult[]> {
         const c: Post = { ...JSON.parse(JSON.stringify(p)), title: `${p.title} · ${word}`, createdAt: Date.now() };
         c.elements = c.elements.map((e) => ({ ...e, id: uid() }));
         if (setId) c.carousel = { id: setId, index: i }; else delete c.carousel;
+        delete c.comments; // notes stay on the original
         return c;
       });
       S().importPosts(copies); // opens the first copy; fresh post ids

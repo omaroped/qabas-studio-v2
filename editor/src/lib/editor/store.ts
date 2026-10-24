@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { HOSTED } from '../hosted/mode';
 import { FONT_ALIASES } from '../hosted/assets';
 import { persist } from 'zustand/middleware';
-import { AnyElement, Post, PostFormat, Palette, TextureConfig, FORMAT_DIMENSIONS, StackAnchor } from './types';
+import { AnyElement, Post, PostComment, PostFormat, Palette, TextureConfig, FORMAT_DIMENSIONS, StackAnchor } from './types';
 import { styleById, STYLE_PRESETS } from '../styles/presets';
 import { textureById } from '../styles/textures';
 import { carryText } from './carryText';
@@ -25,7 +25,7 @@ import { applyTypeScale } from './typeScale';
 import { flipElements, setOpacity } from './flip';
 import { makeStack, unstack, dropEmptyStacks, autoStackIds, stackMates } from './stack';
 
-export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions' | 'template';
+export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions' | 'template' | 'comments';
 export type ZoomMode = 'fit' | '50' | '100';
 
 interface EditorState {
@@ -144,6 +144,8 @@ interface EditorState {
   setStackAnchor: (stackId: string, anchor: StackAnchor) => void;
   /** Positions found by measuring the canvas: not an undo step (undo brings back the change that caused them). */
   applyStackLayout: (postId: string, moves: Record<string, { y: number; height: number }>) => void;
+  /** Comments (lib/editor/comments.ts): the open post's new comment list as one undo step; `fn` returns null for no change. */
+  editComments: (fn: (post: Post) => PostComment[] | null) => boolean;
 
   undo: () => void;
   redo: () => void;
@@ -331,6 +333,7 @@ export const useEditorStore = create<EditorState>()(
           createdAt: Date.now(), revision: 0,
         };
         delete copy.carousel; // a copy is a post of its own, not a second slide at the same place (Add slide makes slides)
+        delete copy.comments; // notes are about the original, not its copy
         // give every element a fresh id so they don't collide
         copy.elements = copy.elements.map((e) => ({ ...e, id: uid() }));
         set((s) => ({ posts: [...s.posts, copy], currentPostId: copy.id, selectedElementId: null, undoStack: { ...s.undoStack, [copy.id]: [] }, redoStack: { ...s.redoStack, [copy.id]: [] } }));
@@ -753,6 +756,13 @@ export const useEditorStore = create<EditorState>()(
       setStackAnchor: (stackId, anchor) => {
         const post = get().currentPost();
         if (post?.stacks?.some((s) => s.id === stackId && s.anchor !== anchor)) commitPost(post, { ...post, stacks: post.stacks.map((s) => (s.id === stackId ? { ...s, anchor } : s)) });
+      },
+      editComments: (fn) => {
+        const post = get().currentPost();
+        const comments = post ? fn(post) : null;
+        if (!post || !comments) return false;
+        commitPost(post, { ...post, comments });
+        return true;
       },
       applyStackLayout: (postId, moves) => set((s) => ({
         posts: s.posts.map((p) => (p.id !== postId ? p : { ...p, elements: p.elements.map((e) => (moves[e.id] ? ({ ...e, ...moves[e.id] } as AnyElement) : e)) })),
