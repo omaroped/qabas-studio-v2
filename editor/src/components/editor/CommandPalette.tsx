@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePalette } from '@/lib/editor/palette';
+import { useFindReplace } from '@/lib/editor/findReplace';
 import { Search, FileText, LayoutTemplate, Frame, PanelLeft, Zap, BookOpen } from 'lucide-react';
 import { useEditorStore, LeftDock } from '@/lib/editor/store';
 import { STYLE_PRESETS, STYLE_AR } from '@/lib/styles/presets';
@@ -60,6 +61,7 @@ export const CommandPalette: React.FC = () => {
       { id: 'a-tashkeel-off', kind: 'action', label: tr('Hide tashkeel on all text'), run: () => S().setAllTashkeel(true) },
       { id: 'a-tashkeel-on', kind: 'action', label: tr('Show tashkeel on all text'), run: () => S().setAllTashkeel(false) },
       { id: 'a-lang', kind: 'action', label: tr('Switch interface language (English / العربية)'), run: () => useLang.getState().setLang(useLang.getState().lang === 'ar' ? 'en' : 'ar') },
+      { id: 'a-find', kind: 'action', label: tr('Find and replace text'), hint: 'Ctrl+H', run: () => useFindReplace.getState().set({ open: true }) },
       { id: 'a-keys', kind: 'action', label: tr('Keyboard shortcuts'), hint: '?', run: () => S().setShowShortcuts(true) },
       { id: 'a-import', kind: 'action', label: tr('Import content'), run: () => { S().setLeftDock('content'); setTimeout(() => click('content-toggle-import'), 50); } },
     ];
