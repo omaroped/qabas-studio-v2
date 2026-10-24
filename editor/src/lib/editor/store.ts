@@ -25,6 +25,7 @@ import { applyTypeScale } from './typeScale';
 import { flipElements, setOpacity } from './flip';
 
 export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions';
+export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'template';
 export type ZoomMode = 'fit' | '50' | '100';
 
 interface EditorState {

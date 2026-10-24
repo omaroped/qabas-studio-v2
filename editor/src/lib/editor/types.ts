@@ -65,6 +65,7 @@ export interface BaseElement {
   locked?: boolean;
   hidden?: boolean;
   name?: string;   // the name shown in Layers (set by double-clicking it there)
+  slot?: string;   // template field name on a text element (verse, poet, source…): a list fills it (lib/editor/templateFields.ts)
 }
 
 export interface TextElement extends BaseElement {

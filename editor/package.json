@@ -17,6 +17,7 @@
     "test:flip": "node scripts/test-flip.mjs",
     "test:paste-measure": "node scripts/test-paste-measure.mjs",
     "test:all-formats": "node scripts/test-all-formats.mjs",
+    "test:template-fields": "node scripts/test-template-fields.mjs",
     "test:track-b": "node scripts/test-track-b.mjs",
     "test:track-c": "node scripts/test-track-c.mjs",
     "test:tashkeel-distance": "node scripts/test-tashkeel-distance.mjs",

@@ -32,6 +32,7 @@ const CommandPalette = dynamic(() => import('./CommandPalette').then((m) => m.Co
 const ContentPanel = dynamic(() => import('./ContentPanel').then((m) => m.ContentPanel));
 const QuotesPanel = dynamic(() => import('./LeftDock').then((m) => m.QuotesPanel));
 const TurathPanel = dynamic(() => import('./TurathPanel').then((m) => m.TurathPanel));
+const TemplatePanel = dynamic(() => import('./TemplatePanel').then((m) => m.TemplatePanel));
 const AssistantPanel = dynamic(() => import('./AssistantPanel').then((m) => m.AssistantPanel));
 
 export const Editor: React.FC = () => {
@@ -106,6 +107,7 @@ export const Editor: React.FC = () => {
               {leftDock === 'content' && <ContentPanel />}
               {leftDock === 'quotes' && <QuotesPanel />}
               {leftDock === 'turath' && <TurathPanel />}
+              {leftDock === 'template' && <TemplatePanel />}
               {leftDock === 'presets' && <PresetsPanel />}
               {leftDock === 'layers' && <LayersPanel />}
               {leftDock === 'render' && <RenderPanel />}

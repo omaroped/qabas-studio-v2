@@ -16,6 +16,7 @@ import { ChevronDown, RotateCcw, Copy, Trash2, ArrowUp, ArrowDown, ChevronsUpDow
 import { useEditorStore } from '@/lib/editor/store';
 import { isFlippable } from '@/lib/editor/flip';
 import { FontPicker } from './FontPicker';
+import { SlotField } from './SlotField';
 import { QAList } from './QAList';
 import { TextEffectsSection, TashkeelColourRows, SubCard, TASHKEEL_RE } from './TextEffectsSection';
 import { styleById, STYLE_PRESETS } from '@/lib/styles/presets';
@@ -331,6 +332,9 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
               </SelectContent>
             </Select>
           </Row>
+          {element.type !== 'image' && element.type !== 'rule' && element.type !== 'dots' && element.type !== 'seal' && (
+            <SlotField key={`${element.id}:${element.slot ?? ""}`} value={element.slot} onCommit={(slot) => g.update({ slot })} />
+          )}
           <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
             <ScrubNumber {...gp(g)} label="X" testId="x-input" value={element.x} onChange={(v) => g.update({ x: v })} step={0.5} suffix="%" />
             <ScrubNumber {...gp(g)} label="Y" testId="y-input" value={element.y} onChange={(v) => g.update({ y: v })} step={0.5} suffix="%" />

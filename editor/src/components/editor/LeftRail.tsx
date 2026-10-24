@@ -6,6 +6,7 @@ import { useEditorStore, LeftDock } from '@/lib/editor/store';
 import { useT, useLang } from '@/lib/i18n';
 import { HOSTED } from '@/lib/hosted/mode';
 import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History } from 'lucide-react';
+import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, Table2 } from 'lucide-react';
 
 const ALL_ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
   { id: 'posts', icon: <FileText className="h-4 w-4" />, label: 'Posts' },
@@ -13,6 +14,7 @@ const ALL_ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
   { id: 'content', icon: <BookOpen className="h-4 w-4" />, label: 'Content' },
   { id: 'quotes', icon: <Quote className="h-4 w-4" />, label: 'Quotes' },
   { id: 'turath', icon: <Library className="h-4 w-4" />, label: 'Find a verse' },
+  { id: 'template', icon: <Table2 className="h-4 w-4" />, label: 'Template fields' },
   { id: 'presets', icon: <Palette className="h-4 w-4" />, label: 'Profile look (presets)' },
   { id: 'layers', icon: <Layers className="h-4 w-4" />, label: 'Layers' },
   { id: 'versions', icon: <History className="h-4 w-4" />, label: 'Versions' },
