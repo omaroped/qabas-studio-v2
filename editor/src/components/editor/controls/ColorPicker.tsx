@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Pipette } from 'lucide-react';
 import { tr } from '@/lib/i18n';
 import { useRecents } from '@/lib/editor/recents';
+import { harmonies } from '@/lib/editor/colorHarmony';
 import { contrastRatio, formatColor, normaliseHex, parseColor, toHex } from './color';
 
 // Colour control: a swatch that opens a small panel (the post's colours, your recent colours, a full picker,
@@ -206,6 +207,23 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({ value, onChange, swatc
               </div>
             ) : <div className="text-[10px] text-neutral-400">{tr('Colours you pick appear here.')}</div>}
           </div>
+          {parsed && value !== 'transparent' && (
+            <div data-testid="color-harmony">
+              <div className="mb-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-neutral-400">{tr('Matching colours')}</div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {harmonies(hex).map((h) => {
+                  const r = against ? contrastRatio(h.hex, against) : null;
+                  return (
+                    <span key={h.id} className="flex flex-col items-center gap-0.5">
+                      <Swatch color={formatColor({ ...parseColor(h.hex)!, a })} onPick={pick} testId="harmony-swatch" />
+                      {r != null && <span data-testid="harmony-pass" data-pass={r >= 4.5 ? 'yes' : 'no'} title={tr('Contrast {r}:1 with the paper', { r: r.toFixed(1) })}
+                        className={`text-[8px] leading-none ${r >= 4.5 ? 'text-emerald-600' : 'text-rose-500'}`}>{r >= 4.5 ? '✓' : '✕'}</span>}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {alpha && (
             <label className="flex items-center gap-2 text-[10px] text-neutral-500">
               <span className="w-12 shrink-0">{tr('Opacity')}</span>
