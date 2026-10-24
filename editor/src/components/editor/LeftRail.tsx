@@ -5,8 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useEditorStore, LeftDock } from '@/lib/editor/store';
 import { useT, useLang } from '@/lib/i18n';
 import { HOSTED } from '@/lib/hosted/mode';
-import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History } from 'lucide-react';
-import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, Table2 } from 'lucide-react';
+import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History, Table2 } from 'lucide-react';
 
 const ALL_ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
   { id: 'posts', icon: <FileText className="h-4 w-4" />, label: 'Posts' },
