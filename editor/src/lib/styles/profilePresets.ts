@@ -99,6 +99,13 @@ export const PROFILE_PRESETS: ProfilePreset[] = [
   },
 ];
 
+/** Put the imported brand kit's look in the list (replaces the previous one), or take it out (null). */
+export function setBrandKitPreset(preset: ProfilePreset | null): void {
+  const at = PROFILE_PRESETS.findIndex((p) => p.id === 'brand-kit');
+  if (at >= 0) PROFILE_PRESETS.splice(at, 1);
+  if (preset) PROFILE_PRESETS.push(preset);
+}
+
 export function presetById(id: string | null | undefined): ProfilePreset | null {
   return PROFILE_PRESETS.find((p) => p.id === id) ?? null;
 }
