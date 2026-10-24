@@ -14,6 +14,7 @@ import { withLook } from '@/lib/styles/look';
 import { useT, useLang, plural } from '@/lib/i18n';
 import { STYLE_AR } from '@/lib/styles/presets';
 import { FORMAT_DIMENSIONS, Post, PostFormat } from '@/lib/editor/types';
+import { AllFormatsCard } from './AllFormatsCard';
 import { makePost } from '@/lib/editor/elements';
 import { StaticCanvas, LazyStaticCanvas } from './StaticCanvas';
 import { BrandKitSection } from './BrandKitSection';
@@ -509,6 +510,8 @@ export const RenderPanel: React.FC = () => {
               </p>
             </div>
           )}
+
+          <AllFormatsCard />
 
           {!HOSTED && <InstagramPublish />}
 
