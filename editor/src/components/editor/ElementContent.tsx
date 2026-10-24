@@ -1,5 +1,6 @@
 'use client';
 
+import { PhotoImg } from '@/lib/editor/imageFilters';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cssFamily } from '@/lib/editor/fonts';
 import { assetUrl } from '@/lib/hosted/assets';
@@ -396,7 +397,7 @@ const ImageContent: React.FC<{ el: ImageElement; canvasW: number; canvasH: numbe
         zIndex: 1,
         filter: el.shadow ? 'drop-shadow(0 16px 24px rgba(0,0,0,0.22))' : undefined,
       }}>
-        <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: el.fit, objectPosition: el.objectPosition, borderRadius: `${radius}px`, filter: el.blur ? `blur(${el.blur * (canvasW / 1080)}px)` : undefined, transform: el.blur ? 'scale(1.06)' : undefined }} crossOrigin="anonymous" />
+        <PhotoImg el={el} src={src} radius={radius} boxAspect={w / h} blurPx={el.blur ? el.blur * (canvasW / 1080) : 0} />
         {!!el.darken && (
           <div data-testid="image-darken" style={{ position: 'absolute', inset: 0, borderRadius: `${radius}px`, background: el.darkenColor || '#0C0E13', opacity: el.darken / 100 }} />
         )}

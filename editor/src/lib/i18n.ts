@@ -108,6 +108,7 @@ const AR: Record<string, string> = {
   'Verse added with its source': 'أُضيف البيت مع مصدره',
   'Photo Library': 'مكتبة الصور', 'Custom Upload': 'رفع صورة مخصصة', 'Search photos...': 'بحث في الصور...',
   'Loading photos...': 'جارٍ تحميل الصور...', 'No photos found': 'لم يتم العثور على صور',
+  'Photo filters': 'مرشحات الصورة', 'Brightness': 'السطوع', 'Contrast': 'التباين', 'Saturation': 'التشبع', 'Warm tint': 'لون دافئ', 'Duotone': 'لونان', 'Shadows colour': 'لون الظلال', 'Highlights colour': 'لون الإضاءة', 'Reset filters': 'إعادة المرشحات', 'Crop': 'اقتصاص', 'Crop left': 'اقتصاص اليسار', 'Crop top': 'اقتصاص الأعلى', 'Crop right': 'اقتصاص اليمين', 'Crop bottom': 'اقتصاص الأسفل', 'Reset crop': 'إلغاء الاقتصاص',
   'Blur': 'تمويه', 'Darken': 'تعتيم', 'Background': 'الخلفية', 'Frame': 'الإطار', 'Brand': 'العلامة', 'Counter label': 'رقم المنشور', 'Place & date': 'المكان والتاريخ', 'Poet': 'الشاعر', 'Theme line': 'سطر الموضوع', 'Seal caption': 'نص الختم',
   'Import': 'استيراد',
   'File': 'ملف',

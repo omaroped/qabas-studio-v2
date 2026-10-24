@@ -32,6 +32,7 @@ import { fileToImageSrc } from '@/lib/editor/imageUpload';
 import { toast } from '@/hooks/use-toast';
 import { ScrubNumber } from './controls/ScrubNumber';
 import { ColorPicker } from './controls/ColorPicker';
+import { ImageFiltersSection } from './ImageFiltersSection';
 import { useElementGesture, Gesture } from './controls/useElementGesture';
 
 // which inspector sections you opened or closed, remembered in this browser
@@ -698,6 +699,7 @@ const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string
           <ScrubNumber {...gp(g)} value={element.darken ?? 0} onChange={(v) => g.update({ darken: v })} step={1} min={0} max={100} suffix="%" />
         </div>
       </Row>
+      <ImageFiltersSection element={element} g={g} paletteSwatches={paletteSwatches} />
       <Row label="Fade mask">
         <Pill on={!!element.fadeMask} onClick={() => g.update({ fadeMask: !element.fadeMask })}>{element.fadeMask ? tr('ON') : tr('OFF')}</Pill>
       </Row>
