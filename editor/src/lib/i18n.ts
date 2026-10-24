@@ -325,6 +325,11 @@ const AR: Record<string, string> = {
   'Saved as 01.png, 02.png… in one folder under data/exports, and downloaded as one zip.': 'تُحفظ ‎01.png و‎02.png… في مجلد واحد داخل data/exports، وتُنزَّل في ملف zip واحد.',
   'The slide did not open. Please export again.': 'لم تُفتح الشريحة. صدّر مرة أخرى.',
   'This post is not part of a carousel.': 'هذا المنشور ليس ضمن مجموعة شرائح.',
+  // all formats
+  'All formats': 'كل المقاسات', 'Make all formats': 'اصنع كل المقاسات', 'Making copies…': 'جارٍ صنع النسخ…', 'ready': 'جاهز',
+  '{n} problems': 'المشكلات: {n}', '{n} warnings': 'التنبيهات: {n}',
+  'Makes a separate checked copy in each other format. Nothing is exported: open a copy and use Export.': 'تصنع نسخة مستقلة مفحوصة في كل مقاس آخر. لا يُصدَّر شيء: افتح نسخة واستخدم «تصدير».',
+  'The copy could not be opened to check it.': 'تعذّر فتح النسخة لفحصها.',
   // typography layer: line breaks, kashida, type scale
   'Line breaks': 'تقسيم الأسطر', 'Balanced': 'متوازن', 'No lone word': 'بلا كلمة يتيمة', 'Plain': 'عادي',
   'Lines of even length': 'أسطر متقاربة الطول', 'Never one word alone on the last line': 'لا تبقى كلمة وحدها في السطر الأخير', "The browser's plain line breaks": 'تقسيم المتصفح العادي',
