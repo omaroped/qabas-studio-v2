@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import { useEditorStore } from './store';
 import { FORMAT_DIMENSIONS, AnyElement } from './types';
 import { postsNewestFirst } from './postOrder';
+import { opacityForKey } from './flip';
 
 /** Text elements can be edited in place (Enter, double-click). */
 export const isTextType = (t: AnyElement['type']) => t !== 'image' && t !== 'rule' && t !== 'dots' && t !== 'seal';
@@ -57,7 +58,12 @@ const KEYMAP: Binding[] = [
   { scope: 'element', test: (e) => mod(e) && !e.altKey && e.key.toLowerCase() === 'c' && !String(window.getSelection() ?? ''), run: (_e, s, _h, id) => s.copyElement(id) }, // selected page text: let the browser copy it
   { scope: 'element', test: (e) => mod(e) && !e.altKey && e.key.toLowerCase() === 'v', run: (_e, s) => s.pasteElement() },
   { scope: 'element', test: (e) => plain(e, 'l'), run: (_e, s, _h, id) => s.toggleLock(id) },
-  { scope: 'element', test: (e) => plain(e, 'h'), run: (_e, s, _h, id) => s.toggleHidden(id) },
+  // Shift+H / Shift+V mirror images and ornaments (never text); must come before plain H (hide)
+  { scope: 'element', test: (e) => e.shiftKey && !mod(e) && !e.altKey && e.code === 'KeyH', run: (_e, s) => s.flipSelected('h') },
+  { scope: 'element', test: (e) => e.shiftKey && !mod(e) && !e.altKey && e.code === 'KeyV', run: (_e, s) => s.flipSelected('v') },
+  // 1..9 = 10%..90% opacity, 0 = 100% (e.code: the digit row, whatever the layout types)
+  { scope: 'element', test: (e) => !e.shiftKey && !mod(e) && !e.altKey && /^Digit[0-9]$/.test(e.code), run: (e, s) => { const o = opacityForKey(e.code.slice(5)); if (o !== null) s.setSelectedOpacity(o); } },
+  { scope: 'element', test: (e) => !e.shiftKey && plain(e, 'h'), run: (_e, s, _h, id) => s.toggleHidden(id) },
   { scope: 'element', test: (e) => plain(e, 'r'), run: (_e, s, _h, id) => s.resetElementPosition(id) },
   { scope: 'element', test: (e) => e.key === 'Enter' && !mod(e) && !e.altKey, run: (_e, s, host, id) => {
     const el = s.currentPost()?.elements.find((x) => x.id === id);

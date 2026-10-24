@@ -12,8 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { ChevronDown, RotateCcw, Copy, Trash2, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, Lock, Unlock, Eye, EyeOff } from 'lucide-react';
+import { ChevronDown, RotateCcw, Copy, Trash2, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, Lock, Unlock, Eye, EyeOff, FlipHorizontal, FlipVertical } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
+import { isFlippable } from '@/lib/editor/flip';
 import { FontPicker } from './FontPicker';
 import { QAList } from './QAList';
 import { TextEffectsSection, TashkeelColourRows, SubCard, TASHKEEL_RE } from './TextEffectsSection';
@@ -268,6 +269,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
   const removeElement = useEditorStore((s) => s.removeElement);
   const duplicateElement = useEditorStore((s) => s.duplicateElement);
   const resetElementPosition = useEditorStore((s) => s.resetElementPosition);
+  const flipSelected = useEditorStore((s) => s.flipSelected);
   const bringToFront = useEditorStore((s) => s.bringToFront);
   const sendToBack = useEditorStore((s) => s.sendToBack);
   const toggleLock = useEditorStore((s) => s.toggleLock);
@@ -342,6 +344,14 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
               <span className="text-[10px] text-[var(--studio-muted)] w-8 text-end">{Math.round(element.opacity * 100)}%</span>
             </div>
           </Row>
+          {isFlippable(element) && (
+            <Row label="Flip">
+              <div className="flex gap-1">
+                <Button variant={element.flipH ? 'default' : 'outline'} size="icon" className="h-7 w-7" data-testid="flip-h" onClick={() => flipSelected('h')} title={tr('Flip horizontal') + ' (Shift+H)'} aria-label={tr('Flip horizontal')} aria-pressed={!!element.flipH}><FlipHorizontal className="h-3.5 w-3.5" /></Button>
+                <Button variant={element.flipV ? 'default' : 'outline'} size="icon" className="h-7 w-7" data-testid="flip-v" onClick={() => flipSelected('v')} title={tr('Flip vertical') + ' (Shift+V)'} aria-label={tr('Flip vertical')} aria-pressed={!!element.flipV}><FlipVertical className="h-3.5 w-3.5" /></Button>
+              </div>
+            </Row>
+          )}
           <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => resetElementPosition(element.id)}>
             <RotateCcw className="h-3 w-3 me-1.5" /> {tr('Reset position')}
           </Button>

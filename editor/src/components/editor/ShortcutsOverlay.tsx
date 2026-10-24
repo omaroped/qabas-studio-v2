@@ -37,6 +37,8 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
       { keys: 'Ctrl/Cmd + C / V', label: 'Copy / paste element' },
       { keys: 'L', label: 'Lock / unlock' },
       { keys: 'H', label: 'Hide / show' },
+      { keys: 'Shift + H / V', label: 'Flip horizontal / vertical (images and ornaments)' },
+      { keys: '1 … 9, 0', label: 'Opacity 10% … 90%, 0 = 100%' },
     ],
   },
   {

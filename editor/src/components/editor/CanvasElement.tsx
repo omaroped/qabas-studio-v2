@@ -13,6 +13,7 @@ import { nearestGaps } from '@/lib/editor/gaps';
 import type { CanvasGuides } from './Canvas';
 import { isTextType } from '@/lib/editor/keymap';
 
+import { elementTransform } from '@/lib/editor/flip';
 const DRAG_START_PX = 4;     // a tap (mouse) never moves the element
 const DRAG_START_TOUCH = 6;  // fingers wobble a little more
 const LONG_PRESS_MS = 500;   // touch and hold = the context menu
@@ -216,7 +217,7 @@ const CanvasElementImpl: React.FC<Props> = ({
     top: `${element.y - element.height / 2}%`,
     width: `${element.width}%`,
     height: `${element.height}%`,
-    transform: `rotate(${element.rotation}deg)`,
+    transform: elementTransform(element),
     opacity: element.opacity,
     zIndex: element.zIndex,
     cursor: editing ? 'text' : (element.locked ? 'default' : 'move'),
