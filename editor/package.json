@@ -36,10 +36,9 @@
     "test:series": "node scripts/test-series.mjs",
     "test:instagram": "node scripts/test-instagram.mjs",
     "test:telegram-publish": "node scripts/test-telegram-publish.mjs",
-    "test:medium": "node scripts/test-medium-fixes.mjs"
+    "test:medium": "node scripts/test-medium-fixes.mjs",
     "test:harmony": "node scripts/test-harmony.mjs",
     "test:brandkit": "node scripts/test-brandkit.mjs",
-    "test:telegram-publish": "node scripts/test-telegram-publish.mjs"
     "test:image-filters": "node scripts/test-image-filters.mjs"
   },
   "dependencies": {
