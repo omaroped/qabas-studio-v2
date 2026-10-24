@@ -41,6 +41,14 @@ const AR: Record<string, string> = {
   'No problems. Ready to export.': 'لا مشكلات. جاهز للتصدير.',
   // rail + panels
   'Posts': 'المنشورات', 'Styles': 'الأنماط', 'Quotes': 'الاقتباسات', 'Profile look (presets)': 'مظهر الحساب (القوالب)', 'Layers': 'الطبقات', 'Render': 'التصدير',
+  // versions (named snapshots)
+  'Versions': 'النسخ المحفوظة', 'Save version': 'حفظ نسخة', 'Restore': 'استرجاع', 'Restore this version': 'استرجاع هذه النسخة', 'Remove this version': 'إزالة هذه النسخة', 'Sure?': 'متأكد؟',
+  'Name (optional)': 'الاسم (اختياري)', 'Version name': 'اسم النسخة', 'Version {time}': 'نسخة {time}', 'Version saved': 'حُفظت النسخة',
+  'Saves this post as it is now': 'يحفظ هذا المنشور كما هو الآن', 'Saves every slide of this carousel set': 'يحفظ كل شرائح هذه المجموعة',
+  'No saved versions yet. Save one before a big change.': 'لا نسخ محفوظة بعد. احفظ نسخة قبل أي تغيير كبير.',
+  'The newest {n} versions are kept.': 'تُحفظ أحدث {n} نسخة.', 'Restored "{name}"': 'تم استرجاع «{name}»', 'Ctrl+Z undoes it': 'Ctrl+Z يتراجع عنه',
+  '{n} slide(s)': 'الشرائح: {n}', '{n} slide(s) restored — Ctrl+Z undoes it': 'شرائح مستعادة: {n} — Ctrl+Z يتراجع عنه',
+  'Could not load versions': 'تعذّر تحميل النسخ', 'Could not save the version': 'تعذّر حفظ النسخة', 'Could not restore the version': 'تعذّر استرجاع النسخة', 'Could not remove the version': 'تعذّر إزالة النسخة',
   'New': 'جديد', '{n} document(s)': 'عدد المنشورات: {n}', 'Duplicate post': 'تكرار المنشور', 'Delete post': 'حذف المنشور',
   'No posts yet. Click "New" to start.': 'لا منشورات بعد. اضغط «جديد» للبدء.',
   '{n} reference-inspired presets': '{n} نمطًا مستوحى من المراجع', 'ref': 'مرجع',

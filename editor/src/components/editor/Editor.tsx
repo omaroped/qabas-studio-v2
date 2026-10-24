@@ -9,6 +9,7 @@ import { useAssistant } from '@/lib/editor/assistant';
 import { LeftRail } from './LeftRail';
 import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
+import { VersionsPanel } from './VersionsPanel';
 import { usePalette } from '@/lib/editor/palette';
 import { TopBar } from './TopBar';
 import { Canvas } from './Canvas';
@@ -107,6 +108,7 @@ export const Editor: React.FC = () => {
               {leftDock === 'presets' && <PresetsPanel />}
               {leftDock === 'layers' && <LayersPanel />}
               {leftDock === 'render' && <RenderPanel />}
+              {leftDock === 'versions' && <VersionsPanel />}
             </aside>
           )}
           <Canvas />
