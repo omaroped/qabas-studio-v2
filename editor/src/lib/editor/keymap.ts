@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import { useEditorStore } from './store';
 import { FORMAT_DIMENSIONS, AnyElement } from './types';
 import { postsNewestFirst } from './postOrder';
+import { pasteReplaceElement } from './pasteReplace';
 
 /** Text elements can be edited in place (Enter, double-click). */
 export const isTextType = (t: AnyElement['type']) => t !== 'image' && t !== 'rule' && t !== 'dots' && t !== 'seal';
@@ -55,7 +56,8 @@ const KEYMAP: Binding[] = [
   { scope: 'element', test: (e) => !mod(e) && (e.key === 'Delete' || e.key === 'Backspace'), run: (_e, s, _h, id) => s.removeElement(id) },
   { scope: 'element', test: (e) => mod(e) && !e.altKey && e.key.toLowerCase() === 'd', run: (_e, s, _h, id) => s.duplicateElement(id) },
   { scope: 'element', test: (e) => mod(e) && !e.altKey && e.key.toLowerCase() === 'c' && !String(window.getSelection() ?? ''), run: (_e, s, _h, id) => s.copyElement(id) }, // selected page text: let the browser copy it
-  { scope: 'element', test: (e) => mod(e) && !e.altKey && e.key.toLowerCase() === 'v', run: (_e, s) => s.pasteElement() },
+  { scope: 'element', test: (e) => mod(e) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'v', run: () => { pasteReplaceElement(); } }, // paste over the selection, keeping its box and layer
+  { scope: 'element', test: (e) => mod(e) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'v', run: (_e, s) => s.pasteElement() },
   { scope: 'element', test: (e) => plain(e, 'l'), run: (_e, s, _h, id) => s.toggleLock(id) },
   { scope: 'element', test: (e) => plain(e, 'h'), run: (_e, s, _h, id) => s.toggleHidden(id) },
   { scope: 'element', test: (e) => plain(e, 'r'), run: (_e, s, _h, id) => s.resetElementPosition(id) },

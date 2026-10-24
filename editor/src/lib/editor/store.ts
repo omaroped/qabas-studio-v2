@@ -812,7 +812,7 @@ function commitSet(slides: Post[], setId: string, open: string | null) {
   });
 }
 /** Replace the open post's elements as ONE undo step (nothing happens when nothing changed). */
-function commitElements(post: Post, elements: AnyElement[]) {
+export function commitElements(post: Post, elements: AnyElement[]) {
   if (elements.every((e, i) => e === post.elements[i])) return;
   const prev = snapshot(post), next = { ...post, elements };
   useEditorStore.setState((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));

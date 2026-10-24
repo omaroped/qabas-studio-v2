@@ -15,6 +15,7 @@ import { useCanvasZoom, gesture, useGestureEnd, beginGesture, endGesture, hideAn
 import { Gap } from '@/lib/editor/gaps';
 import { elementsInMarquee, pointInElement, Marquee } from '@/lib/editor/marquee';
 import { selectedIds } from '@/lib/editor/store';
+import { MeasureLayer } from './MeasureLayer';
 import { CarouselStrip, STRIP_HEIGHT } from './CarouselStrip';
 import { SelectionOverlay, scaledContent } from './SelectionHandles';
 
@@ -432,6 +433,7 @@ export const Canvas: React.FC = () => {
             <SelectionOverlay canvasW={nativeW} canvasH={nativeH} displayW={displayW} displayH={displayH} editingId={editingId}
               safeSidePct={safeSidePct} onGuides={setGuides} />
             <GuideLayer />
+            <MeasureLayer canvasW={nativeW} canvasH={nativeH} />
             {/* Box-select rectangle */}
             {marquee && (
               <div data-testid="marquee" className="absolute border border-sky-500 bg-sky-500/10"

@@ -20,6 +20,7 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
     items: [
       { keys: 'Drag', label: 'Move element (snaps to centre, edges, other elements)' },
       { keys: 'Alt + drag', label: 'Move / resize without snapping' },
+      { keys: 'Alt + point', label: 'Hold Alt on a selected element and point at another to see the distances' },
       { keys: 'Ctrl + K', label: 'Find anything: post, style, format, panel, action' },
       { keys: 'PageUp / PageDown', label: 'Previous / next post' },
       { keys: 'Ctrl + click', label: 'Select the element underneath (background panels, frames)' },
@@ -35,6 +36,7 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
     items: [
       { keys: 'Ctrl/Cmd + D', label: 'Duplicate element' },
       { keys: 'Ctrl/Cmd + C / V', label: 'Copy / paste element' },
+      { keys: 'Ctrl/Cmd + Shift + V', label: 'Paste over the selected element (keeps its box and layer)' },
       { keys: 'L', label: 'Lock / unlock' },
       { keys: 'H', label: 'Hide / show' },
     ],
