@@ -22,7 +22,7 @@ import { withTurathVerse } from './turathVerse';
 import { slidesOf, numberSet, slideFrom } from './carousel';
 import { applyTypeScale } from './typeScale';
 
-export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers';
+export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions';
 export type ZoomMode = 'fit' | '50' | '100';
 
 interface EditorState {
