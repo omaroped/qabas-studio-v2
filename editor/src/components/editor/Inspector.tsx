@@ -33,6 +33,7 @@ import { toast } from '@/hooks/use-toast';
 import { ScrubNumber } from './controls/ScrubNumber';
 import { ColorPicker } from './controls/ColorPicker';
 import { ImageFiltersSection } from './ImageFiltersSection';
+import { StackControls } from './StackControls';
 import { useElementGesture, Gesture } from './controls/useElementGesture';
 
 // which inspector sections you opened or closed, remembered in this browser
@@ -360,6 +361,10 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
           <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => resetElementPosition(element.id)}>
             <RotateCcw className="h-3 w-3 me-1.5" /> {tr('Reset position')}
           </Button>
+        </Section>
+
+        <Section title="Auto-stack">
+          <StackControls element={element} g={g} />
         </Section>
 
         {isText && <TypographySection element={element as TextElement} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}

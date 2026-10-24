@@ -413,6 +413,16 @@ const AR: Record<string, string> = {
   'Flip': 'قلب',
   'Flip horizontal / vertical (images and ornaments)': 'اقلب أفقيًا / عموديًا (الصور والزخارف)',
   'Opacity 10% … 90%, 0 = 100%': 'الشفافية من 10% إلى 90%، و0 = 100%',
+  // auto-stack
+  'Auto-stack': 'الترتيب التلقائي',
+  'Texts in a stack push each other down when they grow, so they never overlap.': 'النصوص في العمود الواحد يدفع بعضها بعضًا عندما تطول، فلا تتداخل أبدًا.',
+  'Auto-stack the centre column': 'رتّب عمود الوسط تلقائيًا',
+  'In a stack of {n} elements.': 'ضمن عمود من {n} عناصر.',
+  'Stays at': 'يثبت عند',
+  'Middle': 'الوسط',
+  'Space above': 'المسافة فوقه',
+  'Take the stack apart': 'فكّ العمود',
+  'Stack these (they push each other down when a text grows)': 'اجعلها عمودًا (يدفع بعضها بعضًا عندما يطول النص)',
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {
