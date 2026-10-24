@@ -19,6 +19,7 @@ import { measureLayout } from './layoutReport';
 import { useContent } from '../content/store';
 import { fullCaption } from '../content/content';
 import { AGENT_ACTIONS } from './agentActions';
+import { listComments } from './comments';
 import { toast } from '@/hooks/use-toast';
 import { useAssistant } from './assistant';
 import { useTaste, sendFeedback, isFavorite, orderFavorites } from './taste';
@@ -346,6 +347,13 @@ async function run(action: string, a: Args): Promise<unknown> {
       if (!post || !canvas) return { issues: [] };
       const issues = await runQA(post, canvas); useQA.getState().set(issues); return { issues };
     }
+    case 'list_comments': {
+      const post = S().currentPost();
+      if (!post) throw new Error('No post is open.');
+      const status = a.status === undefined ? 'all' : String(a.status);
+      if (status !== 'open' && status !== 'resolved' && status !== 'all') throw new Error('status is open, resolved or all.');
+      return { comments: listComments(post, status) };
+    }
     case 'export': {
       if (a.scale === 1 || a.scale === 2) S().setExportScale(a.scale);
       await wait(600); // let the canvas settle (fonts, auto-fit)
@@ -510,7 +518,7 @@ export function startAgentBridge() {
       }
       catch (e) { reply = { ok: false, error: (e as Error).message }; }
       // the chat panel already shows what the AI is doing
-      if (!['state', 'catalog', 'qa'].includes(cmd.action) && !useAssistant.getState().open) toast({ title: tr('AI agent: {a}', { a: cmd.action.replace(/_/g, ' ') }), description: reply.ok ? undefined : String(reply.error) });
+      if (!['state', 'catalog', 'qa', 'list_comments'].includes(cmd.action) && !useAssistant.getState().open) toast({ title: tr('AI agent: {a}', { a: cmd.action.replace(/_/g, ' ') }), description: reply.ok ? undefined : String(reply.error) });
       await fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmd.id, ...reply }) }).catch((e) => console.warn('Sending the agent result failed', e));
       }).catch((error) => console.error('Agent command failed:', error));
     };

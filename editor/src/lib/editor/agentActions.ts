@@ -50,6 +50,7 @@ export const AGENT_ACTIONS: Record<string, string> = {
   content_caption: '{ id } — the ready-to-paste Instagram caption (hook, caption, question, source, hashtags).',
   layout_report: 'MEASURE the open post: every element\'s real box (ink of the text), px to each edge and to its nearest neighbours, font size, line count, contrast against the pixels really behind the text, visual weight (area × contrast), empty space %, balance point, hero element, alignment lines, type-scale ratios, safe-zone problems. Use it before and after changing a layout.',
   qa: 'Run the quality check now and return the issues (errors block export).',
+  list_comments: '{ status? } — read-only: the notes pinned on the open post (status "open", "resolved" or "all", default all): number, text, time, resolved, where (% of the canvas), the element it is pinned on, replies.',
   export: '{ scale? } — export PNG to data/exports (scale 1 = 1080px, 2 = 2160px). Blocked while QA finds errors.',
   list_quotes: '{ scholar?, category?, search? } — list scholar quotes from the library (50 Tarefe quotes, Dr. Nayef quotes).',
   turath_search: '{ query, all?, page? } — find classical Arabic verses in Turath (turath.io, ~8,000 books; poetry/adab shelf unless all:true). Returns verses [{ sadr, ajuz, poet, bookName, authorName, vol, page, url }] (20 book pages per page; cached on disk). Quote verses only from here, never from memory.',
