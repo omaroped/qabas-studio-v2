@@ -20,6 +20,7 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
     items: [
       { keys: 'Drag', label: 'Move element (snaps to centre, edges, other elements)' },
       { keys: 'Alt + drag', label: 'Move / resize without snapping' },
+      { keys: 'Ctrl/Cmd + H', label: 'Find and replace text (this post or the whole carousel)' },
       { keys: 'Ctrl + K', label: 'Find anything: post, style, format, panel, action' },
       { keys: 'PageUp / PageDown', label: 'Previous / next post' },
       { keys: 'Ctrl + click', label: 'Select the element underneath (background panels, frames)' },

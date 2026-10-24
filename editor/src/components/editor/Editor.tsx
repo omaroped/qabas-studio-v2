@@ -21,6 +21,7 @@ import { BrowserNotice } from './BrowserNotice';
 import { MobileBar, MobileSheets } from './MobileBar';
 import { useIsPhone, useSheet } from '@/lib/editor/touchUi';
 import { installBrowserApi } from '@/lib/hosted/browserApi';
+import { FindReplace } from './FindReplace';
 import { LayoutTemplate, SlidersHorizontal, Frame, Loader2, RotateCcw } from 'lucide-react';
 
 // Web edition: answer the studio's /api calls from browser storage before anything loads.
@@ -116,6 +117,7 @@ export const Editor: React.FC = () => {
         {phone && <MobileSheets />}
         <ContextMenu />
         <ShortcutsOverlay />
+        <FindReplace />
         <ProfileGrid />
         {assistantOpen && <AssistantPanel />}
         {paletteOpen && <CommandPalette />}
