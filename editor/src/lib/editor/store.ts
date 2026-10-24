@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { HOSTED } from '../hosted/mode';
 import { FONT_ALIASES } from '../hosted/assets';
 import { persist } from 'zustand/middleware';
-import { AnyElement, Post, PostFormat, Palette, TextureConfig, FORMAT_DIMENSIONS } from './types';
+import { AnyElement, Post, PostFormat, Palette, TextureConfig, FORMAT_DIMENSIONS, StackAnchor } from './types';
 import { styleById, STYLE_PRESETS } from '../styles/presets';
 import { textureById } from '../styles/textures';
 import { carryText } from './carryText';
@@ -23,6 +23,7 @@ import { withTurathVerse } from './turathVerse';
 import { slidesOf, numberSet, slideFrom } from './carousel';
 import { applyTypeScale } from './typeScale';
 import { flipElements, setOpacity } from './flip';
+import { makeStack, unstack, dropEmptyStacks, autoStackIds, stackMates } from './stack';
 
 export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions' | 'template';
 export type ZoomMode = 'fit' | '50' | '100';
@@ -135,6 +136,14 @@ interface EditorState {
   copyStyle: (id: string) => void;
   pasteStyle: () => void;
   reorderLayer: (id: string, toIndex: number) => void;
+  /** Auto-stack (lib/editor/stack.ts): put these elements (default: the selection) in one column; false if fewer than 2. */
+  stackElements: (ids?: string[], anchor?: StackAnchor) => boolean;
+  /** Stack the post's centred column in one step; returns how many elements joined. */
+  autoStack: () => number;
+  unstackElement: (id: string) => void;
+  setStackAnchor: (stackId: string, anchor: StackAnchor) => void;
+  /** Positions found by measuring the canvas: not an undo step (undo brings back the change that caused them). */
+  applyStackLayout: (postId: string, moves: Record<string, { y: number; height: number }>) => void;
 
   undo: () => void;
   redo: () => void;
@@ -617,7 +626,7 @@ export const useEditorStore = create<EditorState>()(
         const post = get().currentPost();
         if (!post) return;
         const prev = snapshot(post);
-        const next = { ...post, elements: post.elements.filter((e) => e.id !== id) };
+        const next = dropEmptyStacks({ ...post, elements: post.elements.filter((e) => e.id !== id) });
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), selectedElementId: s.selectedElementId === id ? null : s.selectedElementId, undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
       },
       duplicateElement: (id) => {
@@ -626,7 +635,7 @@ export const useEditorStore = create<EditorState>()(
         const el = post.elements.find((e) => e.id === id);
         if (!el) return;
         const prev = snapshot(post);
-        const copy = { ...el, id: uid(), x: Math.min(95, el.x + 3), y: Math.min(95, el.y + 3) } as AnyElement;
+        const copy = { ...el, id: uid(), x: Math.min(95, el.x + 3), y: Math.min(95, el.y + 3), stack: undefined, stackGap: undefined } as AnyElement; // a copy is loose: it would push its stack
         const next = { ...post, elements: [...post.elements, copy] };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), selectedElementId: copy.id, undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
       },
@@ -700,7 +709,7 @@ export const useEditorStore = create<EditorState>()(
         const clip = get().clipboard;
         const post = get().currentPost();
         if (!clip || !post) return;
-        const copy = { ...JSON.parse(JSON.stringify(clip)), id: uid(), x: Math.min(95, clip.x + 3), y: Math.min(95, clip.y + 3) } as AnyElement;
+        const copy = { ...JSON.parse(JSON.stringify(clip)), id: uid(), x: Math.min(95, clip.x + 3), y: Math.min(95, clip.y + 3), stack: undefined, stackGap: undefined } as AnyElement;
         get().addElement(copy);
       },
       setContextMenu: (m) => set({ contextMenu: m }),
@@ -722,6 +731,32 @@ export const useEditorStore = create<EditorState>()(
         if (post && style) commitElements(post, pasteStyleOnto(post.elements, selectedIds(get()), style));
       },
       reorderLayer: (id, toIndex) => { const post = get().currentPost(); if (post) commitElements(post, reorderLayers(post.elements, id, toIndex)); },
+      stackElements: (ids, anchor) => {
+        const post = get().currentPost();
+        if (!post) return false;
+        const next = makeStack(post, ids ?? selectedIds(get()), document.querySelector(`.studio-canvas[data-post-id="${CSS.escape(post.id)}"]`), anchor);
+        if (next === post) return false;
+        commitPost(post, next);
+        return true;
+      },
+      autoStack: () => {
+        const post = get().currentPost();
+        if (!post) return 0;
+        const ids = autoStackIds(post);
+        return get().stackElements(ids) ? ids.length : 0;
+      },
+      unstackElement: (id) => {
+        const post = get().currentPost();
+        const s = post?.elements.find((e) => e.id === id)?.stack;
+        if (post && s) commitPost(post, unstack(post, s));
+      },
+      setStackAnchor: (stackId, anchor) => {
+        const post = get().currentPost();
+        if (post?.stacks?.some((s) => s.id === stackId && s.anchor !== anchor)) commitPost(post, { ...post, stacks: post.stacks.map((s) => (s.id === stackId ? { ...s, anchor } : s)) });
+      },
+      applyStackLayout: (postId, moves) => set((s) => ({
+        posts: s.posts.map((p) => (p.id !== postId ? p : { ...p, elements: p.elements.map((e) => (moves[e.id] ? ({ ...e, ...moves[e.id] } as AnyElement) : e)) })),
+      })),
 
       undo: () => {
         const post = get().currentPost();
@@ -813,9 +848,9 @@ export function selectedIds(s: Pick<EditorState, 'selectedElementId' | 'selected
 /** Dragging / nudging one element of the group moves every unlocked member; any other element moves alone. */
 function movingIds(s: EditorState, id: string): string[] {
   const ids = selectedIds(s);
-  if (!ids.includes(id)) return [id];
   const post = s.currentPost();
-  return ids.filter((x) => x === id || !post?.elements.find((e) => e.id === x)?.locked);
+  const own = ids.includes(id) ? ids.filter((x) => x === id || !post?.elements.find((e) => e.id === x)?.locked) : [id];
+  return [...new Set(own.flatMap((x) => stackMates(post, x)))]; // a stack moves as one column
 }
 /** Save a carousel set in this order: new slides are added, every slide is numbered (one undo step per changed slide), `open` is opened. */
 function commitSet(slides: Post[], setId: string, open: string | null) {
@@ -834,6 +869,11 @@ function commitSet(slides: Post[], setId: string, open: string | null) {
   });
 }
 /** Replace the open post's elements as ONE undo step (nothing happens when nothing changed). */
+/** Replace the post with `next` as one undo step. */
+function commitPost(post: Post, next: Post) {
+  const prev = snapshot(post);
+  useEditorStore.setState((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
+}
 export function commitElements(post: Post, elements: AnyElement[]) {
   if (elements.every((e, i) => e === post.elements[i])) return;
   const prev = snapshot(post), next = { ...post, elements };

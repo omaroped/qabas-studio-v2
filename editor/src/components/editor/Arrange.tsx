@@ -6,7 +6,7 @@ import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { AlignMode, DistributeAxis } from '@/lib/editor/arrange';
 import {
   AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
-  AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter,
+  AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Rows3,
 } from 'lucide-react';
 
 // Align / distribute buttons (context menu + Layers panel). Their keys live in lib/editor/keymap.ts.
@@ -30,6 +30,7 @@ export const ArrangeBar: React.FC = () => {
   const count = useEditorStore((s) => selectedIds(s).length);
   const alignSelected = useEditorStore((s) => s.alignSelected);
   const distributeSelected = useEditorStore((s) => s.distributeSelected);
+  const stackElements = useEditorStore((s) => s.stackElements);
   if (count < 2) return null;
   const btn = 'h-6 w-6 inline-flex items-center justify-center rounded hover:bg-black/[0.06] disabled:opacity-30';
   return (
@@ -38,6 +39,8 @@ export const ArrangeBar: React.FC = () => {
       {ALIGN.map((a) => <button key={a.mode} data-testid={`align-${a.mode}`} className={btn} title={tr(a.label)} onClick={() => alignSelected(a.mode)}>{a.icon}</button>)}
       <span className="w-px h-4 bg-[var(--studio-border)] mx-0.5" />
       {DISTRIBUTE.map((d) => <button key={d.axis} data-testid={`distribute-${d.axis}`} disabled={count < 3} className={btn} title={tr(d.label)} onClick={() => distributeSelected(d.axis)}>{d.icon}</button>)}
+      <span className="w-px h-4 bg-[var(--studio-border)] mx-0.5" />
+      <button data-testid="stack-selected" className={btn} title={tr('Stack these (they push each other down when a text grows)')} onClick={() => stackElements()}><Rows3 className={I} /></button>
     </div>
   );
 };

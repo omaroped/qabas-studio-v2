@@ -66,7 +66,12 @@ export interface BaseElement {
   hidden?: boolean;
   name?: string;   // the name shown in Layers (set by double-clicking it there)
   slot?: string;   // template field name on a text element (verse, poet, source…): a list fills it (lib/editor/templateFields.ts)
+  stack?: string;     // auto-stack this element belongs to (Post.stacks; lib/editor/stack.ts)
+  stackGap?: number;  // space above it in its stack, px at a 1080px-wide canvas
 }
+
+/** Where a stack stays put when its texts grow or shrink. */
+export type StackAnchor = 'top' | 'center' | 'bottom';
 
 export interface TextElement extends BaseElement {
   type: 'verse' | 'headline' | 'paragraph' | 'label' | 'logo' | 'footer' | 'counter';
@@ -197,6 +202,7 @@ export interface Post {
   followProfile?: boolean;    // false = this post keeps its own look when the profile preset changes
   content?: { id: string; day: number; type: string }; // made from this content-library post (caption lives there)
   carousel?: { id: string; index: number }; // a slide of a carousel set (lib/editor/carousel.ts): set id + place in the set (0 = first)
+  stacks?: { id: string; anchor: StackAnchor }[]; // auto-stacks: columns laid out again from the drawn text heights (lib/editor/stack.ts)
 }
 
 export interface StylePreset {

@@ -8,6 +8,7 @@ import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
 import { useCanvasKeymap } from '@/lib/editor/keymap';
 import { runQA, useQA, SAFE } from '@/lib/editor/qa';
+import { relayoutStacks } from '@/lib/editor/stack';
 
 import { Guides } from '@/lib/editor/snap';
 import { useLang } from '@/lib/i18n';
@@ -258,6 +259,27 @@ export const Canvas: React.FC = () => {
 
   // every canvas key (undo/redo, Escape, ?, PageUp/Down, and the selected element's keys): one window listener
   useCanvasKeymap({ setEditingId, toggleShortcuts: () => { const S = useEditorStore.getState(); S.setShowShortcuts(!S.showShortcuts); } });
+
+  // Auto-stack: after the elements laid themselves out (their layout effects ran first), measure the drawn text and move
+  // the stacks' members before the frame is painted, so a longer text never shows on top of the line under it.
+  const [fontsTick, setFontsTick] = useState(0);
+  useEffect(() => {
+    const on = () => setFontsTick((t) => t + 1);
+    document.fonts?.addEventListener?.('loadingdone', on);
+    return () => document.fonts?.removeEventListener?.('loadingdone', on);
+  }, []);
+  const stackRuns = useRef({ key: '', n: 0 });
+  useLayoutEffect(() => {
+    const el = canvasRef.current;
+    if (!post?.stacks?.length || !el || gesture.active) return;
+    const moves = relayoutStacks(post, el);
+    if (!moves) { stackRuns.current.n = 0; return; }
+    // a layout that keeps changing (a text whose height flips between two values) is left after a few rounds
+    const key = Object.keys(moves).sort().join(',');
+    stackRuns.current = { key, n: stackRuns.current.key === key ? stackRuns.current.n + 1 : 1 };
+    if (stackRuns.current.n > 4) { console.warn('Auto-stack: layout did not settle, left as it is', moves); return; }
+    useEditorStore.getState().applyStackLayout(post.id, moves);
+  }, [post, fontsTick, gestureEnd]);
 
   // QA: re-check the real rendered canvas shortly after every change (and after fonts load)
   useEffect(() => {

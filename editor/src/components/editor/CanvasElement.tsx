@@ -12,6 +12,7 @@ import { gesture, beginGesture, endGesture, openKeyboardNow } from '@/lib/editor
 import { nearestGaps } from '@/lib/editor/gaps';
 import type { CanvasGuides } from './Canvas';
 import { isTextType } from '@/lib/editor/keymap';
+import { stackMates } from '@/lib/editor/stack';
 
 import { elementTransform } from '@/lib/editor/flip';
 const DRAG_START_PX = 4;     // a tap (mouse) never moves the element
@@ -108,7 +109,8 @@ const CanvasElementImpl: React.FC<Props> = ({
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     // everything the drag needs is read once here, never per move: the group, snap targets, neighbours, limits
     const S = useEditorStore.getState(), pre = S.currentPost()!, group = selectedIds(S);
-    const ids = group.includes(element.id) ? group.filter((id) => id === element.id || !pre.elements.find((x) => x.id === id)?.locked) : [element.id];
+    const own = group.includes(element.id) ? group.filter((id) => id === element.id || !pre.elements.find((x) => x.id === id)?.locked) : [element.id];
+    const ids = [...new Set(own.flatMap((id) => stackMates(pre, id)))]; // a stack is dragged as one column
     const members = pre.elements.filter((x) => ids.includes(x.id)), rest = pre.elements.filter((x) => !ids.includes(x.id));
     const t = snapTargets(rest, safeSidePct), mx = (50 / canvasW) * 100, my = (50 / canvasH) * 100;
     dragState.current = {
