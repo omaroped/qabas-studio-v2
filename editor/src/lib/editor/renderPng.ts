@@ -7,6 +7,7 @@ import { FORMAT_DIMENSIONS, Post } from './types';
 import { stripMarkers } from './markers';
 import { slidesOf } from './carousel';
 import { makeZip, dataUrlBytes } from './zip';
+import { makePdf } from './pdf';
 import { HOSTED } from '../hosted/mode';
 
 // Render the canvas DOM to a PNG at native resolution. Editor-only overlays
@@ -110,7 +111,7 @@ async function captureCurrentPost(force: boolean): Promise<ExportResult> {
 }
 
 type SetExportResult =
-  | { ok: true; folder: string; files: string[]; saved: string | null; zipName: string }
+  | { ok: true; folder: string; files: string[]; saved: string | null; zipName: string; pdfName?: string }
   | { ok: false; slide: number; postId: string; issues: Issue[] };
 
 /** Wait until the canvas shows post `id` and its fonts and auto-fit have settled. */
@@ -126,7 +127,7 @@ async function canvasFor(id: string): Promise<HTMLElement> {
 /** Export every slide of a carousel set in order: 01.png, 02.png … into one folder data/exports/<date_words_set_time>/
  *  (local studio) and one .zip download. Each slide is checked like a single export: the first slide with QA errors
  *  stops the whole export (it stays open so you see the problems) unless `force` (a person pressed "Export anyway"). */
-export async function exportCarousel(setId: string, opts: { force?: boolean } = {}): Promise<SetExportResult> {
+export async function exportCarousel(setId: string, opts: { force?: boolean; pdf?: boolean } = {}): Promise<SetExportResult> {
   if (exporting) throw new Error('An export is already running. Wait for it to finish.');
   exporting = true;
   const store = useEditorStore.getState();
@@ -159,6 +160,14 @@ export async function exportCarousel(setId: string, opts: { force?: boolean } = 
         const saved = await res.json();
         if (!res.ok || !saved.ok) throw new Error(saved.error || `Export could not be saved (${res.status}).`);
       }
+    }
+    if (opts.pdf) {
+      // the same QA-gated slide PNGs, as one PDF (one page per slide) instead of the zip
+      const pdf = await makePdf(shots.map((s) => dataUrlBytes(s.dataUrl)), folder);
+      const pdfUrl = URL.createObjectURL(pdf);
+      downloadDataUrl(pdfUrl, `${folder}.pdf`);
+      setTimeout(() => URL.revokeObjectURL(pdfUrl), 10000);
+      return { ok: true, folder, files: shots.map((s) => s.name), saved: HOSTED ? null : `data/exports/${folder}`, zipName: `${folder}.zip`, pdfName: `${folder}.pdf` };
     }
     const zip = makeZip(shots.map((s) => ({ name: `${folder}/${s.name}`, data: dataUrlBytes(s.dataUrl) })));
     const url = URL.createObjectURL(zip);

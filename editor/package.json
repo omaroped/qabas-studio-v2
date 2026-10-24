@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "test:click": "node scripts/click-test.mjs",
     "test:carousel": "node scripts/test-carousel.mjs",
+    "test:carousel-pdf": "node scripts/test-carousel-pdf.mjs",
     "test:track-b": "node scripts/test-track-b.mjs",
     "test:track-c": "node scripts/test-track-c.mjs",
     "test:tashkeel-distance": "node scripts/test-tashkeel-distance.mjs",

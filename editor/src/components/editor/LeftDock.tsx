@@ -443,11 +443,13 @@ export const RenderPanel: React.FC = () => {
   const setSize = useEditorStore((s) => (setId ? slidesOf(s.posts, setId).length : 0));
   const [setBlockedAt, setSetBlockedAt] = useState<number | null>(null);
   const [setSaved, setSetSaved] = useState<string | null>(null);
-  const onRenderSet = async (force = false) => {
+  const [setWasPdf, setSetWasPdf] = useState(false); // 'Export anyway' repeats the last kind (zip or PDF)
+  const onRenderSet = async (force = false, pdf = false) => {
     if (!post?.carousel) return;
+    setSetWasPdf(pdf);
     setRendering(true);
     try {
-      const r = await exportCarousel(post.carousel.id, { force });
+      const r = await exportCarousel(post.carousel.id, { force, pdf });
       setSetBlockedAt(r.ok ? null : r.slide);
       setSetSaved(r.ok ? (r.saved ? `${r.saved}/ · ${r.zipName}` : r.zipName) : null);
       if (r.ok) toast({ title: t('Carousel exported'), description: t('{n} slides', { n: r.files.length }) });
@@ -498,13 +500,17 @@ export const RenderPanel: React.FC = () => {
               <Button data-testid="export-set-btn" onClick={() => onRenderSet()} disabled={rendering} className="w-full h-8 text-xs" size="sm">
                 <Download className="h-3.5 w-3.5 me-1.5" /> {rendering ? t('Rendering…') : t('Export all {n} slides', { n: setSize })}
               </Button>
+              <Button data-testid="export-set-pdf" variant="outline" onClick={() => onRenderSet(false, true)} disabled={rendering} className="w-full h-8 text-xs" size="sm">
+                <Download className="h-3.5 w-3.5 me-1.5" /> {t('Download as PDF')}
+              </Button>
               {setBlockedAt != null && (
-                <Button data-testid="export-set-anyway" variant="outline" onClick={() => onRenderSet(true)} disabled={rendering} className="w-full h-8 text-xs" size="sm">{t('Export anyway')}</Button>
+                <Button data-testid="export-set-anyway" variant="outline" onClick={() => onRenderSet(true, setWasPdf)} disabled={rendering} className="w-full h-8 text-xs" size="sm">{t('Export anyway')}</Button>
               )}
               {setSaved && <p data-testid="carousel-export-saved" className="text-[10px] text-emerald-700 break-all" dir="ltr">{setSaved}</p>}
               <p className="text-[10px] text-[var(--studio-muted)] leading-relaxed">
                 {HOSTED ? t('Downloaded as one zip: 01.png, 02.png… in order.') : t('Saved as 01.png, 02.png… in one folder under data/exports, and downloaded as one zip.')}
               </p>
+              <p className="text-[10px] text-[var(--studio-muted)] leading-relaxed">{t('One PDF, a page per slide at the slide\'s pixel size — made from the same checked PNGs.')}</p>
             </div>
           )}
 

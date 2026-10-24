@@ -321,6 +321,8 @@ const AR: Record<string, string> = {
   'Add a slide after this one (same style and format) — makes a carousel': 'أضف شريحة بعد هذه (بالطراز والمقاس نفسيهما) — تصنع منشورًا متعدد الشرائح',
   'Carousel exported': 'صُدّرت الشرائح', 'Export all {n} slides': 'صدّر الشرائح كلها ({n})',
   'Slide {n} has problems (shown above). Fix them — or choose Export anyway.': 'في الشريحة {n} مشكلات (في الأعلى). أصلحها — أو اختر «تصدير على أي حال».',
+  'Download as PDF': 'تنزيل بصيغة PDF',
+  'One PDF, a page per slide at the slide\'s pixel size — made from the same checked PNGs.': 'ملف PDF واحد، صفحة لكل شريحة بحجمها بالبكسل — من الصور نفسها بعد الفحص.',
   'Downloaded as one zip: 01.png, 02.png… in order.': 'تُنزَّل في ملف zip واحد: ‎01.png و‎02.png… بالترتيب.',
   'Saved as 01.png, 02.png… in one folder under data/exports, and downloaded as one zip.': 'تُحفظ ‎01.png و‎02.png… في مجلد واحد داخل data/exports، وتُنزَّل في ملف zip واحد.',
   'The slide did not open. Please export again.': 'لم تُفتح الشريحة. صدّر مرة أخرى.',
