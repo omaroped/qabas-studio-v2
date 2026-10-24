@@ -5,6 +5,7 @@ import React, { useEffect } from 'react';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { ALIGN, DISTRIBUTE } from './Arrange';
 import { Z } from './Canvas';
+import { pasteReplaceElement } from '@/lib/editor/pasteReplace';
 import {
   Paintbrush, PaintbrushVertical, Copy, ClipboardPaste, Trash2, Copy as Duplicate, RotateCcw,
   ArrowUp, ArrowDown, Lock, Unlock, EyeOff, Eye, BringToFront, SendToBack,
@@ -48,6 +49,7 @@ export const ContextMenu: React.FC = () => {
     { label: 'Duplicate', icon: <Duplicate className="h-3.5 w-3.5" />, action: () => duplicateElement(el.id), shortcut: 'Ctrl+D' },
     { label: 'Copy', icon: <Copy className="h-3.5 w-3.5" />, action: () => copyElement(el.id), shortcut: 'Ctrl+C' },
     { label: 'Paste', icon: <ClipboardPaste className="h-3.5 w-3.5" />, action: () => pasteElement(), shortcut: 'Ctrl+V', disabled: !useEditorStore.getState().clipboard },
+    { label: 'Paste over selection', icon: <ClipboardPaste className="h-3.5 w-3.5" />, action: () => { pasteReplaceElement(); }, shortcut: 'Ctrl+Shift+V', disabled: !useEditorStore.getState().clipboard, testId: 'ctx-paste-replace' },
     { label: 'Copy style', icon: <Paintbrush className="h-3.5 w-3.5" />, action: () => copyStyle(el.id), shortcut: 'Ctrl+Alt+C', testId: 'ctx-copy-style' },
     { label: 'Paste style', icon: <PaintbrushVertical className="h-3.5 w-3.5" />, action: () => pasteStyle(), shortcut: 'Ctrl+Alt+V', disabled: !useEditorStore.getState().styleClipboard, testId: 'ctx-paste-style' },
     { divider: true },
