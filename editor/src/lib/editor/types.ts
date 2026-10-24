@@ -58,6 +58,8 @@ export interface BaseElement {
   width: number;   // percent of canvas width
   height: number;  // percent of canvas height (auto-sized elements ignore this)
   rotation: number;
+  flipH?: boolean; // mirrored left-right (images and ornaments only, never text)
+  flipV?: boolean; // mirrored top-bottom
   opacity: number;
   zIndex: number;
   locked?: boolean;

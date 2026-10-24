@@ -14,6 +14,7 @@
     "test:carousel": "node scripts/test-carousel.mjs",
     "test:versions": "node scripts/test-versions.mjs",
     "test:find-replace": "node scripts/test-find-replace.mjs",
+    "test:flip": "node scripts/test-flip.mjs",
     "test:track-b": "node scripts/test-track-b.mjs",
     "test:track-c": "node scripts/test-track-c.mjs",
     "test:tashkeel-distance": "node scripts/test-tashkeel-distance.mjs",

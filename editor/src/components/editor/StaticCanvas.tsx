@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Post, FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
 import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { ElementContent } from './ElementContent';
+import { elementTransform } from '@/lib/editor/flip';
 
 interface Props {
   post: Post;
@@ -93,7 +94,7 @@ const StaticElement: React.FC<{ element: AnyElement; palette: Post['palette']; c
     top: `${element.y - element.height / 2}%`,
     width: `${element.width}%`,
     height: `${element.height}%`,
-    transform: `rotate(${element.rotation}deg)`,
+    transform: elementTransform(element),
     opacity: element.opacity,
     zIndex: element.zIndex,
   };

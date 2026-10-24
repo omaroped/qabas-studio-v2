@@ -21,6 +21,7 @@ import { applyQuoteToPost, QuoteItem, ScholarInfo } from './quotes';
 import { withTurathVerse } from './turathVerse';
 import { slidesOf, numberSet, slideFrom } from './carousel';
 import { applyTypeScale } from './typeScale';
+import { flipElements, setOpacity } from './flip';
 
 export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions';
 export type ZoomMode = 'fit' | '50' | '100';
@@ -126,6 +127,8 @@ interface EditorState {
   pasteElement: () => void;
   setContextMenu: (m: { elementId: string; x: number; y: number } | null) => void;
   setSelection: (ids: string[], primary?: string) => void;
+  flipSelected: (axis: 'h' | 'v') => void;
+  setSelectedOpacity: (opacity: number) => void;
   alignSelected: (mode: AlignMode) => void;
   distributeSelected: (axis: DistributeAxis) => void;
   copyStyle: (id: string) => void;
@@ -705,6 +708,8 @@ export const useEditorStore = create<EditorState>()(
         const valid = ids.filter((id) => post?.elements.some((e) => e.id === id));
         set({ selectedElementIds: valid, selectedElementId: primary && valid.includes(primary) ? primary : valid[valid.length - 1] ?? null });
       },
+      flipSelected: (axis) => { const post = get().currentPost(); if (post) commitElements(post, flipElements(post.elements, selectedIds(get()), axis)); },
+      setSelectedOpacity: (opacity) => { const post = get().currentPost(); if (post) commitElements(post, setOpacity(post.elements, selectedIds(get()), opacity)); },
       alignSelected: (mode) => { const post = get().currentPost(); if (post) commitElements(post, alignElements(post.elements, selectedIds(get()), mode)); },
       distributeSelected: (axis) => { const post = get().currentPost(); if (post) commitElements(post, distributeElements(post.elements, selectedIds(get()), axis)); },
       copyStyle: (id) => {

@@ -365,6 +365,11 @@ const AR: Record<string, string> = {
   'Yes, publish now': 'نعم، انشر الآن',
   'Cancel': 'إلغاء',
   'Open it': 'افتحه',
+  'Flip horizontal': 'اقلب أفقيًا',
+  'Flip vertical': 'اقلب عموديًا',
+  'Flip': 'قلب',
+  'Flip horizontal / vertical (images and ornaments)': 'اقلب أفقيًا / عموديًا (الصور والزخارف)',
+  'Opacity 10% … 90%, 0 = 100%': 'الشفافية من 10% إلى 90%، و0 = 100%',
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {
