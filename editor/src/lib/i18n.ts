@@ -209,6 +209,7 @@ const AR: Record<string, string> = {
   // QA (element names + messages)
   'Headline': 'العنوان', 'Label': 'التسمية', 'Logo': 'الشعار', 'Footer': 'التذييل', 'Counter': 'العدّاد',
   '{name}: font “{f}” is not in your font folder.': '{name}: الخط «{f}» ليس في مجلد خطوطك.',
+  'The font check could not run, so missing letters are not checked yet.': 'تعذّر فحص الخطوط، فلم يُتحقَّق بعدُ من الحروف الناقصة.',
   '{name}: “{f}” cannot draw {chars}. Pick another font.': '{name}: الخط «{f}» لا يرسم {chars}. اختر خطًا آخر.',
   "{name}: text doesn't fit its box. Make the box bigger, the text smaller, or turn on Auto-fit.": '{name}: النص لا يتسع لإطاره. كبّر الإطار أو صغّر النص أو فعّل الملاءمة التلقائية.',
   '{name}: goes past the edge of the post.': '{name}: يخرج عن حدود المنشور.',

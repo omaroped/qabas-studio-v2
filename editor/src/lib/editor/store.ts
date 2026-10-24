@@ -144,6 +144,15 @@ function snapshot(post: Post): Post {
   return JSON.parse(JSON.stringify(post));
 }
 
+/** Undo / redo bring back one slide's saved copy, but its place in the carousel and its counters ("03 / 07") belong to
+ *  the set as it is now: keep the set's current numbering, so the slide never shows a number another slide has. */
+function withCurrentNumbering(restored: Post, current: Post, posts: Post[]): Post {
+  if (!current.carousel) return restored;
+  const back: Post = { ...restored, carousel: current.carousel, format: current.format };
+  const set = slidesOf(posts.map((p) => (p.id === current.id ? back : p)), current.carousel.id);
+  return numberSet(set, current.carousel.id).get(back.id) ?? back;
+}
+
 /** After a look changed fonts: any element whose new font cannot draw its text goes back to its previous font. */
 async function guardFonts(pairs: { before: Post; after: Post }[]) {
   const items: { id: string; family: string; text: string; postId: string; prev: string; checked: string }[] = [];
@@ -317,7 +326,14 @@ export const useEditorStore = create<EditorState>()(
         if (!incoming.length) return 0;
         // Always a fresh id: an old id may belong to a post deleted earlier (its tombstone would refuse every save
         // as "deleted in another tab") or to a post on disk with a newer revision.
-        const added = incoming.map((p): Post => ({ ...JSON.parse(JSON.stringify(p)), id: uid(), revision: 0 }));
+        // A carousel keeps its slides together under a fresh set id; reusing the old one would merge this copy into
+        // the set already in the library (importing the same file twice made one set with twice the slides).
+        const setIds = new Map<string, string>();
+        const added = incoming.map((p): Post => {
+          const copy: Post = { ...JSON.parse(JSON.stringify(p)), id: uid(), revision: 0 };
+          if (copy.carousel) copy.carousel = { ...copy.carousel, id: setIds.get(copy.carousel.id) ?? (setIds.set(copy.carousel.id, uid()), setIds.get(copy.carousel.id)!) };
+          return copy;
+        });
         set((s) => ({
           posts: [...s.posts, ...added], currentPostId: added[0].id, selectedElementId: null,
           undoStack: { ...s.undoStack, ...Object.fromEntries(added.map((p) => [p.id, []])) },
@@ -709,7 +725,7 @@ export const useEditorStore = create<EditorState>()(
         const prev = stack[stack.length - 1];
         const cur = snapshot(post);
         set((s) => ({
-          posts: s.posts.map((p) => (p.id === post.id ? prev : p)),
+          posts: s.posts.map((p) => (p.id === post.id ? withCurrentNumbering(prev, post, s.posts) : p)),
           undoStack: { ...s.undoStack, [post.id]: stack.slice(0, -1) },
           redoStack: { ...s.redoStack, [post.id]: [...(s.redoStack[post.id] || []), cur] },
         }));
@@ -722,7 +738,7 @@ export const useEditorStore = create<EditorState>()(
         const next = stack[stack.length - 1];
         const cur = snapshot(post);
         set((s) => ({
-          posts: s.posts.map((p) => (p.id === post.id ? next : p)),
+          posts: s.posts.map((p) => (p.id === post.id ? withCurrentNumbering(next, post, s.posts) : p)),
           redoStack: { ...s.redoStack, [post.id]: stack.slice(0, -1) },
           undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []), cur] },
         }));

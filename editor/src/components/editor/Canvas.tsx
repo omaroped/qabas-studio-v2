@@ -92,7 +92,7 @@ export const Canvas: React.FC = () => {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [!!post]); // the empty-state and the working canvas are different elements: watch the one that is mounted
 
   const dims = post ? FORMAT_DIMENSIONS[post.format] : FORMAT_DIMENSIONS.square;
   const nativeW = dims.w, nativeH = dims.h;

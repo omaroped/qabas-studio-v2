@@ -4,6 +4,8 @@ import { loadConfig } from '@/lib/server/config';
 import protocol from '@/lib/ai/postProtocol.json';
 import { agyWorkspace, agyVersion, toolsAllowed, agySettingsFile, ALLOW_RULE } from '@/lib/server/agy';
 
+/** Longest one run of agy may take. */
+const RUN_LIMIT_MS = Number(process.env.QABAS_AGY_LIMIT_MS) || 10 * 60 * 1000; // the env value is for the test studio only
 export const dynamic = 'force-dynamic';
 
 // In-studio AI chat → Antigravity CLI (agy) in headless mode → studio MCP tools → the open studio tab.
@@ -49,7 +51,8 @@ export async function POST(req: Request) {
     start(controller) {
       let closed = false;
       const send = (o: unknown) => { if (!closed) try { controller.enqueue(enc.encode(JSON.stringify(o) + '\n')); } catch { /* closed */ } };
-      const finish = () => { if (closed) return; closed = true; g.__qabasAgy = null; try { controller.close(); } catch { /* closed */ } };
+      // the lock is released only when agy has really exited (see release()): a closed stream with a live agy must not let a second run start
+      const finish = () => { if (closed) return; closed = true; try { controller.close(); } catch { /* closed */ } };
       let child: ChildProcess;
       try {
         // stdin closed: agy waits forever on an open stdin pipe
@@ -58,6 +61,15 @@ export async function POST(req: Request) {
         send({ type: 'result', error: `Could not start "${cmd}": ${(e as Error).message}` }); finish(); return;
       }
       g.__qabasAgy = child;
+      const release = () => { clearTimeout(limit); if (g.__qabasAgy === child) g.__qabasAgy = null; };
+      // a hung agy would hold the lock (409 for everyone) for ever: stop it after RUN_LIMIT_MS and say why
+      const limit = setTimeout(() => {
+        console.error(`assistant: agy ran longer than ${RUN_LIMIT_MS / 1000}s; stopping it`);
+        send({ type: 'result', error: `The AI took too long and was stopped. Try a smaller request.` });
+        gotResult = true; try { child.kill('SIGTERM'); } catch (e) { console.error('assistant: could not stop agy', e); }
+        setTimeout(() => { if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch (e) { console.error('assistant: SIGKILL failed', e); } } }, 5000);
+        finish();
+      }, RUN_LIMIT_MS);
       let buf = '', stderr = '', plain = '', gotResult = false, conv = conversationId ?? null;
       const onLine = (line: string) => {
         if (!line.trim()) return;
@@ -78,9 +90,10 @@ export async function POST(req: Request) {
       child.stderr!.on('data', (d: Buffer) => { stderr = (stderr + d.toString('utf8')).slice(-4000); });
       child.on('error', (e: NodeJS.ErrnoException) => {
         send({ type: 'result', error: e.code === 'ENOENT' ? `The Antigravity CLI ("${cmd}") was not found. Install it and run "agy" once in a terminal to sign in.` : e.message });
-        gotResult = true; finish();
+        gotResult = true; release(); finish();
       });
       child.on('close', (code) => {
+        release();
         if (buf.trim()) onLine(buf);
         if (!gotResult) send({ type: 'result', conversationId: conv, response: plain.trim(), error: plain.trim() ? undefined : (stderr.trim().split('\n').slice(-3).join(' ') || `agy stopped (exit ${code}) without an answer. Try updating the Antigravity CLI.`) });
         finish();

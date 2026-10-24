@@ -64,14 +64,18 @@ async function glyphIssues(post: Post): Promise<Issue[]> {
     return { id: t.id, family: familyName(t.fontFamily), text: t.hideTashkeel ? stripTashkeel(shown) : shown };
   });
   const todo = items.filter((i) => !glyphCache.has(`${i.family}\u0000${i.text}`));
+  let unchecked = false;
   if (todo.length) {
     try {
       const res = await fetch('/api/fonts/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: todo }) });
+      if (!res.ok) throw new Error(`font check answered ${res.status}`);
       const { results } = await res.json();
       for (const i of todo) glyphCache.set(`${i.family}\u0000${i.text}`, results[i.id] ?? []);
-    } catch (e) { console.warn('Glyph check skipped this round (font server unreachable)', e); }
+    } catch (e) { console.warn('Glyph check skipped this round (font server unreachable)', e); unchecked = true; }
   }
   const out: Issue[] = [];
+  // never show a clean bill of health for a check that did not run (nothing is cached for these texts)
+  if (unchecked && items.some((i) => !glyphCache.has(`${i.family}\u0000${i.text}`))) out.push({ elementId: null, severity: 'warning', message: tr('The font check could not run, so missing letters are not checked yet.') });
   for (const i of items) {
     const missing = glyphCache.get(`${i.family}\u0000${i.text}`);
     if (!missing || missing.length === 0) continue;

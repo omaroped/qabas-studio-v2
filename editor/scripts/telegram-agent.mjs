@@ -15,6 +15,9 @@ const NOTE = '[Sent from Telegram. Work on the open post (or make a new one when
 // tools that only read: a turn that used nothing else changed nothing, so there is no new image to send
 const READ_ONLY = /(?:^|\/)(studio_state|studio_catalog|studio_layout_report)$/;
 
+/** A run longer than this is abandoned (the studio stops agy at 10 minutes; this is a little later). */
+const RUN_LIMIT_MS = 11 * 60 * 1000;
+
 /**
  * Send one message to the laptop agent and wait for its answer.
  * onTool(name) is called for each studio tool it starts (for the "working…" note).
@@ -24,10 +27,11 @@ export async function askAgent(message, { conversationId, onTool = () => {}, stu
   let res;
   try {
     res = await fetch(`${STUDIO}/api/assistant`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(RUN_LIMIT_MS), // a hung studio must not hold the chat for ever
       body: JSON.stringify({ message: `${NOTE}\n${message}`, conversationId: conversationId || undefined, page: botPage.id || undefined, ...(stub ? { stub: true } : {}) }),
     });
   } catch (e) {
+    if (e.name === 'TimeoutError') return { conversationId, response: '', error: 'The AI took too long and was stopped. Try a smaller request.', changed: false };
     return { conversationId, response: '', error: `The studio is not running on the laptop (${e.message}).`, changed: false };
   }
   if (!res.ok) {
@@ -45,9 +49,14 @@ export async function askAgent(message, { conversationId, onTool = () => {}, stu
     else if (ev.type === 'result') { result = ev; if (ev.conversationId) conv = ev.conversationId; }
   };
   const dec = new TextDecoder();
-  for await (const chunk of res.body) {
-    buf += dec.decode(chunk, { stream: true });
-    let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+  try {
+    for await (const chunk of res.body) {
+      buf += dec.decode(chunk, { stream: true });
+      let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+    }
+  } catch (e) {
+    if (e.name !== 'TimeoutError') console.error('Agent stream broke:', e);
+    return { conversationId: conv, response: '', error: e.name === 'TimeoutError' ? 'The AI took too long and was stopped. Try a smaller request.' : 'The connection to the studio broke while the AI was answering.', changed };
   }
   onLine(buf);
   if (!result) return { conversationId: conv, response: '', error: 'The AI stopped without an answer.', changed };

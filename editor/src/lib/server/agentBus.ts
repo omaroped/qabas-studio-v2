@@ -13,7 +13,9 @@ interface Bus { pages: Client[]; focused: string | null; waiting: Map<string, (r
 const g = globalThis as unknown as { __qabasAgentBus2?: Bus };
 export const bus: Bus = (g.__qabasAgentBus2 ??= { pages: [], focused: null, waiting: new Map() });
 
-export function addPage(c: Client) { bus.pages.push(c); }
+// A page that reconnects (reload, network blip) registers again under the same id: the older, dead connection is dropped,
+// otherwise commands named for that page could go to the dead one and time out.
+export function addPage(c: Client) { bus.pages = bus.pages.filter((p) => p.page !== c.page); bus.pages.push(c); }
 export function removePage(send: Client['send']) { bus.pages = bus.pages.filter((p) => p.send !== send); }
 export function setFocused(page: string) { if (bus.pages.some((p) => p.page === page && !p.bot)) bus.focused = page; }
 

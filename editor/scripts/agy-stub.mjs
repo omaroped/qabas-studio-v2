@@ -5,7 +5,7 @@
 // Understands these requests: a #hex colour in the message → background (paper) colour; the word
 // "carousel" → a 3-slide carousel from the lines after it; a photo the Telegram bot names (use_photo { id: "…" })
 // → that photo as the background; "quota-test" → generate_image fails (no quota), so a library photo is used;
-// and the generate_image job itself (see below).
+// "hang-test" → never answers (tests the run limit); and the generate_image job itself (see below).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -39,6 +39,9 @@ if (prompt.startsWith('Generate exactly ONE image')) {
   out({ event: 'result', result: { conversation_id: conv, status: 'SUCCESS', response: 'done', duration_seconds: (Date.now() - t0) / 1000, num_turns: 1, usage: { total_tokens: 0 } } });
   process.exit(0);
 }
+
+// "hang-test": answers nothing and never exits, like a stuck agy (the studio's run limit must stop it)
+if (/hang-test/.test(prompt)) { out({ event: 'init', conversation_id: conv, init: { cwd: process.cwd(), tools: [], permission_mode: 'default', model: 'stub' } }); setInterval(() => {}, 1 << 30); await new Promise(() => {}); }
 
 const cfg = JSON.parse(fs.readFileSync(path.join(process.cwd(), '.agents', 'mcp_config.json'), 'utf8'));
 const [name, server] = Object.entries(cfg.mcpServers)[0];
