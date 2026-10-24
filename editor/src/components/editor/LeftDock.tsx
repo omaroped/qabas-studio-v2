@@ -16,6 +16,7 @@ import { STYLE_AR } from '@/lib/styles/presets';
 import { FORMAT_DIMENSIONS, Post, PostFormat } from '@/lib/editor/types';
 import { makePost } from '@/lib/editor/elements';
 import { StaticCanvas, LazyStaticCanvas } from './StaticCanvas';
+import { BrandKitSection } from './BrandKitSection';
 import { exportCurrentPost, exportCarousel } from '@/lib/editor/renderPng';
 import { slidesOf } from '@/lib/editor/carousel';
 import { HOSTED } from '@/lib/hosted/mode';
@@ -347,6 +348,7 @@ export const PresetsPanel: React.FC = () => {
         action={<Button data-testid="open-profile-grid" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowProfileGrid(true)}><Grid3x3 className="h-3 w-3 me-1" /> {t('Grid')}</Button>} />
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
         <div className="p-3 space-y-2.5">
+          <BrandKitSection />
           {options.map((o) => {
             const preview = withLook(post, presetById(o.id), null);
             const active = (activePresetId ?? null) === o.id;

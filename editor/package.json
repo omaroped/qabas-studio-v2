@@ -35,6 +35,7 @@
     "test:telegram-publish": "node scripts/test-telegram-publish.mjs",
     "test:medium": "node scripts/test-medium-fixes.mjs"
     "test:harmony": "node scripts/test-harmony.mjs",
+    "test:brandkit": "node scripts/test-brandkit.mjs",
     "test:telegram-publish": "node scripts/test-telegram-publish.mjs"
   },
   "dependencies": {

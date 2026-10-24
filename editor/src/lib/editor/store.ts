@@ -9,6 +9,7 @@ import { styleById, STYLE_PRESETS } from '../styles/presets';
 import { textureById } from '../styles/textures';
 import { carryText } from './carryText';
 import { makePost, uid } from './elements';
+import { registerSavedBrandKit } from './brandKitApply';
 import { presetById } from '../styles/profilePresets';
 import { withLook } from '../styles/look';
 import { recolorElements } from '../styles/recolor';
@@ -788,7 +789,7 @@ export async function ensureBootstrap() {
   await Promise.all([
     hydrateFromDisk(),
     useFonts.getState().loaded ? null : useFonts.getState().load().catch((e) => console.warn('Loading fonts failed', e)),
-    fetch('/api/profile').then((r) => r.json()).then((p) => useEditorStore.setState({ activePresetId: p.activePresetId ?? null })).catch((e) => console.warn('Loading the profile failed', e)),
+    fetch('/api/profile').then((r) => r.json()).then((p) => { registerSavedBrandKit(p.brandKit); useEditorStore.setState({ activePresetId: p.activePresetId ?? null }); }).catch((e) => console.warn('Loading the profile failed', e)),
     useTaste.getState().load().catch((e) => console.warn('Loading taste failed', e)),
   ]);
   // a font you hid never stays in a post (e.g. hidden from another tab or by an AI agent while this tab was closed)
