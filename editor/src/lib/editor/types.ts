@@ -118,6 +118,17 @@ export interface ImageElement extends BaseElement {
   blur?: number;         // gaussian blur of the photo, px at a 1080px-wide canvas
   darken?: number;       // dark overlay over the photo, 0–100 %
   darkenColor?: string;  // overlay colour (default: palette paper)
+  brightness?: number;   // photo filter, % (100 = unchanged)
+  contrast?: number;     // photo filter, % (100 = unchanged)
+  saturation?: number;   // photo filter, % (100 = unchanged)
+  tint?: number;         // warm / old-paper tint, 0-100 %
+  duotone?: boolean;     // map the photo onto two colours
+  duoDark?: string;      // duotone shadow colour (#hex)
+  duoLight?: string;     // duotone highlight colour (#hex)
+  cropL?: number;        // crop: % of the photo cut from the left (non-destructive)
+  cropT?: number;        // crop: % cut from the top
+  cropR?: number;        // crop: % cut from the right
+  cropB?: number;        // crop: % cut from the bottom
 }
 
 export interface RuleElement extends BaseElement {
