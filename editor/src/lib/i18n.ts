@@ -393,6 +393,15 @@ const AR: Record<string, string> = {
   '{name}: lines are long (about {n} words each) — {min}–{max} words read best. Make the box narrower or the text bigger.': '{name}: الأسطر طويلة (نحو {n} كلمات في كل سطر) — الأنسب {min}–{max} كلمات. ضيّق الصندوق أو كبّر النص.',
   '{name}: lines are short (about {n} words each) — {min}–{max} words read best. Make the box wider or the text smaller.': '{name}: الأسطر قصيرة (نحو {n} كلمات في كل سطر) — الأنسب {min}–{max} كلمات. وسّع الصندوق أو صغّر النص.',
   '{name}: one word sits alone on the last line — set Line breaks to Balanced or No lone word.': '{name}: كلمة واحدة وحدها في السطر الأخير — اجعل تقسيم الأسطر «متوازن» أو «بلا كلمة يتيمة».',
+  // components (Inspector section + left panel)
+  'Component': 'مكوّن', 'Components': 'المكوّنات', 'Shared by every post': 'مشتركة بين كل المنشورات',
+  'Make component': 'اجعله مكوّنًا', 'Detach': 'افصله', 'Insert': 'أدرج',
+  'Used in {n} posts': 'مستخدم في {n} من المنشورات', '{n} parts': 'الأجزاء: {n}',
+  'Changing its text or look here changes it in every post. Its place and size stay this post\'s own.': 'تغيير نصه أو مظهره هنا يغيّره في كل المنشورات. أما مكانه وحجمه فيخصّان هذا المنشور وحده.',
+  'This component is no longer in the studio. Detach it to keep it as a plain element.': 'هذا المكوّن لم يعد في الاستوديو. افصله لتبقيه عنصرًا عاديًا.',
+  'Save the selection once (logo, footer, signature…) and place it in any post. Edit one copy and every post follows.': 'احفظ المحدَّد مرة واحدة (الشعار، التذييل، التوقيع…) وضعه في أي منشور. عدّل نسخة واحدة فتتبعها كل المنشورات.',
+  'Page counters and dots are numbered per slide, so they cannot be a component.': 'عدّاد الصفحات والنقاط مرقّمة لكل شريحة، فلا يمكن أن تكون مكوّنًا.',
+  'No components yet. Select an element (or a few with Shift), then press "Make component" in the Inspector.': 'لا مكوّنات بعد. حدّد عنصرًا (أو عدة عناصر مع Shift)، ثم اضغط «اجعله مكوّنًا» في لوحة الخصائص.',
   // Instagram publish (Export panel)
   'your account': 'حسابك',
   'Slide {n} has problems (shown above). Fix them, then publish.': 'الشريحة {n} فيها مشكلات (معروضة أعلاه). أصلحها ثم انشر.',
