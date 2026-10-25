@@ -8,8 +8,9 @@ import {
   Undo2, Redo2, ZoomIn, ZoomOut, Square, Maximize, RectangleHorizontal, RectangleVertical,
   Download, Plus, LayoutGrid, Eye, AlertTriangle, Keyboard,
   CircleUser, Smartphone, Film, Search, PanelLeftClose, MoreHorizontal,
-  LayoutTemplate, Palette, Type, Layers, BookmarkCheck, ShieldCheck, GalleryHorizontalEnd,
+  LayoutTemplate, Palette, Type, Layers, BookmarkCheck, ShieldCheck, GalleryHorizontalEnd, MessageSquarePlus,
 } from 'lucide-react';
+import { useComments } from '@/lib/editor/comments';
 import { usePalette } from '@/lib/editor/palette';
 import { useEditorStore, ZoomMode } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, PostFormat, AnyElement } from '@/lib/editor/types';
@@ -176,6 +177,7 @@ const DesktopTopBar: React.FC = () => {
   const focusMode = useEditorStore((s) => s.focusMode);
   const toggleFocusMode = useEditorStore((s) => s.toggleFocusMode);
   const post = useEditorStore((s) => s.currentPost());
+  const commentTool = useComments((s) => s.tool);
   const setFormat = useEditorStore((s) => s.setFormat);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
@@ -252,6 +254,10 @@ const DesktopTopBar: React.FC = () => {
           <Button data-testid="add-slide" variant="ghost" size="sm" className="h-7 px-2 gap-1 text-xs whitespace-nowrap" title={t('Add a slide after this one (same style and format) — makes a carousel')}
             disabled={!post} onClick={() => useEditorStore.getState().addSlide()}>
             <GalleryHorizontalEnd className="h-3.5 w-3.5" />{t('Add slide')}
+          </Button>
+          <Button data-testid="comment-tool" aria-pressed={commentTool} variant={commentTool ? 'default' : 'ghost'} size="sm" className="h-7 px-2 gap-1 text-xs whitespace-nowrap"
+            title={t('Comment (C): click the post to pin a note')} disabled={!post} onClick={() => useComments.getState().setTool(!commentTool)}>
+            <MessageSquarePlus className="h-3.5 w-3.5" />{t('Comment')}
           </Button>
         </div>
 

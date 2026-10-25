@@ -93,7 +93,7 @@ export interface Filled { post: Post; filled: string[]; unknown: string[] }
 /** A new post with the look of `template` and the row's values in its slots. `unknown` = row keys that match no slot. */
 export function fillPost(template: Post, row: Row, title: string): Filled {
   const copy: Post = JSON.parse(JSON.stringify(template));
-  delete copy.content; delete copy.revision; delete copy.updatedAt; delete copy.carousel;
+  delete copy.content; delete copy.revision; delete copy.updatedAt; delete copy.carousel; delete copy.comments;
   copy.id = uid();
   copy.createdAt = Date.now();
   copy.title = title;

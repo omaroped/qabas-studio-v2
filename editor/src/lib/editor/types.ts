@@ -203,6 +203,24 @@ export interface Post {
   content?: { id: string; day: number; type: string }; // made from this content-library post (caption lives there)
   carousel?: { id: string; index: number }; // a slide of a carousel set (lib/editor/carousel.ts): set id + place in the set (0 = first)
   stacks?: { id: string; anchor: StackAnchor }[]; // auto-stacks: columns laid out again from the drawn text heights (lib/editor/stack.ts)
+  comments?: PostComment[]; // notes pinned on the post (lib/editor/comments.ts): editor-only, never exported
+}
+
+export interface CommentReply { id: string; text: string; at: number }
+
+/** A note pinned on a spot of the post. Its number is its place in the list, so deleting one (kept, marked deleted) renumbers nothing. */
+export interface PostComment {
+  id: string;
+  text: string;
+  at: number;                // written at (ms)
+  x: number;                 // where it was pinned, % of the canvas (like elements: a format change keeps it in place)
+  y: number;
+  elementId?: string;        // pinned on this element: the pin follows it
+  dx?: number;               // offset from that element's centre, % of the canvas
+  dy?: number;
+  replies: CommentReply[];
+  resolved?: boolean;
+  deleted?: boolean;         // hidden everywhere, kept in the file
 }
 
 export interface StylePreset {

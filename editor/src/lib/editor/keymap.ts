@@ -9,6 +9,7 @@ import { FORMAT_DIMENSIONS, AnyElement } from './types';
 import { postsNewestFirst } from './postOrder';
 import { opacityForKey } from './flip';
 import { pasteReplaceElement } from './pasteReplace';
+import { useComments } from './comments';
 
 /** Text elements can be edited in place (Enter, double-click). */
 export const isTextType = (t: AnyElement['type']) => t !== 'image' && t !== 'rule' && t !== 'dots' && t !== 'seal';
@@ -39,7 +40,11 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
 const KEYMAP: Binding[] = [
   { scope: 'global', test: (e) => mod(e) && !e.shiftKey && e.key.toLowerCase() === 'z', run: (_e, s) => s.undo() },
   { scope: 'global', test: (e) => mod(e) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z')), run: (_e, s) => s.redo() },
-  { scope: 'global', keepDefault: true, test: (e) => e.key === 'Escape', run: (_e, s, host) => { s.selectElement(null); host.setEditingId(null); s.setContextMenu(null); } },
+  { scope: 'global', keepDefault: true, test: (e) => e.key === 'Escape', run: (_e, s, host) => {
+    if (useComments.getState().escape()) return; // a comment draft / thread / the comment tool closes first
+    s.selectElement(null); host.setEditingId(null); s.setContextMenu(null);
+  } },
+  { scope: 'global', test: (e) => !e.shiftKey && plain(e, 'c'), run: () => { const c = useComments.getState(); c.setTool(!c.tool); } }, // comment tool
   { scope: 'global', test: (e) => e.key === '?' || (e.shiftKey && e.key === '/'), run: (_e, _s, host) => host.toggleShortcuts() },
   { scope: 'global', test: (e) => e.key === 'PageDown' || e.key === 'PageUp', run: (e, s) => { // next / previous post (newest first, like the Posts panel)
     const order = postsNewestFirst(s.posts), i = order.findIndex((x) => x.id === s.currentPostId);

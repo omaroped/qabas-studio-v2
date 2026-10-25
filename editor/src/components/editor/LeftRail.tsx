@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useEditorStore, LeftDock } from '@/lib/editor/store';
 import { useT, useLang } from '@/lib/i18n';
 import { HOSTED } from '@/lib/hosted/mode';
-import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History, Table2 } from 'lucide-react';
+import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History, Table2, MessageSquare } from 'lucide-react';
 
 const ALL_ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
   { id: 'posts', icon: <FileText className="h-4 w-4" />, label: 'Posts' },
@@ -17,6 +17,7 @@ const ALL_ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
   { id: 'presets', icon: <Palette className="h-4 w-4" />, label: 'Profile look (presets)' },
   { id: 'layers', icon: <Layers className="h-4 w-4" />, label: 'Layers' },
   { id: 'versions', icon: <History className="h-4 w-4" />, label: 'Versions' },
+  { id: 'comments', icon: <MessageSquare className="h-4 w-4" />, label: 'Comments' },
   { id: 'render', icon: <Download className="h-4 w-4" />, label: 'Render' },
 ];
 // the scholar quote collection and the Turath search (a server route with its cache) live on Omar's computer only

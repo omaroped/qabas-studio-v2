@@ -35,4 +35,12 @@ export function validatePost(value: unknown, id?: string): asserts value is Post
     if (el.type === 'image' && typeof el.src !== 'string') throw new Error(`Element ${el.id}: invalid image source.`);
     if (el.type === 'dots' && (!Number.isInteger(el.count) || (el.count as number) < 0 || (el.count as number) > 100)) throw new Error('Dots count must be between 0 and 100.');
   }
+  const notes = value.comments;
+  if (notes !== undefined) {
+    if (!Array.isArray(notes) || notes.length > 500) throw new Error('Comments must be a list with at most 500 items.');
+    for (const n of notes) {
+      if (!record(n) || typeof n.id !== 'string' || typeof n.text !== 'string' || !finite(n.x) || !finite(n.y) || !finite(n.at) || !Array.isArray(n.replies)) throw new Error('Invalid comment.');
+      if (n.replies.some((r) => !record(r) || typeof r.text !== 'string' || !finite(r.at))) throw new Error(`Comment ${n.id}: invalid reply.`);
+    }
+  }
 }

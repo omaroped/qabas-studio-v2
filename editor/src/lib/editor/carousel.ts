@@ -67,7 +67,7 @@ function titleSlot(post: Post): TextElement | undefined {
  *  goes into the body slot (empty when none is given), an optional title into the title slot. */
 export function slideFrom(from: Post, text = '', title?: string): Post {
   const copy: Post = JSON.parse(JSON.stringify(from));
-  delete copy.content; delete copy.revision; delete copy.updatedAt;
+  delete copy.content; delete copy.revision; delete copy.updatedAt; delete copy.comments;
   const body = bodySlot(from), head = titleSlot(from);
   copy.id = uid();
   copy.createdAt = Date.now();
