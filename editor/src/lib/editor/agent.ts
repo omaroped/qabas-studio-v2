@@ -300,6 +300,15 @@ async function run(action: string, a: Args): Promise<unknown> {
       return placePhoto(url, into, 'Photo');
     }
     case 'reorder_layer': { const el = target(a); s.reorderLayer(el.id, Number(a.index)); return { id: el.id }; }
+    case 'list_components': {
+      const { useComponents, usageCount } = await import('./components');
+      return { components: useComponents.getState().list.map((c) => ({ id: c.id, name: c.name, parts: c.parts.map((p) => p.type), usedIn: usageCount(c.id, s.posts) })) };
+    }
+    case 'insert_component': {
+      const { useComponents, insertComponent } = await import('./components');
+      if (!useComponents.getState().list.some((c) => c.id === a.id)) throw new Error(`No component ${a.id}. See list_components.`);
+      return { ids: insertComponent(String(a.id)) };
+    }
     case 'set_tashkeel': {
       // distance alone leaves with / without as it is; hide alone (or nothing) works as before
       const distance = a.distance === undefined ? undefined : Number(a.distance);

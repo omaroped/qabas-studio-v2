@@ -34,6 +34,7 @@ import { ScrubNumber } from './controls/ScrubNumber';
 import { ColorPicker } from './controls/ColorPicker';
 import { ImageFiltersSection } from './ImageFiltersSection';
 import { StackControls } from './StackControls';
+import { ComponentControls } from './ComponentControls';
 import { useElementGesture, Gesture } from './controls/useElementGesture';
 
 // which inspector sections you opened or closed, remembered in this browser
@@ -365,6 +366,10 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
 
         <Section title="Auto-stack">
           <StackControls element={element} g={g} />
+        </Section>
+
+        <Section title="Component">
+          <ComponentControls element={element} />
         </Section>
 
         {isText && <TypographySection element={element as TextElement} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}

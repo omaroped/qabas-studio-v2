@@ -25,7 +25,7 @@ import { applyTypeScale } from './typeScale';
 import { flipElements, setOpacity } from './flip';
 import { makeStack, unstack, dropEmptyStacks, autoStackIds, stackMates } from './stack';
 
-export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions' | 'template' | 'comments';
+export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions' | 'template' | 'comments' | 'components';
 export type ZoomMode = 'fit' | '50' | '100';
 
 interface EditorState {
@@ -153,7 +153,9 @@ interface EditorState {
   canRedo: () => boolean;
 }
 
-const MAX_HISTORY = 60;
+export const MAX_HISTORY = 60;
+/** True while undo / redo puts a saved copy back (lib/editor/components.ts then updates the other posts without new undo steps). */
+export const history = { restoring: false };
 
 function snapshot(post: Post): Post {
   return JSON.parse(JSON.stringify(post));
@@ -775,11 +777,14 @@ export const useEditorStore = create<EditorState>()(
         if (stack.length === 0) return;
         const prev = stack[stack.length - 1];
         const cur = snapshot(post);
-        set((s) => ({
-          posts: s.posts.map((p) => (p.id === post.id ? withCurrentNumbering(prev, post, s.posts) : p)),
-          undoStack: { ...s.undoStack, [post.id]: stack.slice(0, -1) },
-          redoStack: { ...s.redoStack, [post.id]: [...(s.redoStack[post.id] || []), cur] },
-        }));
+        history.restoring = true;
+        try {
+          set((s) => ({
+            posts: s.posts.map((p) => (p.id === post.id ? withCurrentNumbering(prev, post, s.posts) : p)),
+            undoStack: { ...s.undoStack, [post.id]: stack.slice(0, -1) },
+            redoStack: { ...s.redoStack, [post.id]: [...(s.redoStack[post.id] || []), cur] },
+          }));
+        } finally { history.restoring = false; }
       },
       redo: () => {
         const post = get().currentPost();
@@ -788,11 +793,14 @@ export const useEditorStore = create<EditorState>()(
         if (stack.length === 0) return;
         const next = stack[stack.length - 1];
         const cur = snapshot(post);
-        set((s) => ({
-          posts: s.posts.map((p) => (p.id === post.id ? withCurrentNumbering(next, post, s.posts) : p)),
-          redoStack: { ...s.redoStack, [post.id]: stack.slice(0, -1) },
-          undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []), cur] },
-        }));
+        history.restoring = true;
+        try {
+          set((s) => ({
+            posts: s.posts.map((p) => (p.id === post.id ? withCurrentNumbering(next, post, s.posts) : p)),
+            redoStack: { ...s.redoStack, [post.id]: stack.slice(0, -1) },
+            undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []), cur] },
+          }));
+        } finally { history.restoring = false; }
       },
       canUndo: () => {
         const post = get().currentPost();
@@ -839,6 +847,9 @@ export async function ensureBootstrap() {
   ]);
   // a font you hid never stays in a post (e.g. hidden from another tab or by an AI agent while this tab was closed)
   if (useFonts.getState().families.length) sweepHidden();
+  // components follow the posts' saver (sync.ts), so their copies into other posts are saved too
+  const { startComponentSync } = await import('./components');
+  await startComponentSync().catch((e) => console.error('Loading components failed', e));
   const s = useEditorStore.getState();
   if (s.posts.length === 0) {
     const first = STYLE_PRESETS[0];

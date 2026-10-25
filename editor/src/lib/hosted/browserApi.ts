@@ -3,7 +3,7 @@
 // tombstones, nothing hard-deleted (removed posts go to the 'trash' store), validated writes.
 // Fonts and photos come from static JSON made at build time by scripts/build-web.mjs.
 import { idbAll, idbDel, idbGet, idbPut, askPersistent } from './idb';
-import { validatePost, validPostId } from '../editor/validate';
+import { validatePost, validPostId, validateComponentList } from '../editor/validate';
 import { summarizeFeedback, type Feedback } from '../editor/feedbackSummary';
 import type { Post } from '../editor/types';
 import type { ContentPost } from '../content/content';
@@ -93,6 +93,15 @@ async function route(req: Request, path: string): Promise<Response> {
       if (f.rating !== 'like' && f.rating !== 'dislike') return json({ ok: false, error: 'rating must be like or dislike' }, 400);
       await idbPut('kv', 'feedback', [...all, { ...f, at: Date.now() }].slice(-2000));
       return json({ ok: true });
+    }
+  }
+  if (path === '/api/components') {
+    if (m === 'GET') return json(await kv('components', { components: [] as unknown[] }));
+    if (m === 'PUT') {
+      const b = await body<unknown>();
+      try { validateComponentList(b); } catch (e) { throw new ApiError((e as Error).message, 400); }
+      await idbPut('kv', 'components', { components: b.components });
+      return json({ ok: true, count: b.components.length });
     }
   }
   if (path === '/api/profile') {
