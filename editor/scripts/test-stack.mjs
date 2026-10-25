@@ -3,6 +3,8 @@
 // Three centred elements (title, rule, body) are stacked. A much longer title must push the rule and the body down
 // (no overlap in QA, the gaps kept), while the same post without a stack overlaps. Undo, anchors, the Story safe zone,
 // dragging the column as one, the Inspector buttons (English and Arabic) and taking the stack apart are checked too.
+// A new post from a style comes stacked (drawn where the style puts it, a long verse pushes the poet down), a style
+// marked `autoStack: false` does not, re-applying a style restacks, and the saved posts are left as they were.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +25,13 @@ function check(step, ok, detail = '') { results.push({ step, ok: !!ok, detail })
 
 await p.goto(STUDIO_URL, { waitUntil: 'load' });
 await waitFor(() => p.evaluate(() => !!window.__studio), 60000); await p.waitForTimeout(1500);
+
+// the saved posts as the test found them: their stacks and places (step 14 checks nothing restacked them)
+const POSTS = path.join(DATA, 'posts');
+const layoutOf = (q) => JSON.stringify({ stacks: q.stacks || [], els: q.elements.map((e) => [e.id, e.y, e.stack ?? null]) });
+const savedFiles = () => (fs.existsSync(POSTS) ? fs.readdirSync(POSTS).filter((f) => f.endsWith('.json')) : [])
+  .map((f) => JSON.parse(fs.readFileSync(path.join(POSTS, f), 'utf8')));
+const savedAtStart = Object.fromEntries(savedFiles().map((q) => [q.id, layoutOf(q)]));
 
 const SHORT = 'العلم نور';
 const LONG = 'العِلْمُ نُورٌ يَقْذِفُهُ اللهُ فِي قَلْبِ مَنْ يَشَاءُ مِنْ عِبَادِهِ، وَلَيْسَ العِلْمُ بِكَثْرَةِ الرِّوَايَةِ وَلَكِنَّهُ نُورٌ يَهْدِي بِهِ اللهُ مَنْ يَشَاءُ';
@@ -154,7 +163,49 @@ await p.evaluate(() => { window.__studio.getState().removeElement('st-rule'); wi
 P = await post();
 check('a stack left with one member is taken apart', !P.stacks?.length && !P.elements.some((e) => e.stack));
 
-// 12. Arabic interface: the section speaks Arabic
+// 12. a new post from a style: its centred column comes as one stack, drawn exactly where the style puts it
+const isPending = () => p.evaluate(() => (window.__studio.getState().currentPost().stacks || []).some((s) => s.pending));
+/** Drawn centre and height (native px) of these elements: the text itself for texts. */
+const drawn = (ids) => p.evaluate((ids) => {
+  const c = document.querySelector('.studio-canvas'), cr = c.getBoundingClientRect(), k = cr.width / c.offsetWidth;
+  return Object.fromEntries(ids.map((id) => {
+    const n = c.querySelector(`[data-el-id="${CSS.escape(id)}"] [data-text-inner]`) || c.querySelector(`[data-el-id="${CSS.escape(id)}"]`);
+    const r = n.getBoundingClientRect();
+    return [id, { mid: ((r.top + r.bottom) / 2 - cr.top) / k, t: (r.top - cr.top) / k, b: (r.bottom - cr.top) / k }];
+  }));
+}, ids);
+const styled = await p.evaluate(() => { const S = window.__studio.getState(); S.newPost('hairline-classic', 'feed'); return JSON.parse(JSON.stringify(S.currentPost())); });
+const sMembers = styled.elements.filter((e) => e.stack);
+check('new post from a style: its centred column is one stack', styled.stacks?.length === 1 && styled.stacks[0].pending && sMembers.length >= 2, sMembers.map((e) => e.role || e.type).join(' + '));
+check('the stack is measured on its first drawing', await waitFor(async () => !(await isPending())));
+await p.waitForTimeout(600); await settleQA();
+const sDrawn = await drawn(sMembers.map((e) => e.id)), sH = (await boxes()).H;
+const moved = Math.max(...sMembers.map((e) => Math.abs(sDrawn[e.id].mid - e.y / 100 * sH)));
+check('making it moved nothing (each member drawn at the style\'s place)', moved < 2, `max ${moved.toFixed(1)} px`);
+check('the gaps are the style\'s own', (await post()).elements.filter((e) => e.stack).every((e, i) => i === 0 || typeof e.stackGap === 'number'));
+
+// 13. a long verse: with auto-fit (the style's way) it fits its own box; with a fixed size it pushes the poet down,
+//     QA finds no overlap. Then: take apart, re-applying a style restacks, an excluded style stays loose
+const verse = sMembers.find((e) => e.type === 'verse'), poet = sMembers.find((e) => e.role === 'poet');
+await setText(verse.id, `${LONG}\n${LONG}`); await p.waitForTimeout(900); await settleQA();
+const fitDrawn = await drawn([verse.id, poet.id]);
+check('auto-fit long verse stays in its box, the poet stays', Math.abs(fitDrawn[poet.id].t - sDrawn[poet.id].t) < 2 && (await overlaps()) === 0, `poet ${sDrawn[poet.id].t.toFixed(0)} → ${fitDrawn[poet.id].t.toFixed(0)} px`);
+await p.evaluate((id) => window.__studio.getState().updateElement(id, { fontSizeAuto: false }), verse.id); await p.waitForTimeout(900); await settleQA();
+const vDrawn = await drawn([verse.id, poet.id]);
+check('a long verse pushes the poet down', vDrawn[poet.id].t > sDrawn[poet.id].t + 40, `${sDrawn[poet.id].t.toFixed(0)} → ${vDrawn[poet.id].t.toFixed(0)} px`);
+check('the long verse overlaps nothing (QA)', (await overlaps()) === 0 && vDrawn[poet.id].t >= vDrawn[verse.id].b, `${await overlaps()} overlap issue(s)`);
+await p.evaluate(() => { const S = window.__studio.getState(); S.unstackElement(S.currentPost().elements.find((e) => e.stack).id); });
+check('a style\'s stack can be taken apart', !(await post()).stacks?.length);
+await p.evaluate(() => window.__studio.getState().applyStyle('cinematic-midnight')); await p.waitForTimeout(300);
+P = await post();
+check('re-applying a style restacks', P.stacks?.length === 1 && P.elements.filter((e) => e.stack).length >= 2 && await waitFor(async () => !(await isPending())));
+const loose = await p.evaluate(() => { const S = window.__studio.getState(); S.newPost('dialogue', 'feed'); return S.currentPost(); });
+check('a style marked autoStack: false is not stacked', !loose.stacks?.length && !loose.elements.some((e) => e.stack));
+// open a few saved posts: drawing them must not stack them
+const savedIds = Object.keys(savedAtStart).slice(0, 5);
+for (const id of savedIds) { await p.evaluate((id) => window.__studio.getState().selectPost(id), id); await p.waitForTimeout(700); }
+
+// 14. Arabic interface: the section speaks Arabic
 await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('qabas-lang') || '{"state":{"lang":"en"},"version":0}'); v.state.lang = 'ar'; localStorage.setItem('qabas-lang', JSON.stringify(v)); });
 await p.reload({ waitUntil: 'load' }); await waitFor(() => p.evaluate(() => !!window.__studio), 60000); await p.waitForTimeout(1500);
 await p.evaluate(() => { const S = window.__studio.getState(); const id = S.currentPost().elements[0]?.id; if (id) S.setSelection([id], id); }); await p.waitForTimeout(600);
@@ -162,6 +213,12 @@ const arText = await p.getByTestId('stack-controls').textContent().catch(() => '
 check('Arabic interface: auto-stack in Arabic', /رتّب عمود الوسط|فكّ العمود/.test(arText), arText.slice(0, 60));
 await p.screenshot({ path: path.join(SHOTS, 'stack-arabic.png') });
 await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('qabas-lang')); v.state.lang = 'en'; localStorage.setItem('qabas-lang', JSON.stringify(v)); });
+
+// 15. the saved posts are as the test found them, in the studio (after a reload) and on disk
+const inStudio = await p.evaluate(() => window.__studio.getState().posts);
+const changedHere = inStudio.filter((q) => savedAtStart[q.id] && layoutOf(q) !== savedAtStart[q.id]).length;
+const changedOnDisk = savedFiles().filter((q) => savedAtStart[q.id] && layoutOf(q) !== savedAtStart[q.id]).length;
+check('saved posts are not restacked', Object.keys(savedAtStart).length > 0 && changedHere === 0 && changedOnDisk === 0, `${Object.keys(savedAtStart).length} saved, ${changedHere} changed in the studio, ${changedOnDisk} on disk`);
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await b.close();

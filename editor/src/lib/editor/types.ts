@@ -73,6 +73,8 @@ export interface BaseElement {
 
 /** Where a stack stays put when its texts grow or shrink. */
 export type StackAnchor = 'top' | 'center' | 'bottom';
+/** One auto-stack of a post. `pending`: made without a canvas (from a style), its gaps are measured on the first drawing. */
+export interface PostStack { id: string; anchor: StackAnchor; pending?: boolean }
 
 export interface TextElement extends BaseElement {
   type: 'verse' | 'headline' | 'paragraph' | 'label' | 'logo' | 'footer' | 'counter';
@@ -203,7 +205,7 @@ export interface Post {
   followProfile?: boolean;    // false = this post keeps its own look when the profile preset changes
   content?: { id: string; day: number; type: string }; // made from this content-library post (caption lives there)
   carousel?: { id: string; index: number }; // a slide of a carousel set (lib/editor/carousel.ts): set id + place in the set (0 = first)
-  stacks?: { id: string; anchor: StackAnchor }[]; // auto-stacks: columns laid out again from the drawn text heights (lib/editor/stack.ts)
+  stacks?: PostStack[]; // auto-stacks: columns laid out again from the drawn text heights (lib/editor/stack.ts)
   comments?: PostComment[]; // notes pinned on the post (lib/editor/comments.ts): editor-only, never exported
 }
 
@@ -236,6 +238,7 @@ export interface StylePreset {
   buildElements: (format: PostFormat) => AnyElement[];
   notes?: string; // what doesn't match yet
   keepsOwnLook?: boolean; // designed around its own colours (photo backgrounds, profile pictures): the profile look is not applied
+  autoStack?: false;      // its centred texts stay loose (pinned over a picture, side by side…): a new post is not auto-stacked
 }
 
 export interface TexturePreset {

@@ -299,6 +299,7 @@ const RAW_PRESETS: StylePreset[] = [
     refId: '17',
     description: 'Cover variant of Calligraphic Watermark: one giant title word, dots/diacritics in deep red, red subtitle. Bottom third: image slot fading into background via gradient mask.',
     defaultFormat: 'feed',
+    autoStack: false, // the title sits on the faded photo band
     defaultTextureId: 'calligraphic-watermark',
     palette: { paper: '#F8F4EE', ink: '#1A1A1A', accent: '#9E2A1F', muted: '#B8A995' },
     buildElements: (_f) => {
@@ -378,6 +379,7 @@ const RAW_PRESETS: StylePreset[] = [
     refId: '07',
     description: 'White background. Small label top; verse in bold calligraphic black with reference in gray brackets. Large illustration image slot bleeding to edges with optional annotation arrow in red. For science/miracles carousels.',
     defaultFormat: 'feed',
+    autoStack: false, // the annotation is pinned on the illustration
     defaultTextureId: 'cotton-paper',
     palette: { paper: '#FFFFFF', ink: '#1A1A1A', accent: '#C0392B', muted: '#8A8A8A' },
     buildElements: (_f) => {
@@ -405,6 +407,7 @@ const RAW_PRESETS: StylePreset[] = [
     refId: '05',
     description: 'Full-bleed image slot with dark gradient at top. Verse large in white with tashkeel, top center. Tiny meta labels in corners (Latin small caps + Arabic), small bullet lines with poet + source. Logo bottom-left. Only with images supplied.',
     defaultFormat: 'feed',
+    autoStack: false, // the verse is placed on the full-bleed photo
     defaultTextureId: 'fine-dark-grain',
     palette: { paper: '#0A0A0A', ink: '#FFFFFF', accent: '#E0C56E', muted: '#888888' },
     buildElements: (_f) => {
@@ -432,6 +435,7 @@ const RAW_PRESETS: StylePreset[] = [
     refId: '08',
     description: 'Black with fine grain. Circular portrait image slots with name labels, speech blocks in white alternating sides. Optional style, image slots only.',
     defaultFormat: 'story',
+    autoStack: false, // speech blocks alternate sides
     defaultTextureId: 'fine-dark-grain',
     palette: { paper: '#0A0A0A', ink: '#FFFFFF', accent: '#E0C56E', muted: '#666666' },
     buildElements: (_f) => {
@@ -461,6 +465,7 @@ const RAW_PRESETS: StylePreset[] = [
     refId: 'A',
     description: 'Centred scholar portrait cutout with terracotta halo and sand base, top category pill, quote with highlight bar, English translation, and scholar signature.',
     defaultFormat: 'square',
+    autoStack: false, // the portrait stands on its halo and sand base
     defaultTextureId: 'laid-paper',
     palette: { paper: '#FBF9F4', ink: '#1A1817', accent: '#8E1B1B', muted: '#736E69', panel: '#F3E8C8', highlight: '#FFF38C' },
     buildElements: (f) => {
@@ -540,6 +545,7 @@ const RAW_PRESETS: StylePreset[] = [
     refId: 'B',
     description: 'Editorial split layout with text column on one half and scholar portrait cutout on the other half over a sand baseline.',
     defaultFormat: 'square',
+    autoStack: false, // split layout: text beside the portrait
     defaultTextureId: 'laid-paper',
     palette: { paper: '#FAF7F0', ink: '#1A1918', accent: '#8E1B1B', muted: '#54504D', panel: '#F4EBD9', highlight: '#FFF38C' },
     buildElements: (_f) => {
@@ -596,6 +602,7 @@ const RAW_PRESETS: StylePreset[] = [
     refId: 'C',
     description: 'Portrait layout with prominent halo circle behind scholar cutout and a podcast still image slot across the bottom.',
     defaultFormat: 'feed',
+    autoStack: false, // the portrait sits in its halo over the bottom band
     defaultTextureId: 'cotton-paper',
     palette: { paper: '#FFFFFF', ink: '#1A1918', accent: '#8E1B1B', muted: '#54504D', panel: '#FAF7F0', highlight: '#FFF38C' },
     buildElements: (_f) => {
@@ -968,6 +975,7 @@ const RAW_PRESETS: StylePreset[] = [
     refId: 'E',
     description: 'Textured stucco plaster canvas, indigo navy & rust coral chalk typography, center social handle, centered gold bisht scholar cutout.',
     defaultFormat: 'feed',
+    autoStack: false, // the name is pinned beside the cutout
     defaultTextureId: 'stucco-plaster',
     palette: { paper: '#EAECEF', ink: '#2B4C6F', accent: '#C84B31', muted: '#6F7B8C', highlight: '#FBE8E4' },
     buildElements: (_f) => {
@@ -1069,6 +1077,7 @@ const RAW_PRESETS: StylePreset[] = [
     refId: 'G',
     description: 'Aged craft paper, vintage French carte postale collage, author portrait with warm amber halo, terracotta 3D quote glyph, pinned note card.',
     defaultFormat: 'feed',
+    autoStack: false, // a collage of pinned, overlapping pieces
     defaultTextureId: 'laid-paper',
     palette: { paper: '#E4DDD2', ink: '#1A1816', accent: '#D97736', muted: '#7C7469', panel: '#F5F2EB', highlight: '#FDE8D7' },
     buildElements: (_f) => {

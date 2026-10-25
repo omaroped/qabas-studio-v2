@@ -273,13 +273,13 @@ export const Canvas: React.FC = () => {
   useLayoutEffect(() => {
     const el = canvasRef.current;
     if (!post?.stacks?.length || !el || gesture.active) return;
-    const moves = relayoutStacks(post, el);
-    if (!moves) { stackRuns.current.n = 0; return; }
+    const run = relayoutStacks(post, el);
+    if (!run) { stackRuns.current.n = 0; return; }
     // a layout that keeps changing (a text whose height flips between two values) is left after a few rounds
-    const key = Object.keys(moves).sort().join(',');
+    const key = Object.keys(run.moves).sort().join(',');
     stackRuns.current = { key, n: stackRuns.current.key === key ? stackRuns.current.n + 1 : 1 };
-    if (stackRuns.current.n > 4) { console.warn('Auto-stack: layout did not settle, left as it is', moves); return; }
-    useEditorStore.getState().applyStackLayout(post.id, moves);
+    if (stackRuns.current.n > 4) { console.warn('Auto-stack: layout did not settle, left as it is', run.moves); return; }
+    useEditorStore.getState().applyStackLayout(post.id, run.moves, run.measured);
   }, [post, fontsTick, gestureEnd]);
 
   // QA: re-check the real rendered canvas shortly after every change (and after fonts load)
