@@ -38,6 +38,8 @@ export const AGENT_ACTIONS: Record<string, string> = {
   copy_style: '{ id | type+index } — copy font, size, colours, tashkeel colour and effects (not the text or position).',
   paste_style: '{ id | type+index | ids? } — paste the copied style (default: the selected elements).',
   reorder_layer: '{ id | type+index, index } — move a layer: index 0 = front (top of the Layers list).',
+  list_components: 'The studio\'s components (logo, footer, signature… saved once, shared by every post): id, name, parts, how many posts use it. Editing the text or look of an instance changes it in every post.',
+  insert_component: '{ id } — place a component (from list_components) in the open post, on top, at its saved place. Returns the new element ids; move them with update_element (x, y stay this post\'s own).',
   set_tashkeel: '{ hide?, distance?, id? | type? } — show or hide tashkeel, and/or move it: distance -10…40 = % of the font size the harakat sit further from the letters (above go up, below go down; negative = closer; 0 = the font\'s own). On one element, or on every text of the post.',
   apply_type_scale: '{ mode? } — put every text size on the type scale (steps of ×1.2 from the main text). mode = "snap" (default: nearest step, keeps the look) or "roles" (fixed size per role: heading +2, body −2, poet −3, label/footer −5). Returns how many changed.',
   undo: 'Undo the last change.',
