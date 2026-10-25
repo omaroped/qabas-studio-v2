@@ -7,12 +7,11 @@ import { ElementContent } from './ElementContent';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { useQA } from '@/lib/editor/qa';
 import { snapTargets, snapBox } from '@/lib/editor/snap';
-import { stripMarkers } from '@/lib/editor/markers';
 import { gesture, beginGesture, endGesture, openKeyboardNow } from '@/lib/editor/touchUi';
 import { nearestGaps } from '@/lib/editor/gaps';
 import type { CanvasGuides } from './Canvas';
 import { isTextType } from '@/lib/editor/keymap';
-import { stackMates } from '@/lib/editor/stack';
+import { stackMates, isBackdrop } from '@/lib/editor/stack';
 
 import { elementTransform } from '@/lib/editor/flip';
 const DRAG_START_PX = 4;     // a tap (mouse) never moves the element
@@ -20,13 +19,6 @@ const DRAG_START_TOUCH = 6;  // fingers wobble a little more
 const LONG_PRESS_MS = 500;   // touch and hold = the context menu
 const DOUBLE_TAP_MS = 350;
 
-/** Background panels, frames and full-page photos: clicks pass through them to what you can see (text, pictures).
- *  Select them from Layers or with Ctrl+click (which walks down through everything at that spot). */
-function isBackdrop(el: AnyElement): boolean {
-  if (el.role === 'frame' || el.role === 'band' || el.role === 'background') return true;
-  if ('text' in el && typeof (el as { text?: unknown }).text === 'string' && ['paragraph', 'headline', 'label', 'footer'].includes(el.type)) return !stripMarkers((el as { text: string }).text).trim();
-  return el.type === 'image' && el.width >= 95 && el.height >= 95;
-}
 interface Props {
   element: AnyElement;
   canvasW: number; // native px (e.g. 1080)

@@ -112,8 +112,9 @@ export function relayoutStacks(post: Post, canvasEl: HTMLElement): { moves: Stac
   return Object.keys(out).length || measured.length ? { moves: out, measured } : null;
 }
 
-/** Background panels, frames, full-page photos and empty text boxes: never part of a column. */
-function isBackdrop(e: AnyElement): boolean {
+/** Background panels, frames, full-page photos and empty text boxes: never part of a column, and clicks
+ *  (and comment pins) pass through them to what you can see. */
+export function isBackdrop(e: AnyElement): boolean {
   if (e.role === 'background' || e.role === 'frame' || e.role === 'band') return true;
   if (isText(e)) return !stripMarkers(e.text).trim();
   return e.type === 'image' && e.width >= 95 && e.height >= 95;

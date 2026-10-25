@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import type { AnyElement, Post, PostComment } from './types';
 import { uid } from './elements';
 import { pointInElement } from './marquee';
+import { isBackdrop } from './stack';
 
 const MAX_TEXT = 4000;
 const clamp = (v: number) => Math.min(100, Math.max(0, v));
@@ -22,9 +23,6 @@ export function commentPoint(post: Post, c: PostComment): { x: number; y: number
   if (!el) return { x: c.x, y: c.y };
   return { x: clamp(el.x + (c.dx ?? 0)), y: clamp(el.y + (c.dy ?? 0)) };
 }
-
-// Layers that fill the whole page (background photo, frame, band) are not what a note is about.
-const isBackdrop = (e: AnyElement) => e.role === 'background' || e.role === 'frame' || e.role === 'band' || (e.width >= 95 && e.height >= 95);
 
 /** The top visible element under the canvas point (percent), or null when the note is on the bare post. */
 export function pickElement(post: Post, x: number, y: number, w: number, h: number): AnyElement | null {
