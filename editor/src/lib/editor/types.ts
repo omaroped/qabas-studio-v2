@@ -68,6 +68,7 @@ export interface BaseElement {
   slot?: string;   // template field name on a text element (verse, poet, source…): a list fills it (lib/editor/templateFields.ts)
   stack?: string;     // auto-stack this element belongs to (Post.stacks; lib/editor/stack.ts)
   stackGap?: number;  // space above it in its stack, px at a 1080px-wide canvas
+  component?: { id: string; part: string }; // instance of a studio component (lib/editor/components.ts): its look comes from that part
 }
 
 /** Where a stack stays put when its texts grow or shrink. */
