@@ -23,7 +23,7 @@ import { withTurathVerse } from './turathVerse';
 import { slidesOf, numberSet, slideFrom } from './carousel';
 import { applyTypeScale } from './typeScale';
 import { flipElements, setOpacity } from './flip';
-import { makeStack, unstack, dropEmptyStacks, autoStackIds, stackMates } from './stack';
+import { makeStack, unstack, dropEmptyStacks, autoStackIds, stackMates, anchorFor, stackColumn, type StackMoves } from './stack';
 
 export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions' | 'template';
 export type ZoomMode = 'fit' | '50' | '100';
@@ -142,8 +142,8 @@ interface EditorState {
   autoStack: () => number;
   unstackElement: (id: string) => void;
   setStackAnchor: (stackId: string, anchor: StackAnchor) => void;
-  /** Positions found by measuring the canvas: not an undo step (undo brings back the change that caused them). */
-  applyStackLayout: (postId: string, moves: Record<string, { y: number; height: number }>) => void;
+  /** Positions found by measuring the canvas (and the gaps of `measured` pending stacks): not an undo step (undo brings back the change that caused them). */
+  applyStackLayout: (postId: string, moves: StackMoves, measured?: string[]) => void;
 
   undo: () => void;
   redo: () => void;
@@ -205,6 +205,12 @@ async function guardFonts(pairs: { before: Post; after: Post }[]) {
 /** A new, unsaved post of a style (fonts you hid already swapped). */
 function freshOf(st: ReturnType<typeof styleById>, format: PostFormat): Post {
   return dropHidden({ ...makePost(st.id, { ...st.palette }, st.buildElements(format), format, st.defaultTextureId), createdAt: Date.now(), followProfile: !st.keepsOwnLook });
+}
+
+/** A post just laid out by a style: its centred column becomes one auto-stack (styles with `autoStack: false` stay loose). */
+function stackedOf(st: ReturnType<typeof styleById>, post: Post): Post {
+  const loose = { ...post, stacks: [] };
+  return st.autoStack === false ? loose : stackColumn(loose);
 }
 
 /** Fonts available on this computer (null until the list is loaded: then fonts are not checked). */
@@ -299,7 +305,7 @@ export const useEditorStore = create<EditorState>()(
 
       newPost: (styleId = 'hairline-classic', format = 'feed') => {
         const style = styleById(styleId);
-        const base = dropHidden({ ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now(), followProfile: !style.keepsOwnLook });
+        const base = stackedOf(style, dropHidden({ ...makePost(style.id, style.palette, style.buildElements(format), format, style.defaultTextureId), createdAt: Date.now(), followProfile: !style.keepsOwnLook }));
         const active = style.keepsOwnLook ? null : presetById(get().activePresetId);
         const post = active ? withLook(base, active, fontsAvail()) : base;
         if (active) setTimeout(() => guardFonts([{ before: base, after: post }]), 0);
@@ -458,7 +464,7 @@ export const useEditorStore = create<EditorState>()(
         const textureConfig: TextureConfig = { tint: tex.defaultTint, intensity: tex.defaultIntensity, scale: tex.defaultScale, blend: tex.defaultBlend };
         // styles built around their own colours never take the profile look; leaving one goes back to following the profile
         const followProfile = style.keepsOwnLook ? false : styleById(post.styleId).keepsOwnLook ? true : post.followProfile;
-        const fresh: Post = dropHidden({ ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: carryText(post, style.buildElements(post.format), post.format), presetId: null, followProfile }); // your words move into the new layout
+        const fresh: Post = stackedOf(style, dropHidden({ ...post, styleId: style.id, palette: { ...style.palette }, textureId: style.defaultTextureId, textureConfig, elements: carryText(post, style.buildElements(post.format), post.format), presetId: null, followProfile })); // your words move into the new layout
         // keep the post's look: the profile preset (or its own override) is applied on top of the new layout
         const look = style.keepsOwnLook ? null : followProfile === false ? presetById(post.presetId) : presetById(get().activePresetId);
         const next = look ? withLook(fresh, look, fontsAvail()) : fresh;
@@ -653,7 +659,7 @@ export const useEditorStore = create<EditorState>()(
         if (!post) return;
         const style = styleById(post.styleId);
         const prev = snapshot(post);
-        const fresh = dropHidden({ ...post, palette: { ...style.palette }, elements: style.buildElements(post.format) });
+        const fresh = stackedOf(style, dropHidden({ ...post, palette: { ...style.palette }, elements: style.buildElements(post.format) }));
         const look = post.followProfile === false ? presetById(post.presetId) : presetById(get().activePresetId);
         const next = look ? withLook(fresh, look, fontsAvail()) : withLook(fresh, null, null);
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), selectedElementId: null, undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
@@ -743,7 +749,7 @@ export const useEditorStore = create<EditorState>()(
         const post = get().currentPost();
         if (!post) return 0;
         const ids = autoStackIds(post);
-        return get().stackElements(ids) ? ids.length : 0;
+        return get().stackElements(ids, anchorFor(post, ids)) ? ids.length : 0;
       },
       unstackElement: (id) => {
         const post = get().currentPost();
@@ -754,8 +760,11 @@ export const useEditorStore = create<EditorState>()(
         const post = get().currentPost();
         if (post?.stacks?.some((s) => s.id === stackId && s.anchor !== anchor)) commitPost(post, { ...post, stacks: post.stacks.map((s) => (s.id === stackId ? { ...s, anchor } : s)) });
       },
-      applyStackLayout: (postId, moves) => set((s) => ({
-        posts: s.posts.map((p) => (p.id !== postId ? p : { ...p, elements: p.elements.map((e) => (moves[e.id] ? ({ ...e, ...moves[e.id] } as AnyElement) : e)) })),
+      applyStackLayout: (postId, moves, measured = []) => set((s) => ({
+        posts: s.posts.map((p) => (p.id !== postId ? p : {
+          ...p, elements: p.elements.map((e) => (moves[e.id] ? ({ ...e, ...moves[e.id] } as AnyElement) : e)),
+          ...(measured.length ? { stacks: p.stacks?.map((st) => (measured.includes(st.id) ? { id: st.id, anchor: st.anchor } : st)) } : {}),
+        })),
       })),
 
       undo: () => {

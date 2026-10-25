@@ -2,6 +2,7 @@ import type { AnyElement, Post, TextElement } from './types';
 import { FORMAT_DIMENSIONS } from './types';
 import { counter, headline, paragraph, rule, uid, verse } from './elements';
 import { familyName } from './fonts';
+import { withoutStacks } from './stack';
 import { boxesOf, gapBefore, heightOf, type FontRole, type Measure, type PlanContext, type PlanResult, type SlideKind, type TextBox } from './series';
 
 // Series composer, part 2: turn a plan (series.ts) into carousel slides that share one look.
@@ -131,7 +132,7 @@ export function buildSlides(template: Post, plan: PlanResult, o: BuildOptions): 
       elements: [...frame, ...texts],
     };
     delete post.content; delete post.revision; delete post.updatedAt; delete post.carousel;
-    return post;
+    return withoutStacks(post); // the planner placed the texts; the template's stack would hold only its frame
   });
   return { slides, kinds: plan.slides.map((s) => s.kind) };
 }
