@@ -256,6 +256,9 @@ await waitFor(() => vEl().fontSizeAuto === true);
 // the "se" handle still resizes the bayt and the poet line does not move
 const poetEl = () => disk(created.id).elements.find((e) => e.role === 'poet');
 const poet0 = poetEl(), bay0 = vEl();
+// a new post comes auto-stacked: the poet line is taken out of the column first (in a stack it follows the bayt's growth)
+await p.evaluate((pid) => window.__studio.getState().unstackElement(pid), poet0.id);
+await waitFor(() => !poetEl().stack);
 await p.evaluate(([pid, b]) => window.__studio.getState().updateElement(pid, { x: b.x + b.width / 2, y: b.y + b.height / 2, zIndex: b.zIndex + 5 }), [poet0.id, bay0]);
 await p.evaluate((id) => window.__studio.getState().selectElement(id), vid); await settle(800);
 await waitFor(() => { const q = poetEl(); return Math.abs(q.x - (bay0.x + bay0.width / 2)) < 0.1 && Math.abs(q.y - (bay0.y + bay0.height / 2)) < 0.1; });
