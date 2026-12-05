@@ -45,7 +45,7 @@ try {
       if (calls === 1) await new Promise((r) => setTimeout(r, 1000));
       const res = await route.fetch(); active--; await route.fulfill({ response: res });
     });
-    await patchTitle('First slow save'); await poll(() => calls > 0); await patchTitle('Newest ordered save'); await poll(() => read(id)?.title === 'Newest ordered save'); assert.equal(max, 1); await page.unroute(`**/api/posts/${id}`);
+    await patchTitle('First slow save'); await poll(() => calls > 0); await patchTitle('Newest ordered save'); await poll(() => read(id)?.title === 'Newest ordered save' && active === 0); assert.equal(max, 1); // the file is written before the reply reaches the handler: unroute only once no save is in flight await page.unroute(`**/api/posts/${id}`);
   });
   await test('Deleting while a save is in flight cannot resurrect the post', async () => {
     const doomed = await create(); let started = false;
