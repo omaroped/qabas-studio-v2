@@ -113,10 +113,17 @@ try {
     assert.deepEqual(await clean.evaluate(() => window.__studio.getState().currentPost().elements), before);
   });
   await clean.evaluate(() => { const s = window.__studio.getState(); s.setPostLook('style'); s.selectElement(null); s.setWorkspacePanel('canvas'); });
+  // Phones (<768 px) have their own top bar: the language switch sits in the "More" sheet.
+  const pickLang = async (lang, width) => {
+    if (width < 768) {
+      await clean.getByTestId('phone-more').click(); const btn = clean.getByTestId(`menu-lang-${lang}`); await btn.click();
+      assert.equal(await btn.getAttribute('aria-pressed'), 'true'); await clean.getByTestId('sheet-close').click(); await clean.getByTestId('sheet-menu').waitFor({ state: 'detached' });
+    } else await clean.getByTestId(`lang-${lang}`).click();
+  };
   const layouts = [];
   await test('Desktop, tablet and phone keep the canvas and export inside the viewport in both languages', async () => {
     for (const lang of ['en', 'ar']) for (const width of [390, 768, 1440, 1920]) {
-      await clean.setViewportSize({ width, height: 900 }); await clean.getByTestId(`lang-${lang}`).click(); await clean.waitForTimeout(600);
+      await clean.setViewportSize({ width, height: 900 }); await clean.waitForTimeout(300); await pickLang(lang, width); await clean.waitForTimeout(600);
       const m = await clean.evaluate(() => { const c = document.querySelector('.studio-canvas').getBoundingClientRect(), e = document.querySelector('[data-testid="topbar-export"]').getBoundingClientRect(); return { width: innerWidth, scroll: document.documentElement.scrollWidth, canvas: { x: c.x, right: c.right, width: c.width }, export: { x: e.x, right: e.right } }; });
       assert.ok(m.scroll <= width); assert.ok(m.export.x >= 0 && m.export.right <= width + 1); assert.ok(m.canvas.x >= 0 && m.canvas.right <= width + 1 && m.canvas.width >= 250);
       await clean.screenshot({ path: path.join(evidence, `after-${lang}-${width}.png`) }); layouts.push({ lang, ...m });
@@ -124,14 +131,19 @@ try {
     fs.writeFileSync(path.join(evidence, 'responsive.json'), JSON.stringify(layouts, null, 2));
   });
   await test('Phone library and element settings remain reachable by touch controls', async () => {
-    await clean.setViewportSize({ width: 390, height: 900 }); await clean.getByTestId('lang-en').click();
-    await clean.getByTestId('workspace-library').click(); await clean.getByRole('button', { name: 'Styles', exact: true }).click();
-    assert.ok(await clean.locator('.studio-library').isVisible());
-    await clean.getByTestId('workspace-canvas').click(); await clean.locator('.studio-canvas [data-el-type="verse"]').first().click();
-    await clean.getByTestId('workspace-inspector').click(); assert.ok(await clean.getByTestId('size-input').isVisible());
+    // phone UI: the bottom bar opens the library sheets (Posts, Styles); a selected text's "More" opens its full settings
+    await clean.setViewportSize({ width: 390, height: 900 }); await clean.waitForTimeout(300); await pickLang('en', 390);
+    await clean.evaluate(() => window.__studio.getState().selectElement(null));
+    await clean.getByTestId('mbar-posts').click(); await clean.getByTestId('sheet-posts').waitFor(); assert.ok(await clean.getByTestId('sheet-posts').isVisible());
+    await clean.getByTestId('sheet-close').click(); await clean.getByTestId('sheet-posts').waitFor({ state: 'detached' });
+    await clean.getByTestId('mbar-style').click(); await clean.getByTestId('sheet-style').waitFor();
+    assert.ok(await clean.getByTestId('sheet-style').isVisible() && await clean.getByTestId('sheet-style').getByTestId('styles-search').isVisible());
+    await clean.getByTestId('sheet-close').click(); await clean.getByTestId('sheet-style').waitFor({ state: 'detached' });
+    await clean.locator('.studio-canvas [data-el-type="verse"]').first().click(); await clean.getByTestId('mobile-bar').and(clean.locator('[data-kind="text"]')).waitFor();
+    await clean.getByTestId('mbar-more').click(); await clean.getByTestId('sheet-more').waitFor(); const size = clean.getByTestId('sheet-more').getByTestId('size-input'); assert.ok(await size.isVisible());
     const before = await clean.evaluate(() => window.__studio.getState().selectedElement().fontSize);
-    await clean.getByTestId('size-input').fill(String(before - 2));
-    await clean.getByTestId('workspace-canvas').click(); await poll(() => read(id)?.elements.some((e) => e.type === 'verse' && e.fontSize === before - 2));
+    await size.fill(String(before - 2));
+    await clean.getByTestId('sheet-close').click(); await poll(() => read(id)?.elements.some((e) => e.type === 'verse' && e.fontSize === before - 2));
     await clean.screenshot({ path: path.join(evidence, 'phone-edited.png') });
   });
   await test('Quick switcher loads on demand and is keyboard operable', async () => {
