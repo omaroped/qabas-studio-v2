@@ -73,8 +73,8 @@ const RAW_PRESETS: StylePreset[] = [
         // Vertically centered block between hairlines (y=11 → y=92, center y=51.5).
         // Two verses + poet name form a 3-row cluster centered on y=51.5.
         verse({ x: 50, y: 39, width: 78, height: 28, role: 'quote', text: `${SADR}\n${AJUZ}`, color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 64, lineHeight: 1.9, zIndex: 3 }),
-        // poet name flanked by dots
-        paragraph({ x: 50, y: 58, width: 30, height: 4, role: 'poet', text: `·  ${POET}  ·`, color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 24, textAlign: 'center', lineHeight: 1.2, zIndex: 4 }),
+        // poet name flanked by dots, on the poet step of the type scale (64 / 1.2³ ≈ 37)
+        paragraph({ x: 50, y: 58.5, width: 50, height: 5, role: 'poet', text: `·  ${POET}  ·`, color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 37, textAlign: 'center', lineHeight: 1.2, zIndex: 4 }),
         rule({ x: 50, y: 92, width: 70, height: 0.3, color: muted, thickness: 1, zIndex: 1 }),
         footer({ x: 50, y: 94, text: '@QAB.ASA', color: ink, zIndex: 2 }),
       ];

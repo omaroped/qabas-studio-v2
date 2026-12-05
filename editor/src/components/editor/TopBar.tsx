@@ -229,7 +229,8 @@ const DesktopTopBar: React.FC = () => {
                     className={`h-7 px-2 rounded text-[11px] flex items-center gap-1.5 transition-colors ${post?.format === f ? 'bg-white shadow-sm text-black' : 'text-[var(--studio-muted)] hover:text-black'}`}
                   >
                     {FORMAT_ICONS[f]}
-                    <span className="hidden 2xl:inline capitalize">{t(f.charAt(0).toUpperCase() + f.slice(1))}</span>
+                    {/* names: all of them from 1536 px; between 1280 and 1535 only the chosen format's, so the tools row keeps its room */}
+                    <span className={`hidden ${post?.format === f ? 'xl:inline' : ''} 2xl:inline capitalize`}>{t(f.charAt(0).toUpperCase() + f.slice(1))}</span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">{t(FORMAT_DIMENSIONS[f].label)}</TooltipContent>
