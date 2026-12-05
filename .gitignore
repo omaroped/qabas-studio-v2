@@ -47,3 +47,11 @@ backups/
 *.tar
 *.zip
 _to_delete/
+
+# Omar's files brought in from ~/Downloads and test evidence: kept on the laptop, never published
+_data_from_downloads/
+_docs_from_downloads/
+_exports_to_review/
+brand-drafts/from_downloads/
+docs/upgrade-evidence/
+*.tar
