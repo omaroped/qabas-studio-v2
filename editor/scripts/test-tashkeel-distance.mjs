@@ -83,7 +83,12 @@ const GOLD = [0xd4, 0xa0, 0x17];
 const ink = (await post()).palette.ink, INK = [1, 3, 5].map((i) => parseInt(ink.slice(i, i + 2), 16));
 
 // ── 1. The slider in the tashkeel card ────────────────────────────────
-// one line with marks above (fatha, damma, shadda, sukun) and below (kasra): fixed size so nothing re-fits
+// one line with marks above (fatha, damma, shadda, sukun) and below (kasra): fixed size so nothing re-fits.
+// A post from a style now comes auto-stacked, and in a stack plain text hugs its lines (the box shrinks to one line
+// height), so the moved marks would leave the measured box. The verse is taken out of the column first so it keeps
+// the style's roomy box, as this test was written for.
+await S((id) => window.__studio.getState().unstackElement(id), verse.id);
+await waitFor(async () => !(await el(verse.id)).stack);
 await update(verse.id, { text: 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ', baytLayout: undefined, fontSizeAuto: false, fontSize: 64, tashkeelColor: '#D4A017' });
 await lookReady(verse.id); await settle(1800);
 await p.locator(`[data-el-id="${verse.id}"]`).click(); await settle(500);
