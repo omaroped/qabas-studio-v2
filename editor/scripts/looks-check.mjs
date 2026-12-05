@@ -2,7 +2,7 @@
 // fails if any text is hard to read against what is behind it, or a highlight bar does not read under its text.
 // Uses its own studio page (never your tab) and removes what it makes. Run with the studio open.
 import { chromium } from 'playwright';
-const STUDIO = 'http://localhost:8765';
+const STUDIO = process.env.STUDIO_URL || 'http://localhost:8765'; // a test studio can be named, like the other tests
 const STY = ['night-archive', 'hairline-classic', 'highlighter-quote', 'coral-glossary', 'explainer-bayt', 'calligraphic-watermark', 'reflection-question', 'panel-card', 'carousel-cover', 'cinematic-midnight', 'luxury-parchment', 'maroon-blush'];
 const LOOKS = ['style', 'warm-paper-ink', 'cinematic-midnight', 'luxury-parchment', 'midnight-brass', 'andalusian-twilight', 'andalusian-olive', 'editorial-mono'];
 const OWN = new Set(['night-archive']); // styles that keep their own colours
