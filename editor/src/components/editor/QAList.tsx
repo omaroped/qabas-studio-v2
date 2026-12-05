@@ -45,7 +45,7 @@ export const QABadge: React.FC<{ onClick: () => void }> = ({ onClick }) => {
   return (
     <button data-testid="qa-badge" data-checking={checking} title={tip} onClick={onClick} className={`${checking ? 'opacity-60 ' : ''}h-7 px-2.5 rounded-md text-[11px] whitespace-nowrap shrink-0 flex items-center gap-1.5 border ${errors ? 'text-red-700 bg-red-50 border-red-200' : warnings ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'}`}>
       {errors ? <AlertCircle className="h-3.5 w-3.5" /> : warnings ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-      {errors ? plural('{n} problem(s)', errors) : warnings ? plural('{n} note(s)', warnings) : t('Checks passed')}
+      {errors ? plural('{n} problem(s)', errors) : warnings ? plural('{n} note(s)', warnings) : <span className="studio-qa-passed-label">{t('Checks passed')}</span>}
     </button>
   );
 };
