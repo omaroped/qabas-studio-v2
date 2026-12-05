@@ -1,12 +1,11 @@
 {
   "fontsDirs": [
     "./fonts",
-    "/home/omar/Desktop/programming/Daily activities/design/assets/fonts",
-    "/home/omar/Desktop/Daily activities/media_and_design_studio/3_poetry_and_reflections/social-studio/brand/fonts"
+    "${QABAS_WORKSPACE}/design/assets/fonts",
+    "${QABAS_WORKSPACE}/media_and_design_studio/3_poetry_and_reflections/social-studio/brand/fonts"
   ],
   "photosDirs": [
-    "./templates",
-    "/home/omar/Desktop/programming/Daily activities/media_and_design_studio/studio_tools/static_posts/templates"
+    "./templates"
   ],
   "favoritesFile": "./data/user_favorite_fonts.json",
   "dataDir": "./data"
