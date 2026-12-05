@@ -1,7 +1,7 @@
 'use client';
 
 import { useEditorStore } from './store';
-import { useFonts } from './fonts';
+import { useFonts, familyName } from './fonts';
 import { useTaste, orderFavorites } from './taste';
 import { useQA, runQA } from './qa';
 import { stripMarkers } from './markers';
@@ -9,7 +9,7 @@ import { presetById } from '../styles/profilePresets';
 import { readSeries, planSeries, keywordOf, type FontRole, type Marks, type Unit, type SlideKind } from './series';
 import { buildSlides, fontsOfTemplate, frameOf, type SeriesFonts } from './seriesBuild';
 import { domMeasurer } from './measureText';
-import type { PostFormat } from './types';
+import type { Post, PostFormat, TextElement } from './types';
 
 // Series composer, part 3 (in the studio): read → choose fonts that can draw every letter → measure → plan → build →
 // save as one carousel → run the quality check on every slide. The AI calls it once with the whole text.
@@ -93,6 +93,30 @@ async function fontsThatDraw(want: SeriesFonts, units: Unit[]): Promise<SeriesFo
   }
 }
 
+/** The frame's own text (footer, handle, running labels) keeps the look's font only if that font draws it, else the first series font that does. */
+async function frameFontsThatDraw(slides: Post[], fonts: SeriesFonts): Promise<Post[]> {
+  const texts = slides.flatMap((p) => p.elements).filter((e): e is TextElement => 'fontFamily' in e && !e.hidden && !!stripMarkers((e as TextElement).text ?? '').trim());
+  const favs = orderFavorites(useFonts.getState().families.filter((f) => f.script === 'arabic')).map((f) => f.family);
+  const candidates = [...new Set([fonts.body, fonts.display, fonts.title, 'NT Panorama Naskh', 'thmanyah serif display', ...favs])].filter(usable);
+  const keyOf = (e: TextElement) => `${familyName(e.fontFamily)}\u0000${stripMarkers(e.text)}`;
+  const own = [...new Map(texts.map((e) => [keyOf(e), { id: keyOf(e), family: familyName(e.fontFamily), text: stripMarkers(e.text) }])).values()];
+  try {
+    const first = await checkGlyphs(own);
+    const bad = own.filter((i) => (first[i.id] ?? []).length);
+    if (!bad.length) return slides;
+    const tries = bad.flatMap((i) => candidates.map((family) => ({ id: `${i.id}\u0000${family}`, family, text: i.text })));
+    const second = await checkGlyphs(tries);
+    const swap = new Map(bad.map((i) => [i.id, candidates.find((f) => !(second[`${i.id}\u0000${f}`] ?? [f]).length)]));
+    return slides.map((p) => ({ ...p, elements: p.elements.map((e) => {
+      const f = 'fontFamily' in e && !e.hidden ? swap.get(keyOf(e as TextElement)) : undefined;
+      return f ? { ...e, fontFamily: `"${familyName(f)}", serif` } : e;
+    }) }));
+  } catch (e) {
+    console.warn('Could not check the frame fonts; keeping them (QA still flags missing letters)', e);
+    return slides;
+  }
+}
+
 /** Read the text, pick fonts that draw it, measure and plan (one slide only when single), then build the posts (not saved yet). */
 async function compose(a: SeriesArgs, single: boolean) {
   const text = String(a.text ?? '');
@@ -131,6 +155,7 @@ async function compose(a: SeriesArgs, single: boolean) {
       }
     }
     const built = buildSlides(template, plan!, { title: single ? a.title?.trim() || undefined : title, measure, fonts, single, ctx: { sizes: plan!.sizes, widthPx: columnPx, emphasis, marks } });
+    built.slides = await frameFontsThatDraw(built.slides, fonts);
     return { built, sizes: plan!.sizes, fonts, marks };
   } finally { done(); }
 }

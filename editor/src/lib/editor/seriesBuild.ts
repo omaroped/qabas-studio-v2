@@ -20,6 +20,7 @@ const FRAME_GAP = 40;
 function decorOf(template: Post): AnyElement[] {
   return template.elements.filter((e) => {
     if (e.hidden) return false;
+    if (e.role === 'poet') return false; // the style's sample attribution ("— المُتَنَبِّي", even as a footer) is not who said this text
     if (DECOR_TYPES.has(e.type) || (e.role && DECOR_ROLES.has(e.role))) return true;
     if (e.type === 'image') return !!(e as { src?: string }).src; // an empty image slot would show "IMAGE SLOT"
     return e.type === 'label' && (e.y < 20 || e.y > 80); // small running labels in the top / bottom band
