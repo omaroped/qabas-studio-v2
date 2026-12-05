@@ -24,6 +24,10 @@ interface SeriesReport {
   slides: { id: string; slide: number; kind: SlideKind; errors: string[]; warnings: string[] }[];
 }
 
+/** Open-licence fonts that ship with the studio (tracked in editor/fonts) and draw everything a series needs (ﷺ « » ﴿ ﴾ ” and Uthmani marks like ۡ ۢ):
+ *  the last resort when the look's fonts, the house fonts and your favourites cannot (e.g. a checkout without the paid fonts). */
+const SHIPPED_FALLBACKS = ['Amiri', 'Noto Naskh Arabic', 'Scheherazade New'];
+
 /** Fonts you may use: on this computer (once the list is loaded) and not hidden by Omar. */
 function usable(family: string): boolean {
   if (!family || useTaste.getState().bannedFonts.includes(family)) return false;
@@ -80,7 +84,7 @@ async function fontsThatDraw(want: SeriesFonts, units: Unit[]): Promise<SeriesFo
   const texts = textsByRole(units);
   const favs = orderFavorites(useFonts.getState().families.filter((f) => f.script === 'arabic')).map((f) => f.family);
   const roles: FontRole[] = ['body', 'display', 'title'];
-  const candidates = (r: FontRole) => [...new Set([want[r], ...roles.map((x) => want[x]), 'NT Panorama Naskh', 'thmanyah serif display', ...favs])].filter(usable);
+  const candidates = (r: FontRole) => [...new Set([want[r], ...roles.map((x) => want[x]), 'NT Panorama Naskh', 'thmanyah serif display', ...favs, ...SHIPPED_FALLBACKS])].filter(usable);
   const items = roles.flatMap((r) => candidates(r).map((family) => ({ id: `${r}:${family}`, family, text: stripMarkers(texts[r]) })));
   try {
     const results = await checkGlyphs(items);
@@ -97,7 +101,7 @@ async function fontsThatDraw(want: SeriesFonts, units: Unit[]): Promise<SeriesFo
 async function frameFontsThatDraw(slides: Post[], fonts: SeriesFonts): Promise<Post[]> {
   const texts = slides.flatMap((p) => p.elements).filter((e): e is TextElement => 'fontFamily' in e && !e.hidden && !!stripMarkers((e as TextElement).text ?? '').trim());
   const favs = orderFavorites(useFonts.getState().families.filter((f) => f.script === 'arabic')).map((f) => f.family);
-  const candidates = [...new Set([fonts.body, fonts.display, fonts.title, 'NT Panorama Naskh', 'thmanyah serif display', ...favs])].filter(usable);
+  const candidates = [...new Set([fonts.body, fonts.display, fonts.title, 'NT Panorama Naskh', 'thmanyah serif display', ...favs, ...SHIPPED_FALLBACKS])].filter(usable);
   const keyOf = (e: TextElement) => `${familyName(e.fontFamily)}\u0000${stripMarkers(e.text)}`;
   const own = [...new Map(texts.map((e) => [keyOf(e), { id: keyOf(e), family: familyName(e.fontFamily), text: stripMarkers(e.text) }])).values()];
   try {
