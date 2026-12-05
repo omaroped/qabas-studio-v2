@@ -50,6 +50,13 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/** A family name exactly as the editor writes it back: familyName() trims and drops quotes and everything after a comma,
+ *  and CSS matches names exactly, so a font named " Thuluth Alsmt7017" or "hf," would never match its own @font-face. */
+function cleanFamily(raw: string, file: string): string {
+  const name = raw.replace(/[\u0000-\u001f",]/g, ' ').trim().replace(/^'+|'+$/g, '').trim();
+  return name || path.basename(file, path.extname(file));
+}
+
 function inspect(file: string): Omit<FontFile, 'favorite'> | null {
   try {
     let f = fontkit.openSync(file);
@@ -67,7 +74,7 @@ function inspect(file: string): Omit<FontFile, 'favorite'> | null {
       id: crypto.createHash('sha1').update(file).digest('hex').slice(0, 12),
       file,
       fileName: path.basename(file),
-      family,
+      family: cleanFamily(family, file),
       subfamily: sub,
       weight,
       italic: /italic|oblique/i.test(sub) || (os2.fsSelection & 1) === 1,
@@ -111,7 +118,8 @@ export function scanFonts(force = false): FontFile[] {
     for (const file of walk(dir)) {
       const st = fs.statSync(file);
       const key = `${file}|${st.mtimeMs}|${st.size}`;
-      const info = key in cache ? cache[key] : inspect(file);
+      const cached = key in cache ? cache[key] : inspect(file);
+      const info = cached && { ...cached, family: cleanFamily(cached.family, file) }; // index files written before cleanFamily hold raw names
       next[key] = info;
       if (!info) continue;
       const favorite = favs.has(info.fileName.toLowerCase()) || favs.has(info.family.toLowerCase())
