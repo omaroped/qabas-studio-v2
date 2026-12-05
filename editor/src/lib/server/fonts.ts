@@ -62,7 +62,7 @@ function inspect(file: string): Omit<FontFile, 'favorite'> | null {
     let weight: number | [number, number] = os2.usWeightClass || 400;
     if (axes.wght) weight = [Math.round(axes.wght.min), Math.round(axes.wght.max)];
     const sub = String(f.subfamilyName || 'Regular');
-    const family = String(f.getName?.('preferredFamily') || f.familyName || path.basename(file, path.extname(file)));
+    const family = String(f.getName?.('preferredFamily') || f.familyName || path.basename(file, path.extname(file))).trim();
     return {
       id: crypto.createHash('sha1').update(file).digest('hex').slice(0, 12),
       file,
@@ -114,9 +114,12 @@ export function scanFonts(force = false): FontFile[] {
       const info = key in cache ? cache[key] : inspect(file);
       next[key] = info;
       if (!info) continue;
-      const favorite = favs.has(info.fileName.toLowerCase()) || favs.has(info.family.toLowerCase())
+      // some fonts carry spaces around their name (" Thuluth Alsmt7017", "Amin "): the editor reads a post's family
+      // trimmed (familyName), so an untrimmed name could be drawn but never matched (hiding it left it in the post)
+      const family = info.family.trim() || path.basename(info.fileName, path.extname(info.fileName));
+      const favorite = favs.has(info.fileName.toLowerCase()) || favs.has(family.toLowerCase())
         || favs.has(path.basename(info.fileName, path.extname(info.fileName)).toLowerCase());
-      files.push({ ...info, favorite });
+      files.push({ ...info, family, favorite });
     }
   }
   try { fs.writeFileSync(cacheFile, JSON.stringify(next)); } catch { /* read-only is fine */ }

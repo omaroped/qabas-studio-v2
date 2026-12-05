@@ -32,7 +32,7 @@ for (const fileName of cfg.fonts) {
   if (f.fonts) f = f.fonts[0];
   const has = (cps) => cps.every((c) => f.hasGlyphForCodePoint(c));
   const script = has(ARABIC_LETTERS) ? (has(TASHKEEL) ? 'arabic' : 'arabic-no-tashkeel') : 'latin';
-  const family = String(f.getName?.('preferredFamily') || f.familyName);
+  const family = String(f.getName?.('preferredFamily') || f.familyName).trim() || path.basename(fileName, path.extname(fileName)); // no stray spaces: the editor matches families trimmed
   const sub = String(f.subfamilyName || 'Regular');
   const axes = f.variationAxes || {};
   const weight = axes.wght ? [Math.round(axes.wght.min), Math.round(axes.wght.max)] : (f['OS/2']?.usWeightClass || 400);
