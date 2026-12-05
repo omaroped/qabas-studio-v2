@@ -52,7 +52,7 @@ export function newElement(kind: AnyElement['type']): AnyElement | null {
 }
 
 /** Export the current post with the usual toasts; onBlocked runs when the checker stops the export. */
-export async function exportWithToast(onBlocked: () => void) {
+async function exportWithToast(onBlocked: () => void) {
   try {
     const r = await exportCurrentPost();
     if (!r.ok) {
@@ -163,7 +163,7 @@ export const PhoneMenu: React.FC = () => {
       <div className="studio-menu-row"><span>{t('Interface language')}</span>
         <div className="studio-segs">
           {(['en', 'ar'] as const).map((l) => (
-            <button key={l} aria-pressed={lang === l} className={seg(lang === l)} onClick={() => setLang(l)}>{l === 'en' ? 'EN' : 'ع'}</button>
+            <button key={l} data-testid={`menu-lang-${l}`} aria-pressed={lang === l} className={seg(lang === l)} onClick={() => setLang(l)}>{l === 'en' ? 'EN' : 'ع'}</button>
           ))}
         </div>
       </div>
