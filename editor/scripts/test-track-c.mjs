@@ -123,7 +123,9 @@ await S(() => window.__studio.getState().undo()); await settle(600);
 check('Undo removes the arc headline', !(await el('trackc-arc')));
 
 // ── 3. Multi-select + align, arrow keys move the group ───────────────
-const box = (id, x, y, w, text) => S(({ v, id, x, y, w, text }) => window.__studio.getState().addElement({ ...v, id, type: 'headline', text, x, y, width: w, height: 10, fontSize: 48, fontSizeAuto: false, baytLayout: undefined, zIndex: 80, tashkeelColor: undefined, arc: undefined }), { v: verse, id, x, y, w, text });
+// two loose headlines made from the verse's look (a post from a style comes auto-stacked: the copies leave its stack,
+// like a duplicate does, or the column would move them when their size changes)
+const box = (id, x, y, w, text) => S(({ v, id, x, y, w, text }) => window.__studio.getState().addElement({ ...v, id, type: 'headline', text, x, y, width: w, height: 10, fontSize: 48, fontSizeAuto: false, baytLayout: undefined, zIndex: 80, tashkeelColor: undefined, arc: undefined, stack: undefined, stackGap: undefined }), { v: verse, id, x, y, w, text });
 await box('trackc-a', 30, 40, 30, 'أَلِف'); await box('trackc-b', 66, 62, 20, 'بَاء'); await settle(1200);
 await p.locator('[data-el-id="trackc-a"]').click();
 await p.locator('[data-el-id="trackc-b"]').click({ modifiers: ['Shift'] }); await settle(400);
