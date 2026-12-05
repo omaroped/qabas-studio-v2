@@ -331,7 +331,7 @@ const RAW_PRESETS: StylePreset[] = [
       const white = '#F5F7FA';
       // four diamond markers on panel corners
       const diamond = (x: number, y: number) =>
-        paragraph({ x, y, width: 2, height: 2, role: 'divider', text: '◆', color: '#A9B4C0', fontFamily: '"Inter", sans-serif', fontSize: 14, textAlign: 'center', lineHeight: 1, zIndex: 4 });
+        paragraph({ x, y, width: 2, height: 2, role: 'ornament', text: '◆', color: '#A9B4C0', fontFamily: '"Inter", sans-serif', fontSize: 14, textAlign: 'center', lineHeight: 1, zIndex: 4 });
       return [
         // dark panel as an image-less box rendered via paragraph with boxed bg
         paragraph({ x: 50, y: 50, width: 70, height: 60, text: '', color: white, boxed: true, boxBg: panel, boxColor: white, fontFamily: '"Inter", sans-serif', fontSize: 1, textAlign: 'center', zIndex: 2 }),
