@@ -50,7 +50,11 @@ await box.fill('verse'); await box.press('Enter'); await settle(400);
 const slotOf = (id) => p.evaluate((i) => window.__studio.getState().currentPost().elements.find((e) => e.id === i)?.slot, id);
 check('Typing a name and Enter saves it on the element', (await slotOf(A.id)) === 'verse');
 await p.evaluate(({ B, C }) => { const s = window.__studio.getState(); s.updateElement(B.id, { slot: 'poet' }); if (C) s.updateElement(C.id, { slot: 'source' }); }, { B, C });
-// a fixed-size verse so a long row really overflows (auto-fit would shrink it)
+// a fixed-size verse so a long row really overflows (auto-fit would shrink it). A post from a style now comes
+// auto-stacked, and in a stack plain text hugs its lines (its box grows with the text), so the verse is taken out of
+// the column first: then its box keeps its size and a long row overflows it.
+await p.evaluate((id) => window.__studio.getState().unstackElement(id), A.id);
+await waitFor(() => p.evaluate((id) => !window.__studio.getState().currentPost().elements.find((e) => e.id === id)?.stack, A.id));
 await p.evaluate((id) => window.__studio.getState().updateElement(id, { fontSizeAuto: false, fontSize: 110 }), A.id);
 await settle(500);
 check('The slots poet' + (C ? ' and source' : '') + ' are saved', (await slotOf(B.id)) === 'poet' && (!C || (await slotOf(C.id)) === 'source'));
