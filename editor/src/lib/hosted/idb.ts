@@ -38,6 +38,40 @@ export async function askPersistent(): Promise<boolean> {
   catch (e) { console.warn('Persistent storage request failed:', e); return false; }
 }
 
+export interface PostWrites {
+  put: (store: 'posts' | 'tombstones' | 'trash', key: string, value: unknown) => void;
+  del: (store: 'posts' | 'tombstones' | 'trash', key: string) => void;
+}
+
+/**
+ * Read a post and its tombstone, then write, all in ONE readwrite transaction over posts, tombstones and trash.
+ * IndexedDB runs overlapping readwrite transactions one after the other, also across tabs, so two saves that
+ * carry the same revision can never both pass the check. If `decide` throws, the transaction is aborted and
+ * nothing is written; the error is passed on unchanged (an ApiError keeps its status).
+ */
+export async function postTransaction<P, T>(id: string, decide: (current: P | undefined, tombstone: unknown, w: PostWrites) => T): Promise<T> {
+  const d = await db();
+  return new Promise<T>((resolve, reject) => {
+    const tx = d.transaction(['posts', 'tombstones', 'trash'], 'readwrite');
+    const w: PostWrites = { put: (s, k, v) => { tx.objectStore(s).put(v, k); }, del: (s, k) => { tx.objectStore(s).delete(k); } };
+    const postReq = tx.objectStore('posts').get(id);
+    const tombReq = tx.objectStore('tombstones').get(id);
+    let result: T;
+    let failed = false;
+    tombReq.onsuccess = () => {   // requests in one transaction finish in order: the post was read first
+      try {
+        result = decide(postReq.result as P | undefined, tombReq.result, w);
+      } catch (error) {
+        failed = true;
+        tx.abort();
+        reject(error);
+      }
+    };
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = tx.onabort = () => { if (!failed) reject(tx.error ?? new Error('Browser storage write failed (is the disk full?).')); };
+  });
+}
+
 /** One read/modify/write transaction, including any archived entries, across browser tabs. */
 export async function updateKey<T>(key: string, initial: T, edit: (current: T, archive: (item: unknown) => void) => T): Promise<T> {
   const d = await db();

@@ -5,7 +5,7 @@
 import { installFontFaces, mergeFontFamilies, uploadBrowserFont, uploadedFonts } from './fonts';
 import { MAX_FONT_BYTES } from '../editor/text/fontUpload';
 import type { FontFamily } from '../editor/text/fonts';
-import { idbAll, idbDel, idbGet, idbPut, askPersistent, updateKey } from './idb';
+import { idbAll, idbDel, idbGet, idbPut, askPersistent, updateKey, postTransaction } from './idb';
 import { validatePost, validPostId, validateComponentList } from '../editor/persistence/validate';
 import { summarizeFeedback, type Feedback } from '../editor/prefs/feedbackSummary';
 import { MAX_VERSIONS, validKey, validateVersion, versionMeta, type Version } from '../editor/persistence/versions';
@@ -24,26 +24,30 @@ function revisionHeader(req: Request): number | undefined {
   if (!/^\d+$/.test(v) || !Number.isSafeInteger(Number(v))) throw new ApiError('Invalid post revision.', 400);
   return Number(v);
 }
-async function checkRevision(id: string, expected?: number) {
-  const current = await idbGet<Post>('posts', id);
+function checkRevision(current: Post | undefined, expected?: number) {
   if (expected !== undefined && (current?.revision ?? 0) !== expected) throw new ApiError('This post changed in another tab. Download your recovery copy, then reload to see the latest saved version.', 409);
   return current?.revision ?? 0;
 }
+// The revision check and the write (or the move to trash) run in one IndexedDB transaction, so two tabs
+// that send the same revision get one 200 and one 409, never two 200s with one edit lost.
 async function savePost(id: string, post: unknown, expected?: number) {
   if (!validPostId(id)) throw new ApiError('Invalid post ID.', 400);
   try { validatePost(post, id); } catch (e) { throw new ApiError((e as Error).message, 400); }
-  if (await idbGet('tombstones', id)) throw new ApiError('This post was deleted in another tab. Download your recovery copy before reloading.', 409);
-  const revision = (await checkRevision(id, expected)) + 1;
-  const saved = { ...(post as Post), revision, updatedAt: Date.now() };
-  await idbPut('posts', id, saved);
-  return { revision, updatedAt: saved.updatedAt };
+  return postTransaction<Post, { revision: number; updatedAt: number }>(id, (current, tombstone, w) => {
+    if (tombstone) throw new ApiError('This post was deleted in another tab. Download your recovery copy before reloading.', 409);
+    const revision = checkRevision(current, expected) + 1;
+    const saved = { ...(post as Post), revision, updatedAt: Date.now() };
+    w.put('posts', id, saved);
+    return { revision, updatedAt: saved.updatedAt };
+  });
 }
 async function trashPost(id: string, expected?: number) {
   if (!validPostId(id)) throw new ApiError('Invalid post ID.', 400);
-  await checkRevision(id, expected);
-  const current = await idbGet<Post>('posts', id);
-  await idbPut('tombstones', id, { id, deletedAt: Date.now() });
-  if (current) { await idbPut('trash', `${id}_${Date.now()}`, current); await idbDel('posts', id); }
+  await postTransaction<Post, void>(id, (current, _tombstone, w) => {
+    checkRevision(current, expected);
+    w.put('tombstones', id, { id, deletedAt: Date.now() });
+    if (current) { w.put('trash', `${id}_${Date.now()}`, current); w.del('posts', id); }
+  });
 }
 
 // ── content library (mirrors server/content.ts) ───────────────────────────
