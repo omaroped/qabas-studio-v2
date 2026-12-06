@@ -45,7 +45,8 @@
     "test:harmony": "node scripts/tests/harmony.mjs",
     "test:brandkit": "node scripts/tests/brandkit.mjs",
     "test:image-filters": "node scripts/tests/image-filters.mjs",
-    "test:video": "node scripts/tests/video.mjs"
+    "test:video": "node scripts/tests/video.mjs",
+    "test:web-save": "node scripts/tests/web-save.mjs"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "^1.2.2",
