@@ -4,6 +4,7 @@ import { counter, headline, imageSlot, makePost, paragraph, rule } from '../elem
 import { paletteForComposition } from './imageLooks';
 import { parseImageComposition, type ImageComposition, type ImageSlide } from './imageComposition';
 import { useEditorStore } from '../store';
+import { waitForSaved } from '../persistence/sync';
 import { useTaste } from '../prefs/taste';
 import { stripMarkers } from '../text/markers';
 import { cssFamily, useFonts } from '../text/fonts';
@@ -129,11 +130,16 @@ export async function composeImages(input: unknown) {
       ids = store.commitCarousel(posts);
     }
     const current = useEditorStore.getState().currentPost();
+    // the set counts as done only once every slide is stored; a failed slide stays queued for Retry save
+    let saveError = '';
+    try { await waitForSaved(ids); } catch (e) { saveError = (e as Error).message; console.warn('compose_images: slide set not fully saved', e); }
     return {
       open: ids[0],
       set: current?.carousel?.id,
       slides: ids.map((id, i) => ({ id, layout: plan.slides[i].layout })),
       fonts: { title: fonts.title, body: fonts.body },
+      saved: !saveError,
+      ...(saveError ? { saveError, fix: 'The unsaved slides stay in the save queue: press Retry save, or download the recovery copy.' } : {}),
       checked: 'Fonts cover the text, and text was measured before saving. Run QA for the selected slide before export.',
     };
   } finally { done(); }

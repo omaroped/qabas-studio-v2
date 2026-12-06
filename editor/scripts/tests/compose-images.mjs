@@ -52,6 +52,9 @@ try {
   assert.deepEqual([...visible], [open], 'the composer opens the cover only');
   console.log('PASS one composition call for ten editable slides (' + (Date.now() - started) + ' ms, ' + fonts.title + ')');
 
+  assert.equal(reply.result.saved, true, 'compose_images reports the whole set saved: ' + JSON.stringify(reply.result.saveError));
+  const onDisk = new Set((await fetch(new URL('/api/posts', url)).then((r) => r.json())).posts.map((p) => p.id));
+  assert.deepEqual(composed.filter((s) => !onDisk.has(s.id)).map((s) => s.id), [], 'every slide is on disk when compose_images answers');
   const pending = new Set(composed.map((s) => s.id));
   const deadline = Date.now() + 12000;
   while (pending.size && Date.now() < deadline) {
@@ -93,6 +96,33 @@ try {
   assert.equal(modelCalls, 1, 'a successful composition does not ask the model to write a receipt');
   assert.equal(await page.evaluate(() => window.__studio.getState().posts.length), before + 20);
   console.log('PASS chat → one mock model request → editable ten-slide carousel → local receipt');
+
+  // A slide the server refuses: the chat must not say "ready", and Retry save must store it afterwards.
+  const serverIds = async () => new Set((await fetch(new URL('/api/posts', url)).then((r) => r.json())).posts.map((p) => p.id));
+  const known = await serverIds();
+  const refuse = (route) => {
+    const body = route.request().method() === 'PUT' ? route.request().postDataJSON() : null;
+    if (body?.title?.endsWith('· 3')) return route.fulfill({ status: 400, json: { ok: false, error: 'Test: slide 3 refused' } });
+    return route.fallback();
+  };
+  await page.route('**/api/posts/*', refuse);
+  await page.getByTestId('assistant-input').fill('صمّم كاروسيل آخر من عشر شرائح.');
+  await page.getByTestId('assistant-send').click();
+  await page.getByTestId('assistant-reply').filter({ hasText: 'not all of them are saved yet' }).filter({ hasText: '(1 of 10 not saved: Test: slide 3 refused)' }).waitFor();
+  assert.equal(await page.getByTestId('assistant-reply').filter({ hasText: 'Your 10 editable slides are ready.' }).count(), 1, 'no second "ready" receipt for a half-saved set');
+  const newIds = (await page.evaluate(() => window.__studio.getState().posts.map((p) => p.id))).filter((id) => !known.has(id));
+  assert.equal(newIds.length, 10);
+  const missing = () => serverIds().then((ids) => newIds.filter((id) => !ids.has(id)));
+  assert.equal((await missing()).length, 1, 'exactly the refused slide is missing on disk');
+  console.log('PASS a refused slide: the chat says not all slides are saved, the other nine are stored');
+
+  await page.unroute('**/api/posts/*', refuse);
+  await page.getByTestId('retry-save').click();
+  const retryDeadline = Date.now() + 12000;
+  let left = await missing();
+  while (left.length && Date.now() < retryDeadline) { await new Promise((resolve) => setTimeout(resolve, 150)); left = await missing(); }
+  assert.deepEqual(left, [], 'Retry save stores the refused slide');
+  console.log('PASS Retry save completes the slide set');
 } finally {
   await browser.close();
 }

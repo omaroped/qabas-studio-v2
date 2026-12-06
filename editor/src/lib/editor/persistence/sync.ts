@@ -105,6 +105,39 @@ export function retrySaves() {
   }
 }
 
+/** Automatic retries are spent: the entry waits for the Retry button (or going back online). */
+const givenUp = (entry: Pending) => entry.blocked || (!!entry.error && !entry.running && entry.attempts > 5);
+
+/**
+ * Resolve once every listed post is stored (none of them left in the outbox). Queued writes start at once
+ * instead of after the edit pause. Once every unsaved one has hit a revision conflict or run out of automatic
+ * retries (or `timeoutMs` passes), rejects with how many are unsaved; the outbox keeps them for Retry save.
+ */
+export function waitForSaved(ids: string[], timeoutMs = 30000): Promise<void> {
+  // without the store subscription nothing is queued, so "nothing pending" would not mean "saved"
+  if (!subscribed) return Promise.reject(new Error('Saving has not started yet (the post library is still loading).'));
+  for (const id of ids) { const entry = pending.get(id); if (entry) arm(id, entry, 0); }
+  return new Promise<void>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (error?: Error) => {
+      clearTimeout(timer); stop();
+      if (error) reject(error); else resolve();
+    };
+    const check = () => {
+      const open = ids.filter((id) => pending.has(id));
+      if (!open.length) return finish();
+      const entries = open.map((id) => pending.get(id)!);
+      if (entries.every(givenUp)) finish(new Error(`${open.length} of ${ids.length} not saved: ${entries[0].error || 'save failed'}`));
+    };
+    const stop = onSaveState(check);
+    timer = setTimeout(() => {
+      const open = ids.filter((id) => pending.has(id));
+      finish(new Error(`${open.length} of ${ids.length} still saving after ${Math.round(timeoutMs / 1000)} s${saveState.error ? `: ${saveState.error}` : ''}`));
+    }, timeoutMs);
+    check();
+  });
+}
+
 export function downloadRecovery() {
   const blob = new Blob([JSON.stringify({ savedAt: new Date().toISOString(), documents: recoveryData() }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob), a = document.createElement('a');

@@ -54,7 +54,8 @@ async function callTool(name: string, input: Json): Promise<{ ok: boolean; resul
 
 function compositionReceipt(name: string | undefined, reply: Awaited<ReturnType<typeof callTool>>): string | undefined {
   if (name !== 'studio_compose_images' || !reply.ok) return;
-  const { slides } = reply.result as { slides: unknown[] };
+  const { slides, saved, saveError } = reply.result as { slides: unknown[]; saved?: boolean; saveError?: string };
+  if (saved === false) return tr('Your {n} slides are built, but not all of them are saved yet. Press Retry save before you export.', { n: slides.length }) + (saveError ? ` (${saveError})` : '');
   return slides.length === 1 ? tr('Your editable image is ready.') : tr('Your {n} editable slides are ready.', { n: slides.length });
 }
 

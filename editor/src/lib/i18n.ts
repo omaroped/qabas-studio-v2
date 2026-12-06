@@ -442,6 +442,7 @@ const AR: Record<string, string> = {
   'path': 'مسار حر', 'Freehand path': 'مسار حر', 'Draw': 'رسم', 'Cancel drawing': 'إلغاء الرسم', 'Draw on the canvas': 'ارسم على اللوحة',
   'Your editable image is ready.': 'صورتك القابلة للتعديل جاهزة.',
   'Your {n} editable slides are ready.': 'جهزت {n} شرائح قابلة للتعديل.',
+  'Your {n} slides are built, but not all of them are saved yet. Press Retry save before you export.': 'بُنيت {n} شرائح، لكن بعضها لم يُحفظ بعد. اضغط «إعادة الحفظ» قبل التصدير.',
   'Rulers': 'المساطر', 'Horizontal ruler': 'المسطرة الأفقية', 'Vertical ruler': 'المسطرة العمودية', 'Alignment guide': 'خط محاذاة',
   'Drag to move. Delete removes the guide.': 'اسحب لتحريك الخط. اضغط Delete لإزالته.',
   'Custom shortcuts': 'اختصارات مخصّصة', 'Reset shortcuts': 'استعادة الاختصارات الافتراضية',
