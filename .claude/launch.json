@@ -5,7 +5,7 @@
       "name": "web-edition",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "editor/scripts/serve-web.mjs"
+        "editor/scripts/servers/serve-web.mjs"
       ],
       "port": 8790
     },

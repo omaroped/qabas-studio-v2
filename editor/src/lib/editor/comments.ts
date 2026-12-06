@@ -4,8 +4,8 @@
 import { create } from 'zustand';
 import type { AnyElement, Post, PostComment } from './types';
 import { uid } from './elements';
-import { pointInElement } from './marquee';
-import { isBackdrop } from './stack';
+import { pointInElement } from './canvas/marquee';
+import { isBackdrop } from './canvas/stack';
 
 const MAX_TEXT = 4000;
 const clamp = (v: number) => Math.min(100, Math.max(0, v));

@@ -5,8 +5,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bold, Highlighter, Eraser, Tag } from 'lucide-react';
 import { Palette, TextElement } from '@/lib/editor/types';
-import { applyMark, marksInRange } from '@/lib/editor/markers';
-import { domToMarkers, selectionOffsets, selectOffsets, Mark } from '@/lib/editor/richEdit';
+import { applyMark, marksInRange } from '@/lib/editor/text/markers';
+import { domToMarkers, selectionOffsets, selectOffsets, Mark } from '@/lib/editor/text/richEdit';
 
 // Text edited directly on the canvas. The text keeps its real styling while you type.
 // Selecting part of it shows a small toolbar that writes the inline markers

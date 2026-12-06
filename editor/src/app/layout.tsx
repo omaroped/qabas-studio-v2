@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   twitter: { card: siteUrl ? "summary_large_image" : "summary", title: "Qabas Studio", description, images: shareImages },
 };
 
-export const viewport: Viewport = { themeColor: "#1c1c1c", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#1c1c1c", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

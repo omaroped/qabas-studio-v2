@@ -6,7 +6,9 @@ import { HOSTED } from '../hosted/mode';
 
 // Which AI the studio chat talks to. The key is the user's own, kept only in this browser
 // (localStorage) and sent only to the provider they chose — never to Qabas or anyone else.
-export type ProviderId = 'openrouter' | 'anthropic' | 'ollama' | 'custom' | 'agy';
+export type LocalAgent = 'agy' | 'claude-code';
+export type ProviderId = 'openrouter' | 'anthropic' | 'ollama' | 'custom' | LocalAgent;
+export const isLocalAgent = (id: ProviderId): id is LocalAgent => id === 'agy' || id === 'claude-code';
 interface ProviderInfo { id: ProviderId; name: string; baseUrl: string; needsKey: boolean; keyUrl?: string; note: string; defaultModel: string }
 
 export const PROVIDERS: ProviderInfo[] = [
@@ -14,7 +16,10 @@ export const PROVIDERS: ProviderInfo[] = [
   { id: 'anthropic', name: 'Claude (Anthropic)', baseUrl: 'https://api.anthropic.com/v1', needsKey: true, keyUrl: 'https://console.anthropic.com/settings/keys', note: 'Best at following design rules. Paid per use.', defaultModel: 'claude-sonnet-5-5' },
   { id: 'ollama', name: 'Ollama (this computer)', baseUrl: 'http://localhost:11434/v1', needsKey: false, note: 'Free and private. Start Ollama with OLLAMA_ORIGINS set to this site.', defaultModel: 'qwen3:8b' },
   { id: 'custom', name: 'Other (OpenAI-compatible)', baseUrl: '', needsKey: false, note: 'Any server that speaks the OpenAI chat API with tools.', defaultModel: '' },
-  ...(HOSTED ? [] : [{ id: 'agy' as const, name: 'Antigravity CLI (agy)', baseUrl: '', needsKey: false, note: 'The agy program on this computer.', defaultModel: '' }]),
+  ...(HOSTED ? [] : [
+    { id: 'agy' as const, name: 'Antigravity', baseUrl: '', needsKey: false, note: 'Uses the account signed in to Antigravity on this computer.', defaultModel: '' },
+    { id: 'claude-code' as const, name: 'Claude Code', baseUrl: '', needsKey: false, note: 'Uses the account signed in to Claude Code on this computer.', defaultModel: '' },
+  ]),
 ];
 export const ANTHROPIC_MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'];
 
@@ -40,7 +45,10 @@ export const useAiSettings = create<AiSettings>()(persist((set) => ({
 }), { name: 'qabas-ai', partialize: ({ provider, keys, models, baseUrls }) => ({ provider, keys, models, baseUrls }) }));
 
 export function activeProvider() {
-  const s = useAiSettings.getState();
+  return configuredProvider(useAiSettings.getState());
+}
+
+export function configuredProvider(s: AiSettings) {
   const info = PROVIDERS.find((p) => p.id === s.provider) ?? PROVIDERS[0];
   return { info, key: s.keys[info.id] ?? '', model: s.models[info.id] || info.defaultModel, baseUrl: s.baseUrls[info.id] || info.baseUrl };
 }

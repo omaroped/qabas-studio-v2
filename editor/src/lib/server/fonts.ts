@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const fontkit = require('fontkit');
+import * as fontkit from 'fontkit';
+import { fontType } from '../editor/text/fontUpload';
 import { loadConfig, ensureDir } from './config';
 
 // ── What we check ────────────────────────────────────────────────────────
@@ -102,20 +102,23 @@ function loadFavorites(file?: string): Set<string> {
   return out;
 }
 
-let memo: { at: number; files: FontFile[] } | null = null;
+const fontDirStamp = (dir: string) => fs.statSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+let memo: { at: number; files: FontFile[]; dir: string; stamp: number } | null = null;
 
 /** Scan all font folders. Results are cached on disk (keyed by path + mtime) so 274 fonts load fast. */
 export function scanFonts(force = false): FontFile[] {
-  if (memo && !force && Date.now() - memo.at < 10_000) return memo.files;
+  if (memo && !force && Date.now() - memo.at < 10_000 && fontDirStamp(memo.dir) === memo.stamp) return memo.files;
   const cfg = loadConfig();
+  const dir = path.join(cfg.dataDir, 'fonts');
+  const stamp = fontDirStamp(dir);
   const cacheFile = path.join(ensureDir(cfg.dataDir), '.font-index-v2.json'); // v2: tatweel no longer required
   let cache: IndexCache = {};
   try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch { /* fresh */ }
   const next: IndexCache = {};
   const favs = loadFavorites(cfg.favoritesFile);
   const files: FontFile[] = [];
-  for (const dir of cfg.fontsDirs) {
-    for (const file of walk(dir)) {
+  for (const folder of [...cfg.fontsDirs, dir]) {
+    for (const file of walk(folder)) {
       const st = fs.statSync(file);
       const key = `${file}|${st.mtimeMs}|${st.size}`;
       const cached = key in cache ? cache[key] : inspect(file);
@@ -128,7 +131,7 @@ export function scanFonts(force = false): FontFile[] {
     }
   }
   try { fs.writeFileSync(cacheFile, JSON.stringify(next)); } catch { /* read-only is fine */ }
-  memo = { at: Date.now(), files };
+  memo = { at: Date.now(), files, dir, stamp };
   return files;
 }
 
@@ -155,7 +158,7 @@ export function fontFamilies(): FontFamily[] {
 export function fontFaceCss(): string {
   return scanFonts().map((f) => {
     const weight = Array.isArray(f.weight) ? `${f.weight[0]} ${f.weight[1]}` : String(f.weight);
-    return `@font-face{font-family:"${f.family.replace(/"/g, '')}";src:url("/api/fonts/file/${f.id}") format("${f.format}");font-weight:${weight};font-style:${f.italic ? 'italic' : 'normal'};font-display:block;}`;
+    return `@font-face{font-family:"${f.family.replace(/["\\]/g, '\\$&')}";src:url("/api/fonts/file/${f.id}") format("${f.format}");font-weight:${weight};font-style:${f.italic ? 'italic' : 'normal'};font-display:block;}`;
   }).join('\n');
 }
 
@@ -175,4 +178,34 @@ export function missingGlyphs(family: string, text: string): string[] {
     if (!opened.some((o: { hasGlyphForCodePoint: (c: number) => boolean }) => o.hasGlyphForCodePoint(cp))) missing.add(ch);
   }
   return [...missing];
+}
+
+/** Validate before publishing. The hash identifies duplicates and the scanner serves the published file. */
+export function installFont(name: string, bytes: Buffer): string | null {
+  const ext = fontType(name, bytes);
+  if (!ext) return null;
+  let family: string;
+  try {
+    const face = fontkit.create(bytes);
+    if (face.fonts || !face.characterSet.length || !face.familyName) return null;
+    family = cleanFamily(String(face.getName?.('preferredFamily') || face.familyName), name);
+    if (!family || family.length > 200) return null;
+    if (!Array.isArray(face.getGlyph(face.glyphForCodePoint(face.characterSet[0]).id).path.commands)) return null;
+  } catch {
+    return null;
+  }
+  const dir = ensureDir(path.join(loadConfig().dataDir, 'fonts'));
+  const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+  const target = path.join(dir, hash + '.' + ext);
+  if (!fs.existsSync(target)) {
+    const temp = path.join(dir, crypto.randomUUID() + '.tmp');
+    try {
+      fs.writeFileSync(temp, bytes, { flag: 'wx' });
+      fs.renameSync(temp, target);
+    } finally {
+      if (fs.existsSync(temp)) fs.unlinkSync(temp);
+    }
+  }
+  scanFonts(true);
+  return family;
 }

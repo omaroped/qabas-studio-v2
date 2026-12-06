@@ -50,7 +50,7 @@ export function generateImage(prompt: string, aspect: Aspect, stub = false): Pro
   const cfg = loadConfig();
   const cwd = ensureDir(path.join(cfg.dataDir, 'agy-images', 'work')); // empty folder: no .agents config, so this agy has no studio tools
   const brain = brainDir(stub);
-  const [cmd, pre] = stub ? [process.execPath, [path.join(process.cwd(), 'scripts', 'agy-stub.mjs')]] : [cfg.agyCommand, [] as string[]];
+  const [cmd, pre] = stub ? [process.execPath, [path.join(process.cwd(), 'scripts', 'tests', 'stubs', 'agy-stub.mjs')]] : [cfg.agyCommand, [] as string[]];
   const args = [...pre, '-p', instruction(prompt, aspect), '--output-format', 'stream-json', '--print-timeout', `${TIME_LIMIT_S}s`, ...(stub ? [] : cfg.agyArgs)];
   const t0 = Date.now();
 

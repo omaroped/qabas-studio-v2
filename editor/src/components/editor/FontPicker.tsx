@@ -2,13 +2,13 @@
 
 import { tr, plural } from '@/lib/i18n';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Star, Search, ChevronsUpDown, RefreshCw, EyeOff, Eye } from 'lucide-react';
-import { useTaste, isFavorite, orderFavorites } from '@/lib/editor/taste';
-import { useFonts, familyName, SCRIPT_LABEL, TASHKEEL_SAMPLE, FontFamily } from '@/lib/editor/fonts';
+import { Star, Search, ChevronsUpDown, RefreshCw, EyeOff, Eye, Upload } from 'lucide-react';
+import { useTaste, isFavorite, orderFavorites } from '@/lib/editor/prefs/taste';
+import { useFonts, familyName, SCRIPT_LABEL, TASHKEEL_SAMPLE, FontFamily } from '@/lib/editor/text/fonts';
 import { useEditorStore } from '@/lib/editor/store';
 import { toast } from '@/hooks/use-toast';
 import { HOSTED } from '@/lib/hosted/mode';
-import { useRecents } from '@/lib/editor/recents';
+import { useRecents } from '@/lib/editor/prefs/recents';
 
 // Font picker that lists ONLY Omar's local fonts. Each row previews the font itself.
 // Rows use content-visibility so fonts are only downloaded for rows actually scrolled into view.
@@ -18,6 +18,7 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
   const { families, loaded, load } = useFonts();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [uploading, setUploading] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const { bannedFonts, unbanFont, favoriteFonts, unfavoriteFonts, toggleFavorite } = useTaste();
   const hideFont = useEditorStore((s) => s.hideFont);
@@ -108,6 +109,22 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
     }
   };
 
+  const upload = async (file?: File) => {
+    if (!file || uploading) return;
+    const form = new FormData();
+    form.set('font', file);
+    setUploading(true);
+    try {
+      const res = await fetch('/api/fonts', { method: 'POST', body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      await load(true);
+      setQ(data.family);
+    } catch (error) {
+      toast({ title: tr('Could not upload the font'), description: tr(error instanceof Error ? error.message : 'Choose a valid font file.'), variant: 'destructive' });
+    } finally { setUploading(false); }
+  };
+
   const currentInfo = families.find((f) => f.family === current);
   const text = sample?.trim() ? sample.split('\n')[0].slice(0, 40) : TASHKEEL_SAMPLE;
 
@@ -137,6 +154,12 @@ export const FontPicker: React.FC<{ value: string; onChange: (family: string) =>
             <input data-testid="font-search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKeyDown} placeholder={tr('Search {n} fonts', { n: families.length - bannedFonts.length })} className="flex-1 text-xs outline-none bg-transparent" />
             {!HOSTED && <button title={tr('Rescan font folder')} onClick={() => load(true)} className="text-neutral-400 hover:text-neutral-700"><RefreshCw className="h-3.5 w-3.5" /></button>}
           </div>
+          <label className="flex items-center gap-2 px-2.5 py-2 text-xs border-b border-[var(--studio-border)]">
+            <Upload className="h-3.5 w-3.5" />
+            <span>{tr(uploading ? 'Uploading font…' : 'Upload font')}</span>
+            <input data-testid="upload-font" type="file" accept=".ttf,.otf,.woff,.woff2" disabled={uploading}
+              className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; void upload(file); }} />
+          </label>
           <div ref={list} className="overflow-y-auto studio-scroll">
             {recent.length > 0 && (
               <div data-testid="font-recent-group" className="border-b border-[var(--studio-border)] pb-1">

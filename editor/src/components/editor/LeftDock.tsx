@@ -5,7 +5,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Plus, Trash2, Download, Copy, Grid3x3, Upload, Save } from 'lucide-react';
-import { downloadBackup, readBackup } from '@/lib/editor/backup';
+import { downloadBackup, readBackup } from '@/lib/editor/persistence/backup';
 import { toast } from '@/hooks/use-toast';
 import { useEditorStore } from '@/lib/editor/store';
 import { STYLE_PRESETS, styleById } from '@/lib/styles/presets';
@@ -18,15 +18,17 @@ import { AllFormatsCard } from './AllFormatsCard';
 import { makePost } from '@/lib/editor/elements';
 import { StaticCanvas, LazyStaticCanvas } from './StaticCanvas';
 import { BrandKitSection } from './BrandKitSection';
-import { exportCurrentPost, exportCarousel } from '@/lib/editor/renderPng';
-import { slidesOf } from '@/lib/editor/carousel';
+import { exportCurrentPost, exportCarousel, exportCurrentVideo } from '@/lib/editor/export/renderPng';
+import { isVideoFormat } from '@/lib/editor/export/videoSettings';
+import { VideoExportCard } from './VideoExportCard';
+import { slidesOf } from '@/lib/editor/carousel/carousel';
 import { HOSTED } from '@/lib/hosted/mode';
-import { useQA } from '@/lib/editor/qa';
+import { useQA } from '@/lib/editor/quality/qa';
 import { QAList } from './QAList';
 import { InstagramPublish } from './InstagramPublish';
-import { carryText, isUntouched } from '@/lib/editor/carryText';
+import { carryText, isUntouched } from '@/lib/editor/text/carryText';
 import { postsNewestFirst } from '@/lib/editor/postOrder';
-import { useQuotesStore, QuoteItem, QuoteStatus, ScholarInfo } from '@/lib/editor/quotes';
+import { useQuotesStore, QuoteItem, QuoteStatus, ScholarInfo } from '@/lib/editor/library/quotes';
 
 
 // ─────────────────────────────── Posts ───────────────────────────────
@@ -426,6 +428,7 @@ export const RenderPanel: React.FC = () => {
   const post = useEditorStore((s) => s.currentPost());
   const [rendering, setRendering] = useState(false);
   const [lastDataUrl, setLastDataUrl] = useState<string | null>(null);
+  const canExportVideo = !HOSTED && isVideoFormat(post?.format ?? '');
 
   const [blocked, setBlocked] = useState(false);
   const hasErrors = useQA((s) => s.issues.some((i) => i.severity === 'error')); // also when the top-bar button (not this panel) hit the block
@@ -439,6 +442,17 @@ export const RenderPanel: React.FC = () => {
     } finally {
       setRendering(false);
     }
+  };
+
+  const onRenderVideo = async (seconds: number, audio: File | null) => {
+    setRendering(true);
+    try {
+      const result = await exportCurrentVideo(seconds, audio);
+      if (result.ok) toast({ title: t('Exported'), description: t('Saved {file} to data/exports', { file: result.fileName }) });
+      else toast({ title: t('Export blocked'), description: result.issues[0]?.message, variant: 'destructive' });
+    } catch (error) {
+      toast({ title: t('Export failed'), description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
+    } finally { setRendering(false); }
   };
 
   // a carousel exports as one set: every slide, numbered 01.png, 02.png…
@@ -468,7 +482,7 @@ export const RenderPanel: React.FC = () => {
 
   return (
     <div className="h-full flex flex-col">
-      <PanelHeader title={t('Render')} subtitle={t('Export to PNG')} />
+      <PanelHeader title={t('Render')} subtitle={t(canExportVideo ? 'Export to PNG or MP4' : 'Export to PNG')} />
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
         <div className="p-3 space-y-3">
           <div className="bg-white rounded-md border border-[var(--studio-border)] p-3">
@@ -495,6 +509,8 @@ export const RenderPanel: React.FC = () => {
               {t('Saved to data/exports on your computer and downloaded. Exports are blocked while QA finds problems.')}
             </p>
           </div>
+
+          {canExportVideo && <VideoExportCard key={post.id} disabled={rendering} onExport={onRenderVideo} />}
 
           {setSize > 0 && (
             <div data-testid="carousel-export" className="bg-white rounded-md border border-[var(--studio-border)] p-3 space-y-2">

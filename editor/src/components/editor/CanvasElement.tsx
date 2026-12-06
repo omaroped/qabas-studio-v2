@@ -5,15 +5,15 @@ import { flushSync } from 'react-dom';
 import { AnyElement, Post } from '@/lib/editor/types';
 import { ElementContent } from './ElementContent';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
-import { useQA } from '@/lib/editor/qa';
-import { snapTargets, snapBox } from '@/lib/editor/snap';
-import { gesture, beginGesture, endGesture, openKeyboardNow } from '@/lib/editor/touchUi';
-import { nearestGaps } from '@/lib/editor/gaps';
+import { useQA } from '@/lib/editor/quality/qa';
+import { snapTargets, snapBox } from '@/lib/editor/canvas/snap';
+import { gesture, beginGesture, endGesture, openKeyboardNow } from '@/lib/editor/ui/touchUi';
+import { nearestGaps } from '@/lib/editor/canvas/gaps';
 import type { CanvasGuides } from './Canvas';
-import { isTextType } from '@/lib/editor/keymap';
-import { stackMates, isBackdrop } from '@/lib/editor/stack';
+import { isTextType } from '@/lib/editor/canvas/keymap';
+import { stackMates, isBackdrop } from '@/lib/editor/canvas/stack';
 
-import { elementTransform } from '@/lib/editor/flip';
+import { elementTransform } from '@/lib/editor/canvas/flip';
 const DRAG_START_PX = 4;     // a tap (mouse) never moves the element
 const DRAG_START_TOUCH = 6;  // fingers wobble a little more
 const LONG_PRESS_MS = 500;   // touch and hold = the context menu
@@ -104,7 +104,7 @@ const CanvasElementImpl: React.FC<Props> = ({
     const own = group.includes(element.id) ? group.filter((id) => id === element.id || !pre.elements.find((x) => x.id === id)?.locked) : [element.id];
     const ids = [...new Set(own.flatMap((id) => stackMates(pre, id)))]; // a stack is dragged as one column
     const members = pre.elements.filter((x) => ids.includes(x.id)), rest = pre.elements.filter((x) => !ids.includes(x.id));
-    const t = snapTargets(rest, safeSidePct), mx = (50 / canvasW) * 100, my = (50 / canvasH) * 100;
+    const t = snapTargets(rest, safeSidePct, pre.guides), mx = (50 / canvasW) * 100, my = (50 / canvasH) * 100;
     dragState.current = {
       startX: e.clientX, startY: e.clientY, moved: false, touch: e.pointerType !== 'mouse', pointerId: e.pointerId,
       pre, ids, nodes: [], start: element,

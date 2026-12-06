@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { usePalette } from '@/lib/editor/palette';
-import { useFindReplace } from '@/lib/editor/findReplace';
+import { usePalette } from '@/lib/editor/ui/palette';
+import { useFindReplace } from '@/lib/editor/text/findReplace';
 import { Search, FileText, LayoutTemplate, Frame, PanelLeft, Zap, BookOpen } from 'lucide-react';
 import { useEditorStore, LeftDock } from '@/lib/editor/store';
 import { STYLE_PRESETS, STYLE_AR } from '@/lib/styles/presets';

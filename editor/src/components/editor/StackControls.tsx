@@ -5,12 +5,12 @@ import { Rows3, Unlink } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { useT } from '@/lib/i18n';
 import { useEditorStore } from '@/lib/editor/store';
-import { stackMembers, DEFAULT_GAP } from '@/lib/editor/stack';
+import { stackMembers, DEFAULT_GAP } from '@/lib/editor/canvas/stack';
 import type { AnyElement, StackAnchor } from '@/lib/editor/types';
 import { ScrubNumber } from './controls/ScrubNumber';
 import type { Gesture } from './controls/useElementGesture';
 
-// Inspector rows for auto-stack (lib/editor/stack.ts): join the post's column, where the stack stays put, the gap above this element.
+// Inspector rows for auto-stack (lib/editor/canvas/stack.ts): join the post's column, where the stack stays put, the gap above this element.
 
 const ANCHORS: { a: StackAnchor; label: string }[] = [
   { a: 'top', label: 'Top' }, { a: 'center', label: 'Middle' }, { a: 'bottom', label: 'Bottom' },

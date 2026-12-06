@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
-import { slidesOf } from '@/lib/editor/carousel';
+import { slidesOf } from '@/lib/editor/carousel/carousel';
 import { FORMAT_DIMENSIONS } from '@/lib/editor/types';
 import { useT } from '@/lib/i18n';
 import { LazyStaticCanvas } from './StaticCanvas';

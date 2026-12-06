@@ -5,13 +5,13 @@ import dynamic from 'next/dynamic';
 import { useEditorStore, ensureBootstrap } from '@/lib/editor/store';
 import { DirectionProvider } from '@radix-ui/react-direction';
 import { useLang, useT } from '@/lib/i18n';
-import { useAssistant } from '@/lib/editor/assistant';
+import { useAssistant } from '@/lib/editor/agent/assistant';
 import { LeftRail } from './LeftRail';
 import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
 import { VersionsPanel } from './VersionsPanel';
 import { CommentsPanel } from './CommentsPanel';
-import { usePalette } from '@/lib/editor/palette';
+import { usePalette } from '@/lib/editor/ui/palette';
 import { TopBar } from './TopBar';
 import { Canvas } from './Canvas';
 import { Inspector } from './Inspector';
@@ -21,9 +21,10 @@ import { SaveRecovery } from './SaveIndicator';
 import { HOSTED } from '@/lib/hosted/mode';
 import { BrowserNotice } from './BrowserNotice';
 import { MobileBar, MobileSheets } from './MobileBar';
-import { useIsPhone, useSheet } from '@/lib/editor/touchUi';
+import { useIsPhone, useSheet } from '@/lib/editor/ui/touchUi';
 import { installBrowserApi } from '@/lib/hosted/browserApi';
 import { FindReplace } from './FindReplace';
+import { BottomSheet } from './BottomSheet';
 import { LayoutTemplate, SlidersHorizontal, Frame, Loader2, RotateCcw } from 'lucide-react';
 
 // Web edition: answer the studio's /api calls from browser storage before anything loads.
@@ -47,16 +48,18 @@ export const Editor: React.FC = () => {
   const focusMode = useEditorStore((s) => s.focusMode);
   const paletteOpen = usePalette((s) => s.open);
   const assistantOpen = useAssistant((s) => s.open);
+  const setAssistantOpen = useAssistant((s) => s.setOpen);
   const lang = useLang((s) => s.lang);
   const t = useT();
   const phone = useIsPhone();
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
+  const dockedAssistant = assistantOpen && !phone;
 
   const boot = async () => {
     try {
       await ensureBootstrap();
       // the AI-agent bridge talks to the local studio server; the web edition has none
-      if (!HOSTED) { const { startAgentBridge } = await import('@/lib/editor/agent'); startAgentBridge(); }
+      if (!HOSTED) { const { startAgentBridge } = await import('@/lib/editor/agent/agent'); startAgentBridge(); }
       setStartup('ready');
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); setStartup('error'); }
   };
@@ -94,16 +97,20 @@ export const Editor: React.FC = () => {
         <SaveRecovery />
         <BrowserNotice />
         <nav className="studio-workspace-tabs" aria-label={t('Workspace')}>
-          {([{ id: 'library', label: 'Library', icon: LayoutTemplate }, { id: 'canvas', label: 'Canvas', icon: Frame }, { id: 'inspector', label: 'Settings', icon: SlidersHorizontal }] as const).map(({ id, label, icon: Icon }) => (
-            <button key={id} data-testid={`workspace-${id}`} aria-pressed={workspacePanel === id} onClick={() => { setWorkspacePanel(id); if (id === 'library' && !leftDockOpen) useEditorStore.getState().toggleLeftDock(); }}>
+          {([{ id: 'library', label: 'Studio tools', icon: LayoutTemplate }, { id: 'canvas', label: 'Canvas', icon: Frame }, { id: 'inspector', label: 'Settings', icon: SlidersHorizontal }] as const).map(({ id, label, icon: Icon }) => (
+            <button key={id} data-testid={`workspace-${id}`} aria-pressed={workspacePanel === id} onClick={() => { setWorkspacePanel(id); if (id === 'library' && !leftDockOpen && !dockedAssistant) useEditorStore.getState().toggleLeftDock(); }}>
               <Icon aria-hidden="true" className="h-4 w-4" />{t(label)}
             </button>
           ))}
         </nav>
-        <main className="studio-workspace flex-1 flex min-h-0 min-w-0" aria-label={t('Post editor')}>
-          <LeftRail />
-          {leftDockOpen && (
-            <aside className="studio-library w-[260px] shrink-0 border-e border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden" aria-label={t('Library')}>
+        <main className="studio-workspace flex-1 flex min-h-0 min-w-0" data-assistant={dockedAssistant} aria-label={t('Post editor')}>
+          {!phone && <LeftRail />}
+          {dockedAssistant ? (
+            <aside className="studio-library studio-assistant-dock shrink-0 bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden" aria-label={t('AI assistant')}>
+              <AssistantPanel />
+            </aside>
+          ) : leftDockOpen && (
+            <aside className="studio-library w-[260px] shrink-0 bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden" aria-label={t('Library')}>
               {leftDock === 'posts' && <PostsPanel />}
               {leftDock === 'styles' && <StylesPanel />}
               {leftDock === 'content' && <ContentPanel />}
@@ -127,7 +134,7 @@ export const Editor: React.FC = () => {
         <ShortcutsOverlay />
         <FindReplace />
         <ProfileGrid />
-        {assistantOpen && <AssistantPanel />}
+        {phone && assistantOpen && <BottomSheet title={t('AI assistant')} tall testId="assistant-sheet" onClose={() => setAssistantOpen(false)}><AssistantPanel mobile /></BottomSheet>}
         {paletteOpen && <CommandPalette />}
       </div>
     </DirectionProvider>

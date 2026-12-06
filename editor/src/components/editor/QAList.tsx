@@ -3,7 +3,7 @@
 import { tr, plural, useT } from '@/lib/i18n';
 import React from 'react';
 import { AlertTriangle, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { useQA } from '@/lib/editor/qa';
+import { useQA } from '@/lib/editor/quality/qa';
 import { useEditorStore } from '@/lib/editor/store';
 
 // Plain-language list of everything QA found. Clicking a problem selects the element on the canvas.

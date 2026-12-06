@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sendToStudio, bus } from '@/lib/server/agentBus';
-import { AGENT_ACTIONS } from '@/lib/editor/agentActions';
+import { AGENT_ACTIONS } from '@/lib/editor/agent/agentActions';
 
 export const dynamic = 'force-dynamic';
 

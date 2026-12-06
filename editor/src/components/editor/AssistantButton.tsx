@@ -1,17 +1,25 @@
 'use client';
 import React from 'react';
 import { Sparkles } from 'lucide-react';
-import { useAssistant } from '@/lib/editor/assistant';
+import { useAssistant } from '@/lib/editor/agent/assistant';
+import { useEditorStore } from '@/lib/editor/store';
 import { useT } from '@/lib/i18n';
-import { HOSTED } from '@/lib/hosted/mode';
 
-export const AssistantButton: React.FC = () => {
+export const AssistantButton: React.FC<{ rail?: boolean }> = ({ rail = false }) => {
   const t = useT();
   const { open, setOpen, busy } = useAssistant();
   return (
-    <button data-testid="assistant-open" onClick={() => setOpen(!open)} title={t(HOSTED ? 'AI assistant (your own key)' : 'AI assistant (Antigravity)')}
-      className={`h-8 px-2.5 rounded-md flex items-center gap-1.5 text-[12px] border ${open ? 'bg-black text-white border-black' : 'border-[var(--studio-border)] hover:border-neutral-400'}`}>
-      <Sparkles className={`h-3.5 w-3.5 ${busy ? 'animate-pulse' : ''}`} /> {t('AI')}
+    <button data-testid="assistant-open" onClick={() => {
+      if (rail && !open) {
+        const editor = useEditorStore.getState();
+        if (editor.focusMode) editor.toggleFocusMode();
+        editor.setWorkspacePanel('library');
+      }
+      setOpen(!open);
+    }} title={t('AI assistant')} aria-label={t('AI assistant')} aria-expanded={open} aria-controls={open ? 'studio-assistant' : undefined}
+      className={rail ? 'studio-rail-assistant' : 'studio-icon-btn'}>
+      <Sparkles aria-hidden="true" className={`h-5 w-5 ${busy ? 'animate-pulse' : ''}`} />
+      {rail && <span>AI</span>}
     </button>
   );
 };

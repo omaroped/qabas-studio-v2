@@ -1,6 +1,6 @@
 # Plan — audio on a post or carousel, exported as MP4
 
-Status: **future work, parked by Omar on 2026-10-19** (start small, grow step by step; come back after the editor V3 quick wins). Plan only, nothing built.
+The local studio now exports a single Reel or Story as an MP4 with a selectable duration and optional audio. See the [editor guide](../../editor/README.md#reel-and-story-video). The plan below covers the larger workflow with attached audio and timed carousel slides.
 
 ## Goal
 
@@ -18,7 +18,7 @@ draws Arabic correctly in the browser (HarfBuzz shaping, FriBidi order, our font
 So:
 
 - **Every frame image comes from the existing renderer** — the same `renderNodeToPng` path that
-  makes today's PNG export (`editor/src/lib/editor/renderPng.ts`), at 1080 px or 2160 px wide.
+  makes today's PNG export (`editor/src/lib/editor/export/renderPng.ts`), at 1080 px or 2160 px wide.
 - **ffmpeg only puts the finished PNGs and the audio together** (timing, scaling, fades, audio
   levels). It gets no text to draw, ever.
 - No hand-reversed Arabic anywhere; no subtitles drawn by ffmpeg. Line spacing stays the renderer's
@@ -113,7 +113,7 @@ suggests it.
 
 ## AI actions (MCP / `studio_do`, Telegram)
 
-New actions in `editor/src/lib/editor/agent.ts`, listed in the brief and catalog:
+New actions in `editor/src/lib/editor/agent/agent.ts`, listed in the brief and catalog:
 
 | Action | Args | Does |
 |--------|------|------|

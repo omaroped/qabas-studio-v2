@@ -4,8 +4,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Pipette } from 'lucide-react';
 import { tr } from '@/lib/i18n';
-import { useRecents } from '@/lib/editor/recents';
-import { harmonies } from '@/lib/editor/colorHarmony';
+import { useRecents } from '@/lib/editor/prefs/recents';
+import { harmonies } from '@/lib/editor/prefs/colorHarmony';
 import { contrastRatio, formatColor, normaliseHex, parseColor, toHex } from './color';
 
 // Colour control: a swatch that opens a small panel (the post's colours, your recent colours, a full picker,

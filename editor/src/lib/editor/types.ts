@@ -11,6 +11,7 @@ export type ElementType =
   | 'seal'       // round/circular seal
   | 'footer'     // bottom footer text
   | 'image'      // image slot
+  | 'path'       // freehand stroke
   | 'rule'       // horizontal hairline
   | 'dots'       // carousel pagination dots
   | 'counter';   // "01 / 11" page counter
@@ -66,9 +67,10 @@ export interface BaseElement {
   hidden?: boolean;
   name?: string;   // the name shown in Layers (set by double-clicking it there)
   slot?: string;   // template field name on a text element (verse, poet, source…): a list fills it (lib/editor/templateFields.ts)
-  stack?: string;     // auto-stack this element belongs to (Post.stacks; lib/editor/stack.ts)
+  stack?: string;     // auto-stack this element belongs to (Post.stacks; lib/editor/canvas/stack.ts)
   stackGap?: number;  // space above it in its stack, px at a 1080px-wide canvas
-  component?: { id: string; part: string }; // instance of a studio component (lib/editor/components.ts): its look comes from that part
+  colorToken?: string; // named foreground colour, resolved against the post or carousel library
+  component?: { id: string; part: string; instance?: string }; // instance of a studio component (lib/editor/components.ts): its look comes from that part
 }
 
 /** Where a stack stays put when its texts grow or shrink. */
@@ -118,6 +120,7 @@ export interface ImageElement extends BaseElement {
   type: 'image';
   src: string;            // data URL or path
   fit: ImageFit;
+  maskShape?: 'arch' | 'mihrab' | 'star';
   objectPosition: 'center' | 'top' | 'bottom';
   fadeMask: boolean;
   borderRadius: number;  // percent
@@ -166,7 +169,16 @@ export interface SealElement extends BaseElement {
   background: string;
 }
 
+export type PathPoint = [number, number];
+export interface PathElement extends BaseElement {
+  type: 'path';
+  points: PathPoint[]; // percentages within the element bounds
+  color: string;
+  thickness: number; // px at 1080 canvas
+}
+
 export type AnyElement =
+  | PathElement
   | TextElement
   | ImageElement
   | RuleElement
@@ -189,7 +201,10 @@ export interface TextureConfig {
   blend: string;
 }
 
+export interface CanvasGuide { id: string; axis: 'x' | 'y'; at: number }
+
 export interface Post {
+  guides?: CanvasGuide[];
   id: string;
   revision?: number; // disk revision, used to prevent a stale tab overwriting a newer save
   createdAt?: number;
@@ -199,13 +214,15 @@ export interface Post {
   styleId: string;
   textureId: string;
   textureConfig: TextureConfig;
+  paperGradient?: { from: string; to: string; angle: number };
+  colorTokens?: Record<string, string>; // shared by the slides in this carousel
   palette: Palette;
   elements: AnyElement[];
   presetId?: string | null;   // profile preset whose look this post has (null = the style's own colours)
   followProfile?: boolean;    // false = this post keeps its own look when the profile preset changes
   content?: { id: string; day: number; type: string }; // made from this content-library post (caption lives there)
-  carousel?: { id: string; index: number }; // a slide of a carousel set (lib/editor/carousel.ts): set id + place in the set (0 = first)
-  stacks?: PostStack[]; // auto-stacks: columns laid out again from the drawn text heights (lib/editor/stack.ts)
+  carousel?: { id: string; index: number }; // a slide of a carousel set (lib/editor/carousel/carousel.ts): set id + place in the set (0 = first)
+  stacks?: PostStack[]; // auto-stacks: columns laid out again from the drawn text heights (lib/editor/canvas/stack.ts)
   comments?: PostComment[]; // notes pinned on the post (lib/editor/comments.ts): editor-only, never exported
 }
 

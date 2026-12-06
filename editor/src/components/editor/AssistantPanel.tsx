@@ -1,77 +1,109 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useAssistant, sendToAssistant, stopAssistant, toolLabel, usesDirectAi } from '@/lib/editor/assistant';
-import { useAiSettings, activeProvider } from '@/lib/ai/settings';
+import { useAssistant, sendToAssistant, stopAssistant, toolLabel, usesAgyStub } from '@/lib/editor/agent/assistant';
+import { useAiSettings, configuredProvider, isLocalAgent, type LocalAgent } from '@/lib/ai/settings';
 import { AiSettings } from './AiSettings';
-import { Sparkles, X, Send, Square, RotateCcw, ShieldCheck, AlertTriangle, Settings2 } from 'lucide-react';
+import { Sparkles, X, Send, Square, RotateCcw, ShieldCheck, Plug } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 
-// The AI chat panel (logic in lib/editor/assistant.ts).
+type AgentStatus = { agent: LocalAgent; installed?: boolean; version?: string | null; allowed?: boolean; signedIn?: boolean; error?: string };
 
-export const AssistantPanel: React.FC = () => {
+export const AssistantPanel: React.FC<{ mobile?: boolean }> = ({ mobile = false }) => {
   const t = useT();
-  const { open, setOpen, messages, busy, reset } = useAssistant();
-  const [text, setText] = useState('');
-  const [status, setStatus] = useState<{ installed: boolean; version: string | null; allowed: boolean; settingsFile: string; rule: string } | null>(null);
+  const { open, setOpen, messages, busy, reset, draft: text, setDraft: setText } = useAssistant();
+  const [checked, setStatus] = useState<AgentStatus | null>(null);
+  const [refresh, setRefresh] = useState(0);
   const [allowErr, setAllowErr] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
-  useAiSettings((s) => s.provider); // re-render when the provider changes
-  const direct = usesDirectAi();
-  const ai = activeProvider();
-  const needsSetup = direct && ((ai.info.needsKey && !ai.key) || !ai.model || !ai.baseUrl);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const ai = configuredProvider(useAiSettings());
+  const stub = usesAgyStub();
+  const agent = stub ? 'agy' : isLocalAgent(ai.info.id) ? ai.info.id : null;
+  const status = checked?.agent === agent ? checked : null;
+  const ready = agent ? !!(status?.installed && (agent === 'agy' ? status.allowed : status.signedIn))
+    : !!(ai.model && ai.baseUrl && (!ai.info.needsKey || ai.key));
   const [showSettings, setShowSettings] = useState(false);
 
-  useEffect(() => { if (open && !direct) fetch('/api/assistant').then((r) => r.json()).then(setStatus).catch((e) => console.warn('Assistant status check failed', e)); }, [open, direct]);
-  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [messages, open]);
+  useEffect(() => {
+    if (!open || !agent) return;
+    const request = new AbortController();
+    fetch(`/api/assistant?agent=${agent}`, { signal: request.signal })
+      .then(async (r) => {
+        if (!r.ok) throw new Error('Connection check failed.');
+        return r.json();
+      })
+      .then((s) => { if (!request.signal.aborted) setStatus({ ...s, agent }); })
+      .catch(() => { if (!request.signal.aborted) setStatus({ agent, error: 'Connection check failed.' }); });
+    return () => request.abort();
+  }, [open, agent, refresh]);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [messages, open, showSettings]);
   if (!open) return null;
 
   const allow = async () => {
     const r = await fetch('/api/assistant/allow', { method: 'POST' }).then((x) => x.json()).catch((e) => ({ allowed: false, error: String(e) }));
     setAllowErr(r.error ?? null);
-    setStatus((s) => (s ? { ...s, allowed: !!r.allowed } : s));
+    setStatus((s) => s?.agent === 'agy' ? { ...s, allowed: !!r.allowed } : s);
   };
-  const submit = () => { const v = text; setText(''); sendToAssistant(v); };
+  const recheck = () => { setStatus(null); setRefresh((n) => n + 1); };
+  const closeSetup = () => { setShowSettings(false); input.current?.focus(); };
+  const submit = () => {
+    if (busy || !text.trim()) return;
+    if (!ready && !stub) { setShowSettings(true); return; }
+    closeSetup();
+    void sendToAssistant(text);
+    setText('');
+  };
   const last = messages[messages.length - 1];
-
-  return (
-    <div data-testid="assistant-panel" className="fixed bottom-4 end-4 z-50 w-[380px] max-w-[calc(100vw-32px)] h-[520px] max-h-[calc(100vh-90px)] flex flex-col rounded-xl border border-[var(--studio-border)] bg-white shadow-2xl">
-      <div className="flex items-center gap-2 px-3 h-11 border-b border-[var(--studio-border)]">
-        <Sparkles className="h-4 w-4" />
-        <div className="flex-1 min-w-0">
-          <div className="text-[12px] font-semibold">{t('AI assistant')}</div>
-          <div data-testid="assistant-engine" className="text-[10px] text-[var(--studio-muted)] truncate">{direct ? `${ai.info.name}${ai.model ? ` · ${ai.model}` : ''}` : <>{t('Antigravity CLI on this computer')}{status?.version ? ` · ${status.version}` : ''}</>}</div>
-        </div>
-        <button data-testid="assistant-settings" title={t('AI settings')} onClick={() => setShowSettings((v) => !v)} className="p-1.5 rounded hover:bg-black/5"><Settings2 className="h-3.5 w-3.5" /></button>
-        <button data-testid="assistant-new" title={t('New chat')} onClick={reset} disabled={busy} className="p-1.5 rounded hover:bg-black/5 disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" /></button>
-        <button data-testid="assistant-close" title={t('Close')} onClick={() => setOpen(false)} className="p-1.5 rounded hover:bg-black/5"><X className="h-3.5 w-3.5" /></button>
-      </div>
-
-      {(showSettings || needsSetup) && <AiSettings onDone={() => setShowSettings(false)} />}
-
-      {!direct && status && (!status.installed || !status.allowed) && (
-        <div className="px-3 py-2 border-b border-[var(--studio-border)] bg-amber-50 text-[11px] leading-snug space-y-1.5">
-          {!status.installed && (
-            <div className="flex gap-1.5 text-amber-900"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-              <span>{t('The Antigravity CLI (agy) was not found. Install it, run “agy” once in a terminal to sign in, then open this panel again.')}</span></div>
-          )}
-          {!status.allowed && (
-            <div className="flex items-center gap-2">
-              <span className="flex-1 text-amber-900">{t('Let agy use the studio tools without asking each time (only these tools).')}</span>
-              <button data-testid="assistant-allow" onClick={allow} className="shrink-0 h-7 px-2 rounded-md bg-black text-white flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" />{t('Allow')}</button>
-            </div>
-          )}
-          {allowErr && <div className="text-rose-700">{allowErr}</div>}
+  const connection = t(showSettings ? 'Back to chat' : ready ? 'Change connection' : 'Connect an agent');
+  const engineName = agent ? agent === 'agy' ? 'Antigravity' : 'Claude Code' : ai.info.id === 'custom' ? t('Custom API') : ai.info.name;
+  const engineDetail = agent ? status?.version : ai.model;
+  const newChat = <button data-testid="assistant-new" aria-label={t('New chat')} title={t('New chat')} onClick={reset} disabled={busy} className="grid h-8 w-8 shrink-0 place-items-center rounded hover:bg-black/5 disabled:opacity-40"><RotateCcw className="h-4 w-4" /></button>;
+  const localSetup = agent && (
+    <div data-testid="assistant-agent-status" className="space-y-2 rounded-md border border-[var(--studio-border)] bg-white p-2.5">
+      {!status && <p role="status">{t('Checking this computer…')}</p>}
+      {status?.error && <p role="alert">{t(status.error)}</p>}
+      {status?.installed === false && <p>{t('Install the agent on this computer first.')}{' '}
+        <a className="underline" target="_blank" rel="noreferrer" href={agent === 'agy' ? 'https://antigravity.google/cli' : 'https://code.claude.com/docs/en/setup'}>{t('Installation guide')}</a></p>}
+      {status?.installed && agent === 'claude-code' && !status.signedIn && <p>{t('Sign in from Terminal, then check again.')} <code dir="ltr" className="inline-block select-all">claude auth login</code></p>}
+      {status?.installed && agent === 'agy' && <p>{t('For first-time sign-in, run this in Terminal.')} <code dir="ltr" className="inline-block select-all">agy</code></p>}
+      {agent === 'agy' && status && status.allowed === false && (status.installed || stub) && (
+        <div className="flex items-center justify-between gap-2">
+          <span>{t('Let agy use the studio tools without asking each time (only these tools).')}</span>
+          <button data-testid="assistant-allow" onClick={allow} className="shrink-0 h-8 px-2 rounded-md bg-black text-white flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" />{t('Allow')}</button>
         </div>
       )}
+      {allowErr && agent === 'agy' && <p role="alert" className="text-rose-700">{allowErr}</p>}
+      {ready && <p role="status" className="text-emerald-800">{t(agent === 'agy' ? 'Studio access allowed' : 'Signed in')}</p>}
+      {status && <button data-testid="assistant-recheck" onClick={recheck} className="underline">{t('Check again')}</button>}
+    </div>
+  );
 
-      <div ref={list} data-testid="assistant-messages" className="flex-1 overflow-y-auto studio-scroll px-3 py-3 space-y-2.5">
+  return (
+    <div id="studio-assistant" data-testid="assistant-panel" className="flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--studio-panel-bg)]">
+      <header className="shrink-0 border-b border-[var(--studio-border)] px-4 pb-3 pt-2">
+        {!mobile && <div className="flex min-h-9 items-center gap-2">
+          <Sparkles aria-hidden="true" className="h-4 w-4 text-[var(--studio-focus)]" />
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t('AI assistant')}</h2>
+          {newChat}
+          <button data-testid="assistant-close" aria-label={t('Close')} title={t('Close')} onClick={() => setOpen(false)} className="grid h-8 w-8 place-items-center rounded hover:bg-black/5"><X className="h-4 w-4" /></button>
+        </div>}
+        <div className="flex items-center gap-2">
+          <span data-testid="assistant-engine" className="min-w-0 flex-1 truncate text-xs text-[var(--studio-muted)]" title={engineDetail || undefined}>{agent || ready ? engineName : t('Choose how to connect')}</span>
+          <button data-testid="assistant-settings" disabled={busy} aria-expanded={showSettings} onClick={() => showSettings ? closeSetup() : setShowSettings(true)} className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-[var(--studio-border)] bg-white px-2 text-xs font-medium hover:border-[var(--studio-focus)] disabled:opacity-40"><Plug className="h-3.5 w-3.5 shrink-0" />{connection}</button>
+          {mobile && newChat}
+        </div>
+      </header>
+
+      {showSettings ? <AiSettings onDone={closeSetup} ready={ready} localSetup={localSetup} /> :
+      <div ref={list} data-testid="assistant-messages" className="flex-1 min-h-0 overflow-y-auto studio-scroll px-3 py-3 space-y-2.5">
+        {stub && status && !status.allowed && localSetup}
         {messages.length === 0 && (
-          <div className="text-[11px] text-[var(--studio-muted)] leading-relaxed">
-            {t('Tell the AI what to change, in Arabic or English. For example:')}
-            <ul className="mt-1.5 space-y-1">
-              {[t('Make the background dark green and the text cream'), 'كبّر البيت قليلاً وضع خطاً مفضلاً', t('Hide tashkeel and export at 2×')].map((ex) => (
-                <li key={ex}><button onClick={() => setText(ex)} dir="auto" className="text-start text-black/70 hover:text-black underline decoration-dotted">{ex}</button></li>
+          <div className="px-1 pt-3 text-xs leading-relaxed text-[var(--studio-muted)]">
+            {t('Describe a design or ask for an edit to this post.')}
+            <ul className="mt-3 space-y-2">
+              {[t('Create a 10-slide Arabic carousel'), t('Make the background dark green and the text cream')].map((ex) => (
+                <li key={ex}><button onClick={() => { setText(ex); input.current?.focus(); }} dir="auto" className="min-h-9 rounded-md border border-[var(--studio-border)] bg-white px-2.5 py-1.5 text-start text-black hover:border-[var(--studio-focus)]">{ex}</button></li>
               ))}
             </ul>
           </div>
@@ -89,15 +121,16 @@ export const AssistantPanel: React.FC = () => {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
-      <div className="p-2 border-t border-[var(--studio-border)] flex items-end gap-2">
+      <div className="p-3 border-t border-[var(--studio-border)] flex items-end gap-2">
         <textarea
-          data-testid="assistant-input" dir="auto" rows={2} value={text}
+          ref={input} data-testid="assistant-input" dir="auto" rows={2} value={text}
+          aria-label={t('Design request')}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
-          placeholder={t('Message the AI… (Enter to send)')}
-          className="flex-1 resize-none rounded-md border border-[var(--studio-border)] px-2 py-1.5 text-[12px] outline-none focus:border-neutral-500"
+          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
+          placeholder={t(mobile ? 'Describe your design…' : 'Message the AI… (Enter to send)')}
+          className="min-w-0 flex-1 resize-none rounded-md border border-[var(--studio-border)] bg-white px-2.5 py-2 text-sm outline-none focus:border-neutral-500"
         />
         {busy && last?.role === 'assistant'
           ? <button data-testid="assistant-stop" onClick={stopAssistant} title={t('Stop')} className="h-9 w-9 rounded-md bg-rose-600 text-white flex items-center justify-center"><Square className="h-3.5 w-3.5" /></button>

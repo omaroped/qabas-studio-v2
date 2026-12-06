@@ -3,7 +3,7 @@
 import { useT } from '@/lib/i18n';
 import React, { useEffect, useState } from 'react';
 import { Check, Loader2, AlertCircle, Download, RotateCcw } from 'lucide-react';
-import { saveState, onSaveState, retrySaves, downloadRecovery } from '@/lib/editor/sync';
+import { saveState, onSaveState, retrySaves, downloadRecovery } from '@/lib/editor/persistence/sync';
 
 function useSaveStatus() {
   const [, force] = useState(0);

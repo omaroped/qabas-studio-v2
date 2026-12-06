@@ -1,30 +1,31 @@
 'use client';
 
 import { create } from 'zustand';
+import { resolveToken, tokenOwner } from './colorTokens';
 import { HOSTED } from '../hosted/mode';
 import { FONT_ALIASES } from '../hosted/assets';
 import { persist } from 'zustand/middleware';
 import { AnyElement, Post, PostComment, PostFormat, Palette, TextureConfig, FORMAT_DIMENSIONS, StackAnchor } from './types';
 import { styleById, STYLE_PRESETS } from '../styles/presets';
 import { textureById } from '../styles/textures';
-import { carryText } from './carryText';
+import { carryText } from './text/carryText';
 import { makePost, uid } from './elements';
-import { registerSavedBrandKit } from './brandKitApply';
+import { registerSavedBrandKit } from './prefs/brandKitApply';
 import { tr } from '../i18n';
 import { presetById } from '../styles/profilePresets';
 import { withLook } from '../styles/look';
 import { recolorElements } from '../styles/recolor';
-import { useFonts, familyName } from './fonts';
-import { stripMarkers } from './markers';
-import { alignElements, distributeElements, copyStyleOf, pasteStyleOnto, reorderLayers, AlignMode, DistributeAxis, CopiedStyle } from './arrange';
-import { useTaste, orderFavorites } from './taste';
+import { useFonts, familyName } from './text/fonts';
+import { stripMarkers } from './text/markers';
+import { alignElements, distributeElements, copyStyleOf, pasteStyleOnto, reorderLayers, AlignMode, DistributeAxis, CopiedStyle } from './canvas/arrange';
+import { useTaste, orderFavorites } from './prefs/taste';
 
-import { applyQuoteToPost, QuoteItem, ScholarInfo } from './quotes';
-import { withTurathVerse } from './turathVerse';
-import { slidesOf, numberSet, slideFrom } from './carousel';
-import { applyTypeScale } from './typeScale';
-import { flipElements, setOpacity } from './flip';
-import { makeStack, unstack, dropEmptyStacks, autoStackIds, stackMates, anchorFor, stackColumn, type StackMoves } from './stack';
+import { applyQuoteToPost, QuoteItem, ScholarInfo } from './library/quotes';
+import { withTurathVerse } from './library/turathVerse';
+import { slidesOf, numberSet, slideFrom } from './carousel/carousel';
+import { applyTypeScale } from './text/typeScale';
+import { flipElements, setOpacity } from './canvas/flip';
+import { makeStack, unstack, dropEmptyStacks, autoStackIds, stackMates, anchorFor, stackColumn, type StackMoves } from './canvas/stack';
 
 export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions' | 'template' | 'comments' | 'components';
 export type ZoomMode = 'fit' | '50' | '100';
@@ -102,7 +103,7 @@ interface EditorState {
   updateTextureConfig: (patch: Partial<TextureConfig>) => void;
   setFormat: (format: PostFormat) => void;
   updatePalette: (patch: Partial<Palette>) => void;
-  updatePost: (patch: Partial<Pick<Post, 'title'>>) => void;
+  updatePost: (patch: Partial<Pick<Post, 'title' | 'colorTokens' | 'paperGradient' | 'guides'>>) => void;
   setActivePreset: (id: string | null) => void;
   setPostLook: (mode: 'profile' | 'style' | string) => void;
   setShowProfileGrid: (b: boolean) => void;
@@ -137,7 +138,7 @@ interface EditorState {
   copyStyle: (id: string) => void;
   pasteStyle: () => void;
   reorderLayer: (id: string, toIndex: number) => void;
-  /** Auto-stack (lib/editor/stack.ts): put these elements (default: the selection) in one column; false if fewer than 2. */
+  /** Auto-stack (lib/editor/canvas/stack.ts): put these elements (default: the selection) in one column; false if fewer than 2. */
   stackElements: (ids?: string[], anchor?: StackAnchor) => boolean;
   /** Stack the post's centred column in one step; returns how many elements joined. */
   autoStack: () => number;
@@ -326,7 +327,9 @@ export const useEditorStore = create<EditorState>()(
           const redoStack = { ...s.redoStack }; delete redoStack[id];
           // a deleted slide: the next one of its set opens and the rest of the set is numbered again
           const rest = slidesOf(posts, gone?.carousel?.id);
+          if (gone?.colorTokens && rest.length) rest[0] = { ...rest[0], colorTokens: gone.colorTokens };
           const renumbered = numberSet(rest, gone?.carousel?.id ?? '');
+          if (gone?.colorTokens && rest.length && !renumbered.has(rest[0].id)) renumbered.set(rest[0].id, rest[0]);
           posts = posts.map((p) => { const next = renumbered.get(p.id); if (!next) return p; undoStack[p.id] = [...(undoStack[p.id] || []).slice(-MAX_HISTORY + 1), snapshot(p)]; return next; });
           const neighbour = rest[Math.min(gone?.carousel?.index ?? 0, rest.length - 1)]?.id;
           const currentPostId = s.currentPostId === id ? (neighbour ?? posts[0]?.id ?? null) : s.currentPostId;
@@ -342,6 +345,7 @@ export const useEditorStore = create<EditorState>()(
           title: src.title + ' (copy)',
           createdAt: Date.now(), revision: 0,
         };
+        copy.colorTokens = tokenOwner(src, get().posts).colorTokens;
         delete copy.carousel; // a copy is a post of its own, not a second slide at the same place (Add slide makes slides)
         delete copy.comments; // notes are about the original, not its copy
         // give every element a fresh id so they don't collide
@@ -373,6 +377,7 @@ export const useEditorStore = create<EditorState>()(
         const setId = post.carousel?.id ?? uid();
         const slides = post.carousel ? slidesOf(get().posts, setId) : [post];
         const slide = slideFrom(post, text, title);
+        delete slide.colorTokens; // the existing slide owns the series library
         slides.splice(slides.findIndex((p) => p.id === post.id) + 1, 0, slide);
         commitSet(slides, setId, slide.id);
         return slide.id;
@@ -392,6 +397,7 @@ export const useEditorStore = create<EditorState>()(
         // the look every slide copies: a fresh post of the style (with the profile look), else the open post
         const st = style ?? (open ? null : styleById('hairline-classic'));
         const template: Post = st ? freshOf(st, format) : { ...open!, format };
+        if (!st && open) template.colorTokens = tokenOwner(open, get().posts).colorTokens;
         const look = st && !st.keepsOwnLook ? presetById(get().activePresetId) : null;
         const pairs: { before: Post; after: Post }[] = [];
         const slides = parts.map((part) => {
@@ -409,7 +415,7 @@ export const useEditorStore = create<EditorState>()(
         const open = get().currentPost();
         const st = style ?? (open ? null : styleById('calligraphic-watermark'));
         const format = opts.format ?? (st ? st.defaultFormat : open?.format) ?? 'feed';
-        if (!st) return { ...open!, format };
+        if (!st) return { ...open!, format, colorTokens: tokenOwner(open!, get().posts).colorTokens };
         const look = st.keepsOwnLook ? null : presetById(get().activePresetId);
         const fresh = freshOf(st, format);
         return look ? withLook(fresh, look, fontsAvail()) : fresh;
@@ -593,6 +599,7 @@ export const useEditorStore = create<EditorState>()(
         const post = get().currentPost();
         if (!post) return;
         const element = post.elements.find((e) => e.id === id);
+        if (element?.colorToken && 'color' in patch && !('colorToken' in patch)) patch = { ...patch, colorToken: undefined };
         if (!element || Object.entries(patch).every(([key, value]) => Object.is(element[key as keyof AnyElement], value))) return;
         const prev = opts?.skipHistory ? null : snapshot(post);
         const next = { ...post, elements: post.elements.map((e) => (e.id === id ? ({ ...e, ...patch } as AnyElement) : e)) };
@@ -649,6 +656,7 @@ export const useEditorStore = create<EditorState>()(
         if (!el) return;
         const prev = snapshot(post);
         const copy = { ...el, id: uid(), x: Math.min(95, el.x + 3), y: Math.min(95, el.y + 3), stack: undefined, stackGap: undefined } as AnyElement; // a copy is loose: it would push its stack
+        if (copy.component) copy.component = { ...copy.component, instance: uid() };
         const next = { ...post, elements: [...post.elements, copy] };
         set((s) => ({ posts: s.posts.map((p) => (p.id === post.id ? next : p)), selectedElementId: copy.id, undoStack: { ...s.undoStack, [post.id]: [...(s.undoStack[post.id] || []).slice(-MAX_HISTORY + 1), prev] }, redoStack: { ...s.redoStack, [post.id]: [] } }));
       },
@@ -716,13 +724,14 @@ export const useEditorStore = create<EditorState>()(
         if (!post) return;
         const el = post.elements.find((e) => e.id === id);
         if (!el) return;
-        set({ clipboard: JSON.parse(JSON.stringify(el)) });
+        set({ clipboard: JSON.parse(JSON.stringify(resolveToken(el, tokenOwner(post, get().posts).colorTokens))) });
       },
       pasteElement: () => {
         const clip = get().clipboard;
         const post = get().currentPost();
         if (!clip || !post) return;
         const copy = { ...JSON.parse(JSON.stringify(clip)), id: uid(), x: Math.min(95, clip.x + 3), y: Math.min(95, clip.y + 3), stack: undefined, stackGap: undefined } as AnyElement;
+        if (copy.component) copy.component = { ...copy.component, instance: uid() };
         get().addElement(copy);
       },
       setContextMenu: (m) => set({ contextMenu: m }),
@@ -736,8 +745,9 @@ export const useEditorStore = create<EditorState>()(
       alignSelected: (mode) => { const post = get().currentPost(); if (post) commitElements(post, alignElements(post.elements, selectedIds(get()), mode)); },
       distributeSelected: (axis) => { const post = get().currentPost(); if (post) commitElements(post, distributeElements(post.elements, selectedIds(get()), axis)); },
       copyStyle: (id) => {
-        const el = get().currentPost()?.elements.find((e) => e.id === id);
-        if (el) set({ styleClipboard: copyStyleOf(el) });
+        const post = get().currentPost();
+        const el = post?.elements.find((e) => e.id === id);
+        if (el && post) set({ styleClipboard: copyStyleOf(resolveToken(el, tokenOwner(post, get().posts).colorTokens)) });
       },
       pasteStyle: () => {
         const post = get().currentPost(), style = get().styleClipboard;
@@ -826,7 +836,7 @@ export const useEditorStore = create<EditorState>()(
     }),
     {
       name: 'qabas-ui-v2',
-      // Only view preferences live in the browser. Posts are saved as files by lib/editor/sync.ts.
+      // Only view preferences live in the browser. Posts are saved as files by lib/editor/persistence/sync.ts.
       partialize: (s) => ({ currentPostId: s.currentPostId, leftDock: s.leftDock, leftDockOpen: s.leftDockOpen, zoomMode: s.zoomMode, showSafeArea: s.showSafeArea, exportScale: s.exportScale }),
     }
   )
@@ -849,7 +859,7 @@ export function finishHistoryGroup(before: ReturnType<typeof useEditorStore.getS
 
 // Bootstrap: load posts from disk; if the folder is empty, start with one post.
 export async function ensureBootstrap() {
-  const { hydrateFromDisk } = await import('./sync');
+  const { hydrateFromDisk } = await import('./persistence/sync');
   await Promise.all([
     hydrateFromDisk(),
     useFonts.getState().loaded ? null : useFonts.getState().load().catch((e) => console.warn('Loading fonts failed', e)),
@@ -886,6 +896,14 @@ function movingIds(s: EditorState, id: string): string[] {
 }
 /** Save a carousel set in this order: new slides are added, every slide is numbered (one undo step per changed slide), `open` is opened. */
 function commitSet(slides: Post[], setId: string, open: string | null) {
+  // Cloning a template into a new set may have copied the same library to each slide.
+  const owner = slides.find((p) => p.colorTokens);
+  if (owner) slides = slides.map((p) => {
+    if (p === owner || !p.colorTokens) return p;
+    const copy = { ...p };
+    delete copy.colorTokens;
+    return copy;
+  });
   const changed = numberSet(slides, setId);
   const fresh = slides.filter((p) => !useEditorStore.getState().posts.some((x) => x.id === p.id)).map((p) => changed.get(p.id) ?? p);
   useEditorStore.setState((s) => {

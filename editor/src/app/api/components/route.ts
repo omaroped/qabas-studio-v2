@@ -4,7 +4,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { loadConfig, ensureDir } from '@/lib/server/config';
 import { jsonObject, bad } from '../_body';
-import { validateComponentList } from '@/lib/editor/validate';
+import { validateComponentList } from '@/lib/editor/persistence/validate';
 
 export const dynamic = 'force-dynamic';
 

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
-import { useFindReplace, listMatches, scopePosts, applyReplace } from '@/lib/editor/findReplace';
+import { useFindReplace, listMatches, scopePosts, applyReplace } from '@/lib/editor/text/findReplace';
 import { useT } from '@/lib/i18n';
 
 // Ctrl/Cmd+H (or the Ctrl+K action "Find and replace text"): find a word or phrase in every text element of the

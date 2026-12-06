@@ -4,7 +4,7 @@ import React from 'react';
 import { LayoutGrid } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useEditorStore } from '@/lib/editor/store';
-import { useAllFormats, makeAllFormats } from '@/lib/editor/allFormats';
+import { useAllFormats, makeAllFormats } from '@/lib/editor/export/allFormats';
 import { FORMAT_DIMENSIONS } from '@/lib/editor/types';
 import { useT } from '@/lib/i18n';
 

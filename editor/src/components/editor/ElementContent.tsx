@@ -1,16 +1,18 @@
 'use client';
 
-import { PhotoImg } from '@/lib/editor/imageFilters';
+import { pathData } from '@/lib/editor/canvas/freehand';
+import { photoClip } from '@/lib/editor/canvas/paint';
+import { PhotoImg } from '@/lib/editor/canvas/imageFilters';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cssFamily } from '@/lib/editor/fonts';
+import { cssFamily } from '@/lib/editor/text/fonts';
 import { assetUrl } from '@/lib/hosted/assets';
 import {
   AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, Palette,
 } from '@/lib/editor/types';
-import { parseMarkers, Segment, stripTashkeel, stripMarkers } from '@/lib/editor/markers';
-import { useTashkeelFamily } from '@/lib/editor/tashkeelColor';
-import { planKashida, withKashida, lineShape, shrinkPlan } from '@/lib/editor/kashida';
-import { effectiveWrap, readLines, orphanLines } from '@/lib/editor/textLines';
+import { parseMarkers, Segment, stripTashkeel, stripMarkers } from '@/lib/editor/text/markers';
+import { useTashkeelFamily } from '@/lib/editor/text/tashkeelColor';
+import { planKashida, withKashida, lineShape, shrinkPlan } from '@/lib/editor/text/kashida';
+import { effectiveWrap, readLines, orphanLines } from '@/lib/editor/text/textLines';
 import { RichEditable } from './RichEditable';
 
 interface Props {
@@ -108,6 +110,14 @@ export const ElementContent: React.FC<Props> = ({ element, palette, canvasW, can
 
     case 'image':
       return <ImageContent el={el} canvasW={canvasW} canvasH={canvasH} />;
+
+    case 'path': {
+      const w = Math.max(1, canvasW * el.width / 100), h = Math.max(1, canvasH * el.height / 100);
+      return <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: 'block', overflow: 'visible' }}>
+        <path d={pathData(el.points.map(([x, y]) => [x * w / 100, y * h / 100]))} fill="none" stroke={el.color} strokeWidth={el.thickness * fs}
+          strokeLinecap="round" strokeLinejoin="round" />
+      </svg>;
+    }
 
     case 'rule':
       return <RuleContent el={el} fs={fs} />;
@@ -358,6 +368,7 @@ const ImageContent: React.FC<{ el: ImageElement; canvasW: number; canvasH: numbe
     return (
       <div style={{
         width: '100%', height: '100%',
+        clipPath: photoClip(el),
         border: '1.5px dashed rgba(120,120,120,0.5)',
         background: 'rgba(200,200,200,0.18)',
         borderRadius: `${radius}px`,
@@ -393,6 +404,7 @@ const ImageContent: React.FC<{ el: ImageElement; canvasW: number; canvasH: numbe
       <div style={{
         width: '100%', height: '100%', position: 'relative',
         borderRadius: `${radius}px`,
+        clipPath: photoClip(el),
         overflow: el.halo ? 'visible' : 'hidden',
         zIndex: 1,
         filter: el.shadow ? 'drop-shadow(0 16px 24px rgba(0,0,0,0.22))' : undefined,

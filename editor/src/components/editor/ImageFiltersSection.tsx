@@ -5,7 +5,7 @@ import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
 import { tr } from '@/lib/i18n';
 import type { ImageElement } from '@/lib/editor/types';
-import { DUO_DARK_DEFAULT, DUO_LIGHT_DEFAULT } from '@/lib/editor/imageFilters';
+import { DUO_DARK_DEFAULT, DUO_LIGHT_DEFAULT } from '@/lib/editor/canvas/imageFilters';
 import { assetUrl } from '@/lib/hosted/assets';
 import { ScrubNumber } from './controls/ScrubNumber';
 import { ColorPicker } from './controls/ColorPicker';

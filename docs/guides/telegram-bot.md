@@ -61,4 +61,4 @@ Notes:
   `STUDIO_URL=http://127.0.0.1:8797 QABAS_DATA_DIR=<test data folder> npm run test:telegram`
 - `npm run test:click` still checks quick mode.
 
-Code: `editor/scripts/telegram-bot.mjs` (the bot), `telegram-agent.mjs` (AI mode), `telegram-core.mjs` (quick mode).
+Code: `editor/scripts/servers/telegram-bot.mjs` (the bot), `telegram-agent.mjs` (AI mode), `telegram-core.mjs` (quick mode).

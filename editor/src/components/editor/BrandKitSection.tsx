@@ -6,11 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
 import { useEditorStore } from '@/lib/editor/store';
-import { useFonts } from '@/lib/editor/fonts';
+import { useFonts } from '@/lib/editor/text/fonts';
 import { useT } from '@/lib/i18n';
 import { presetById } from '@/lib/styles/profilePresets';
-import { BRAND_MAX_BYTES, BRAND_PRESET_ID, BrandKit, kitColourCount, kitFonts, kitFromLook, kitToPreset, missingFonts, parseBrandKit, validateBrandKit } from '@/lib/editor/brandKit';
-import { saveBrandKit } from '@/lib/editor/brandKitApply';
+import { BRAND_MAX_BYTES, BRAND_PRESET_ID, BrandKit, kitColourCount, kitFonts, kitFromLook, kitToPreset, missingFonts, parseBrandKit, validateBrandKit } from '@/lib/editor/prefs/brandKit';
+import { saveBrandKit } from '@/lib/editor/prefs/brandKitApply';
 
 // Profile look panel: export the account's brand kit as one .qabas-brand.json, or import one (checked, summarised, then confirmed).
 export const BrandKitSection: React.FC = () => {

@@ -8,8 +8,8 @@ import { RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { useEditorStore } from '@/lib/editor/store';
 import { useT, tr, plural } from '@/lib/i18n';
-import { MAX_NAME, MAX_VERSIONS, type VersionMeta } from '@/lib/editor/versions';
-import { deleteVersion, listVersions, restoreVersion, saveVersion, versionTarget } from '@/lib/editor/versionActions';
+import { MAX_NAME, MAX_VERSIONS, type VersionMeta } from '@/lib/editor/persistence/versions';
+import { deleteVersion, listVersions, restoreVersion, saveVersion, versionTarget } from '@/lib/editor/persistence/versionActions';
 
 const when = (at: number) => new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 

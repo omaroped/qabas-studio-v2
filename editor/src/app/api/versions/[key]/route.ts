@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { StorageError } from '@/lib/server/storage';
 import { addVersion, readVersions, removeVersion } from '@/lib/server/versions';
-import { versionMeta } from '@/lib/editor/versions';
+import { versionMeta } from '@/lib/editor/persistence/versions';
 
 export const dynamic = 'force-dynamic';
 

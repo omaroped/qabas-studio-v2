@@ -27,7 +27,7 @@ export const ComponentsPanel: React.FC = () => {
           {list.map((c) => (
             <div key={c.id} className="flex items-center gap-2 rounded border border-[var(--studio-border)] px-2 py-1.5" data-testid="component-row" data-component-id={c.id}>
               <div className="flex-1 min-w-0">
-                <div className="truncate font-medium" dir="auto">{c.name}</div>
+                <div className="truncate font-medium" dir="auto">{c.name}{c.variant && ' · ' + c.variant.name}</div>
                 <div className="text-[10px] text-[var(--studio-muted)]">
                   {t('{n} parts', { n: c.parts.length })} · {t('Used in {n} posts', { n: usageCount(c.id, posts) })}
                 </div>

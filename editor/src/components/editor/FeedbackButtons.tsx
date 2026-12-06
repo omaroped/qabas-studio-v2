@@ -4,7 +4,7 @@ import { tr } from '@/lib/i18n';
 import React, { useState } from 'react';
 import { ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
-import { sendFeedback } from '@/lib/editor/taste';
+import { sendFeedback } from '@/lib/editor/prefs/taste';
 import { toast } from '@/hooks/use-toast';
 
 // 👍 / 👎 on the current post + an optional note. Saved in data/feedback.jsonl with the post's

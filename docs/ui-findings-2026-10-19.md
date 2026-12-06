@@ -61,7 +61,7 @@ Found with `npx knip` and `npx eslint .`; checked by hand before changing.
 
 Left on purpose:
 
-- `scripts/creative-control.mjs`, `render-book-previews.mjs`, `render-scholar-layouts.mjs` — unused,
+- `scripts/tools/creative-control.mjs`, `render-book-previews.mjs`, `render-scholar-layouts.mjs` — unused,
   but the folder-reorg branch (`claude/wizardly-sammet-e0bdc9`) moves them; decide after it merges.
 - knip false positives: Next API routes, `proxy.ts`, `fontkit`, the PostCSS config, and helpers used
   only by server routes (e.g. `versesOf`).

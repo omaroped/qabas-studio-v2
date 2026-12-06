@@ -3,7 +3,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { loadConfig, ensureDir } from './config';
 import { StorageError } from './storage';
-import { MAX_VERSIONS, parseVersions, validKey, validateVersion, type Version } from '../editor/versions';
+import { MAX_VERSIONS, parseVersions, validKey, validateVersion, type Version } from '../editor/persistence/versions';
 
 // data/versions/<key>.json = { versions: [...] }, oldest first. Nothing is hard-deleted: a version that is
 // removed (by hand, or pushed out by the 20-version cap) is written to data/_to_delete/.

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { loadConfig, ensureDir } from './config';
-import { summarizeFeedback, type Feedback } from '../editor/feedbackSummary';
+import { summarizeFeedback, type Feedback } from '../editor/prefs/feedbackSummary';
 export type { Feedback };
 
 // Omar's taste memory, read by every AI that drives the studio.

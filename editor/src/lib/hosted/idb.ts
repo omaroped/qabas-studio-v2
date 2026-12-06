@@ -37,3 +37,25 @@ export async function askPersistent(): Promise<boolean> {
   try { return (await navigator.storage?.persisted?.()) || (await navigator.storage?.persist?.()) || false; }
   catch (e) { console.warn('Persistent storage request failed:', e); return false; }
 }
+
+/** One read/modify/write transaction, including any archived entries, across browser tabs. */
+export async function updateKey<T>(key: string, initial: T, edit: (current: T, archive: (item: unknown) => void) => T): Promise<T> {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const tx = d.transaction(['kv', 'trash'], 'readwrite');
+    const kv = tx.objectStore('kv');
+    const read = kv.get(key);
+    let next: T;
+    read.onsuccess = () => {
+      try {
+        next = edit(read.result ?? initial, (item) => tx.objectStore('trash').put(item, key + '/' + crypto.randomUUID()));
+        kv.put(next, key);
+      } catch (error) {
+        tx.abort();
+        reject(error);
+      }
+    };
+    tx.oncomplete = () => resolve(next);
+    tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Browser storage write failed.'));
+  });
+}

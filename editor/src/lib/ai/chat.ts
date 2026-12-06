@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '../i18n';
+import { IMAGE_COMPOSITION_SCHEMA } from '../editor/carousel/imageComposition';
 import { HOSTED } from '../hosted/mode';
 import { activeProvider } from './settings';
 import protocol from './postProtocol.json';
@@ -11,6 +13,7 @@ const POST_PROTOCOL = protocol.lines.join('\n'); // the shared step-by-step way 
 interface ChatTurn { role: 'user' | 'assistant'; text: string }
 
 const TOOLS: { name: string; description: string; schema: Json }[] = [
+  { name: 'studio_compose_images', description: 'Build one fully editable image or carousel and finish the response. For requests that also need another action (like export), call compose_images through studio_do. For an explicit slide count send exactly that many slides. Choose distinct layouts for the cover, key quotes and closing. Use a photo only with a real library ID. Preserves supplied wording, verifies font coverage and measures text before saving. For a long text that needs automatic splitting use make_series.', schema: IMAGE_COMPOSITION_SCHEMA },
   { name: 'studio_state', description: 'Read the open post: format, style, look, palette, texture, every element (id, type, text, font, size, colour, position, effects), QA issues and the newest posts. The studio brief in the message already has the essentials: call this only when you need full details (sizes, positions).', schema: { type: 'object', properties: {} } },
   { name: 'studio_catalog', description: 'List what can be chosen: styles, profile presets, textures, available fonts, formats, element types, text markers and every action with its arguments.', schema: { type: 'object', properties: {} } },
   { name: 'studio_do', description: 'Run ONE action on the live editor (it updates instantly and can be undone). FASTEST: make_post {text, style?, title?} makes a whole designed post from a short text (bayt, abyat, hadith, ayah, quote, paragraph) in one call, with QA. brief = the base knowledge (styles, fonts, taste, open post). Common: new_post {style,format}, apply_style {style}, set_profile_preset {preset}, set_texture {texture,intensity,scale,tint,blend}, set_palette {paper,ink,accent,muted}, update_element {id or type+index, text/fontFamily/fontSize/color/x/y/width/height/rotation/baytLayout/hideTashkeel…}, set_text, mark_text {type,find,mark}, add_element {type,…}, generate_image {prompt, target?} (makes a new picture, about a minute: full-canvas background, or fills an image element; if it fails, list_photos {search?} then use_photo {id, target?} puts a library photo there instead), turath_search {query} then use_turath_verse {verse from it} (real verses with their book and page), remove_element, set_tashkeel {hide}, apply_type_scale {mode?} (every text size on one scale), undo, redo, qa, rate_post {rating,note}, add_rule {rule}, hide_font {family}. SERIES from a long text (a topic, story or lesson; "a series of posts", "several photos"): make_series {text, title?, style?} ONCE, it designs every slide. Carousel (swipe post, several slides, one style and format): make_carousel {text (split into slides) or parts [...], title?, style?, format?, slides?}, add_slide {text?,title?}, move_slide {id?,slide}, remove_slide {id?}, export_carousel {id?} (01.png, 02.png… + zip). studio_catalog lists all actions.', schema: { type: 'object', properties: { action: { type: 'string' }, args: { type: 'object', description: 'Arguments for the action' } }, required: ['action'] } },
@@ -31,9 +34,10 @@ const MAX_STEPS = 16;
 const clip = (v: unknown) => { const s = JSON.stringify(v); return s.length > 24000 ? `${s.slice(0, 24000)}… (cut: ask for less)` : s; };
 
 async function callTool(name: string, input: Json): Promise<{ ok: boolean; result?: unknown; error?: string }> {
-  const { runAgentAction } = await import('../editor/agent');
+  const { runAgentAction } = await import('../editor/agent/agent');
   try {
     switch (name) {
+      case 'studio_compose_images': return { ok: true, result: await runAgentAction('compose_images', input) };
       case 'studio_state': return { ok: true, result: await runAgentAction('state') };
       case 'studio_catalog': return { ok: true, result: await runAgentAction('catalog') };
       case 'studio_layout_report': return { ok: true, result: await runAgentAction('layout_report') };
@@ -46,6 +50,12 @@ async function callTool(name: string, input: Json): Promise<{ ok: boolean; resul
       default: return { ok: false, error: `Unknown tool ${name}` };
     }
   } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+function compositionReceipt(name: string | undefined, reply: Awaited<ReturnType<typeof callTool>>): string | undefined {
+  if (name !== 'studio_compose_images' || !reply.ok) return;
+  const { slides } = reply.result as { slides: unknown[] };
+  return slides.length === 1 ? tr('Your editable image is ready.') : tr('Your {n} editable slides are ready.', { n: slides.length });
 }
 
 async function post(url: string, headers: Record<string, string>, body: Json, signal: AbortSignal) {
@@ -79,7 +89,7 @@ export async function chat(history: ChatTurn[], message: string, ev: ChatEvents)
 /** The brief goes in with the message, so the model knows the studio before its first step (no read calls: each step re-sends everything). */
 async function withBrief(message: string): Promise<string> {
   try {
-    const { runAgentAction } = await import('../editor/agent');
+    const { runAgentAction } = await import('../editor/agent/agent');
     return `[Studio brief, already read for you — do not read state, taste or catalog again]\n${JSON.stringify(await runAgentAction('brief'))}\n\n${message}`;
   } catch (e) {
     console.warn('Could not read the studio brief; the model will read it itself', e);
@@ -107,6 +117,8 @@ async function anthropic(p: P, history: ChatTurn[], message: string, ev: ChatEve
     for (const u of uses) {
       ev.onTool(u.name!);
       const r = await callTool(u.name!, u.input ?? {});
+      const receipt = uses.length === 1 && compositionReceipt(u.name, r);
+      if (receipt) return { text: receipt, tokens };
       results.push({ type: 'tool_result', tool_use_id: u.id, content: clip(r.ok ? r.result : { error: r.error }), ...(r.ok ? {} : { is_error: true }) });
     }
     messages.push({ role: 'user', content: results });
@@ -134,6 +146,8 @@ async function openAi(p: P, history: ChatTurn[], message: string, ev: ChatEvents
       try { input = c.function.arguments ? JSON.parse(c.function.arguments) : {}; }
       catch (e) { messages.push({ role: 'tool', tool_call_id: c.id, content: clip({ error: `Arguments were not valid JSON: ${(e as Error).message}` }) }); continue; }
       const r = await callTool(c.function.name, input);
+      const receipt = calls.length === 1 && compositionReceipt(c.function.name, r);
+      if (receipt) return { text: receipt, tokens };
       messages.push({ role: 'tool', tool_call_id: c.id, content: clip(r.ok ? r.result : { error: r.error }) });
     }
   }

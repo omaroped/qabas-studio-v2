@@ -20,6 +20,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
   logo: <Circle className="h-3.5 w-3.5" />,
   footer: <Type className="h-3 w-3.5" />,
   counter: <Type className="h-3 w-3.5" />,
+  path: <Minus className="h-3.5 w-3.5 -rotate-45" />,
   rule: <Minus className="h-3.5 w-3.5" />,
   dots: <MoreHorizontal className="h-3.5 w-3.5" />,
   seal: <Circle className="h-3.5 w-3.5" />,

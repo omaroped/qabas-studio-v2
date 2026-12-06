@@ -1,10 +1,14 @@
 'use client';
 
+import { paperFill } from '@/lib/editor/canvas/paint';
+import { resolveToken, tokenOwner } from '@/lib/editor/colorTokens';
+
 import React, { useEffect, useRef, useState } from 'react';
 import { Post, FORMAT_DIMENSIONS, AnyElement } from '@/lib/editor/types';
+import { useEditorStore } from '@/lib/editor/store';
 import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { ElementContent } from './ElementContent';
-import { elementTransform } from '@/lib/editor/flip';
+import { elementTransform } from '@/lib/editor/canvas/flip';
 
 interface Props {
   post: Post;
@@ -40,13 +44,14 @@ export const LazyStaticCanvas: React.FC<Props> = (props) => {
   }, [seen]);
   const dims = FORMAT_DIMENSIONS[props.post.format];
   if (seen) return <StaticCanvas {...props} />;
-  return <div ref={ref} style={{ width: props.width, height: dims.h * (props.width / dims.w), background: props.post.palette.paper }} />;
+  return <div ref={ref} style={{ width: props.width, height: dims.h * (props.width / dims.w), background: paperFill(props.post) }} />;
 };
 
 // Renders a post at a given display width, scaled from native resolution.
 // Used by Styles gallery, Render preview, and Posts thumbnails. Memoized: an unchanged post is not redrawn.
 export const StaticCanvas: React.FC<Props> = React.memo(function StaticCanvas({ post, width, showTexture = true, className }) {
   const dims = FORMAT_DIMENSIONS[post.format];
+  const tokens = useEditorStore((s) => tokenOwner(post, s.posts).colorTokens);
   const scale = width / dims.w;
   const height = dims.h * scale;
   const nativeW = dims.w, nativeH = dims.h;
@@ -62,7 +67,7 @@ export const StaticCanvas: React.FC<Props> = React.memo(function StaticCanvas({ 
       className={className}
       style={{
         width, height, position: 'relative', overflow: 'hidden',
-        background: post.palette.paper,
+        background: paperFill(post),
         boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
       }}
     >
@@ -79,7 +84,7 @@ export const StaticCanvas: React.FC<Props> = React.memo(function StaticCanvas({ 
           />
         )}
         {sorted.map((el) => (
-          <StaticElement key={el.id} element={el} palette={post.palette} canvasW={nativeW} canvasH={nativeH} />
+          <StaticElement key={el.id} element={resolveToken(el, tokens)} palette={post.palette} canvasW={nativeW} canvasH={nativeH} />
         ))}
       </div>
     </div>

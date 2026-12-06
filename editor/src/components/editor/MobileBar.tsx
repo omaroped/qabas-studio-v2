@@ -8,9 +8,9 @@ import {
 } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
 import { AnyElement, ImageElement, Post, TextAlign, TextElement } from '@/lib/editor/types';
-import { useSheet, SheetId } from '@/lib/editor/touchUi';
-import { useRecents } from '@/lib/editor/recents';
-import { fileToImageSrc } from '@/lib/editor/imageUpload';
+import { useSheet, SheetId } from '@/lib/editor/ui/touchUi';
+import { useRecents } from '@/lib/editor/prefs/recents';
+import { fileToImageSrc } from '@/lib/editor/canvas/imageUpload';
 import { assetUrl } from '@/lib/hosted/assets';
 import { toast } from '@/hooks/use-toast';
 import { useT, tr } from '@/lib/i18n';

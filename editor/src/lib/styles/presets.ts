@@ -1,6 +1,6 @@
 import { StylePreset, AnyElement, PostFormat, Palette } from '../editor/types';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot, BRAND } from '../editor/elements';
-import { applyTypeScale } from '../editor/typeScale';
+import { applyTypeScale } from '../editor/text/typeScale';
 
 // Sample Arabic text (our own, per copyright rule) used across all presets.
 // Each verse is a real classical Arabic line with full tashkeel so fonts render properly.
@@ -1279,7 +1279,7 @@ const RAW_PRESETS: StylePreset[] = [
 // x meaning the left edge for left-aligned text (or right edge for right-aligned). Normalize them,
 // keep every text box inside the Instagram safe zone for the chosen format, and let the design
 // font size act as a maximum (auto-fit shrinks only when the text would not fit). Every size is then put on the
-// type scale (lib/editor/typeScale.ts): the nearest step from the main text, never above what its role allows.
+// type scale (lib/editor/text/typeScale.ts): the nearest step from the main text, never above what its role allows.
 const TEXT_TYPES = new Set(['verse', 'headline', 'paragraph', 'label', 'logo', 'footer', 'counter']);
 const SAFE_PX: Record<PostFormat, { top: number; bottom: number; side: number }> = {
   feed: { top: 40, bottom: 40, side: 60 }, grid: { top: 40, bottom: 40, side: 60 }, square: { top: 40, bottom: 40, side: 60 },

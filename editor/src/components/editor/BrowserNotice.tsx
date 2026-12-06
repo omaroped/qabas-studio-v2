@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { WifiOff, HardDrive, X } from 'lucide-react';
 import { HOSTED } from '@/lib/hosted/mode';
 import { useT } from '@/lib/i18n';
-import { downloadBackup } from '@/lib/editor/backup';
+import { downloadBackup } from '@/lib/editor/persistence/backup';
 import { useEditorStore } from '@/lib/editor/store';
 
 const SEEN_KEY = 'qabas-browser-notice-v1';

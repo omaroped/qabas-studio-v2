@@ -1,25 +1,31 @@
 'use client';
 
+import { FreehandLayer } from './FreehandLayer';
+import { CanvasRulers } from './CanvasRulers';
+import { paperFill } from '@/lib/editor/canvas/paint';
+import { resolveToken, tokenOwner } from '@/lib/editor/colorTokens';
+
 import { create } from 'zustand';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useEditorStore } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, AnyElement, Post } from '@/lib/editor/types';
 import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
-import { useCanvasKeymap } from '@/lib/editor/keymap';
-import { runQA, useQA, SAFE } from '@/lib/editor/qa';
-import { relayoutStacks } from '@/lib/editor/stack';
+import { useCanvasKeymap } from '@/lib/editor/canvas/keymap';
+import { runQA, useQA, SAFE } from '@/lib/editor/quality/qa';
+import { relayoutStacks } from '@/lib/editor/canvas/stack';
 
-import { Guides } from '@/lib/editor/snap';
-import { useLang } from '@/lib/i18n';
-import { useCanvasZoom, gesture, useGestureEnd, beginGesture, endGesture, hideAngle, showAngle, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/touchUi';
-import { Gap } from '@/lib/editor/gaps';
-import { elementsInMarquee, pointInElement, Marquee } from '@/lib/editor/marquee';
+import { Guides } from '@/lib/editor/canvas/snap';
+import { tr, useLang } from '@/lib/i18n';
+import { useCanvasZoom, gesture, useGestureEnd, beginGesture, endGesture, hideAngle, showAngle, MIN_ZOOM, MAX_ZOOM } from '@/lib/editor/ui/touchUi';
+import { Gap } from '@/lib/editor/canvas/gaps';
+import { elementsInMarquee, pointInElement, Marquee } from '@/lib/editor/canvas/marquee';
 import { selectedIds } from '@/lib/editor/store';
 import { MeasureLayer } from './MeasureLayer';
 import { CommentLayer } from './CommentLayer';
 import { CarouselStrip, STRIP_HEIGHT } from './CarouselStrip';
-import { SelectionOverlay, scaledContent } from './SelectionHandles';
+import { scaledContent } from '@/lib/editor/canvas/scale';
+import { SelectionOverlay } from './SelectionHandles';
 
 /** Snap guides plus the distance labels shown while dragging. */
 export type CanvasGuides = Guides & { gaps?: Gap[] };
@@ -32,7 +38,7 @@ const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // a pointer-down on the paper or the grey workspace around it (not on an element)
 // Empty = not on an element, and really inside the workspace: React also bubbles events from portals
 // (the text style toolbar, menus) through here, and those are not empty space.
-const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !t.closest('[data-carousel-strip]') && !t.closest('[data-comments]') && !!t.closest('.studio-canvas-workspace');
+const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !t.closest('[data-carousel-strip]') && !t.closest('[data-comments]') && !t.closest('[data-rulers], [data-freehand]') && !!t.closest('.studio-canvas-workspace');
 const NO_ELEMENTS: AnyElement[] = [];
 
 /** The guides shown during a drag live in their own little store: a drag frame re-renders only GuideLayer, not the canvas. */
@@ -75,12 +81,16 @@ export const Canvas: React.FC = () => {
   const [marquee, setMarquee] = useState<Marquee | null>(null);
 
   const post = useEditorStore((s) => s.currentPost());
+  const tokens = useEditorStore((s) => post && tokenOwner(post, s.posts).colorTokens);
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const selectElement = useEditorStore((s) => s.selectElement);
   const zoomMode = useEditorStore((s) => s.zoomMode);
   const setZoomMode = useEditorStore((s) => s.setZoomMode);
   const manualScale = useCanvasZoom((s) => s.scale);
   const setManualScale = useCanvasZoom((s) => s.setScale);
+  const [drawingPost, setDrawingPost] = useState<string | null>(null);
+  const drawing = !!post && drawingPost === post.id;
+  const [rulers, setRulers] = useState(false);
   const showSafeArea = useEditorStore((s) => s.showSafeArea);
   const lang = useLang((s) => s.lang);
 
@@ -196,7 +206,7 @@ export const Canvas: React.FC = () => {
     showAngle(deg, x, y);
   }, [nativeW, nativeH]);
   const onTouchDown = useCallback((e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse' || !canvasRef.current) return;
+    if (e.pointerType === 'mouse' || !canvasRef.current || (e.target instanceof Element && e.target.closest('[data-rulers], [data-freehand]'))) return;
     // the first finger down: no other finger is on the screen, so drop any that lifted outside the workspace
     // (their pointerup never reached it) — or the next single touch would count as a pinch
     if (e.isPrimary) { touches.current.clear(); pinch.current = null; pan.current = null; gesture.pinching = false; }
@@ -305,7 +315,7 @@ export const Canvas: React.FC = () => {
     document.fonts?.addEventListener?.('loadingdone', onFonts);
     return () => { cancelled = true; clearTimeout(t); document.fonts?.removeEventListener?.('loadingdone', onFonts); };
 
-  }, [post, scale, setIssues, lang, gestureEnd]);
+  }, [post, tokens, scale, setIssues, lang, gestureEnd]);
 
   // Ctrl/⌘ + click: select the next element underneath (walks through every layer at that spot, backdrops too)
   const onDeepSelect = useCallback((e: React.PointerEvent) => {
@@ -411,7 +421,7 @@ export const Canvas: React.FC = () => {
             transform: `scale(${scale})`,
             transformOrigin: 'top left',
             isolation: 'isolate', // own stacking context: elements sent to the back (negative layer) stay above the paper, also in the export (which drops the scale transform)
-            background: post.palette.paper,
+            background: paperFill(post),
             ['--ui' as string]: 1 / scale, // outlines and labels keep their on-screen size at any zoom
           }}
           onPointerDownCapture={onDeepSelect}
@@ -432,7 +442,7 @@ export const Canvas: React.FC = () => {
           {sorted.map((el) => (
             <CanvasElement
               key={el.id}
-              element={el}
+              element={resolveToken(el, tokens ?? undefined)}
               canvasW={nativeW}
               canvasH={nativeH}
               displayW={displayW}
@@ -473,9 +483,17 @@ export const Canvas: React.FC = () => {
           </div>
         </div>
 
-        {/* Zoom badge */}
-        <div data-testid="zoom-badge" className="absolute -bottom-7 left-0 text-[11px] text-[var(--studio-muted)] tracking-wide">
-          {Math.round(scale * 100)}% · {nativeW}×{nativeH}
+        {drawing ? <FreehandLayer key={post.id} post={post} width={nativeW} height={nativeH} finish={() => setDrawingPost(null)} /> :
+          <CanvasRulers key={post.id} post={post} canvas={canvasRef} width={nativeW} height={nativeH} shown={rulers} />}
+        <div data-rulers className="text-[11px] text-[var(--studio-muted)]" style={{ position: 'absolute', top: '100%', left: 0, right: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div data-testid="zoom-badge" className="tracking-wide">
+            {Math.round(scale * 100)}% · {nativeW}×{nativeH}
+          </div>
+          <button type="button" data-testid="toggle-freehand" aria-pressed={drawing}
+            className="min-h-6 shrink-0 underline" disabled={post.elements.length >= 500}
+            onClick={() => setDrawingPost(drawing ? null : post.id)}>{tr(drawing ? 'Cancel drawing' : 'Draw')}</button>
+          <button type="button" data-testid="toggle-rulers" aria-pressed={rulers}
+            className="min-h-6 shrink-0 underline" onClick={() => setRulers(!rulers)}>{tr('Rulers')}</button>
         </div>
       </div>
     </div>

@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Instagram } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
-import { exportCurrentPost, exportCarousel } from '@/lib/editor/renderPng';
+import { exportCurrentPost, exportCarousel } from '@/lib/editor/export/renderPng';
 import { useT } from '@/lib/i18n';
 
 // Publish the open post (or the whole carousel it belongs to) to Omar's Instagram, in two clicks: "Publish…" then
@@ -73,7 +73,7 @@ export const InstagramPublish: React.FC = () => {
             className="w-full text-xs rounded border border-[var(--studio-border)] p-2 resize-y" />
           {phase !== 'confirm' && (
             <Button data-testid="instagram-publish-btn" variant="outline" onClick={() => setPhase('confirm')} disabled={phase === 'working'} className="w-full h-8 text-xs" size="sm">
-              <Instagram className="h-3.5 w-3.5 me-1.5" /> {isSet ? t('Publish the carousel…') : t('Publish to Instagram…')}
+              <Camera aria-hidden="true" className="h-3.5 w-3.5 me-1.5" /> {isSet ? t('Publish the carousel…') : t('Publish to Instagram…')}
             </Button>
           )}
           {phase === 'confirm' && (

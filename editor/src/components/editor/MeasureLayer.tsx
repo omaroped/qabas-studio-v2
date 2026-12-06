@@ -5,8 +5,8 @@
 // editor-only overlay, so exports never contain it.
 import React, { useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '@/lib/editor/store';
-import { Gap } from '@/lib/editor/gaps';
-import { Edges, measureBetween } from '@/lib/editor/measure';
+import { Gap } from '@/lib/editor/canvas/gaps';
+import { Edges, measureBetween } from '@/lib/editor/canvas/measure';
 
 const edgesOf = (r: DOMRect, c: DOMRect): Edges => ({
   l: ((r.left - c.left) / c.width) * 100, r: ((r.right - c.left) / c.width) * 100,

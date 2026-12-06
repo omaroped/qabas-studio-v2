@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { loadConfig, ensureDir } from './config';
-import { validatePost, validPostId } from '../editor/validate';
+import { validatePost, validPostId } from '../editor/persistence/validate';
 import type { Post } from '../editor/types';
 import { randomUUID } from 'crypto';
 

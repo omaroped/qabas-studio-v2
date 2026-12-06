@@ -1,10 +1,15 @@
 // The web edition has no server. This answers the studio's own `/api/*` calls inside the browser,
 // with the same rules as the local server (src/lib/server/*): revisions and conflict checks,
 // tombstones, nothing hard-deleted (removed posts go to the 'trash' store), validated writes.
-// Fonts and photos come from static JSON made at build time by scripts/build-web.mjs.
-import { idbAll, idbDel, idbGet, idbPut, askPersistent } from './idb';
-import { validatePost, validPostId, validateComponentList } from '../editor/validate';
-import { summarizeFeedback, type Feedback } from '../editor/feedbackSummary';
+// Fonts and photos come from static JSON made at build time by scripts/tools/build-web.mjs.
+import { installFontFaces, mergeFontFamilies, uploadBrowserFont, uploadedFonts } from './fonts';
+import { MAX_FONT_BYTES } from '../editor/text/fontUpload';
+import type { FontFamily } from '../editor/text/fonts';
+import { idbAll, idbDel, idbGet, idbPut, askPersistent, updateKey } from './idb';
+import { validatePost, validPostId, validateComponentList } from '../editor/persistence/validate';
+import { summarizeFeedback, type Feedback } from '../editor/prefs/feedbackSummary';
+import { MAX_VERSIONS, validKey, validateVersion, versionMeta, type Version } from '../editor/persistence/versions';
+import { validateBrandKit, type BrandKit } from '../editor/prefs/brandKit';
 import type { Post } from '../editor/types';
 import type { ContentPost } from '../content/content';
 
@@ -104,9 +109,51 @@ async function route(req: Request, path: string): Promise<Response> {
       return json({ ok: true, count: b.components.length });
     }
   }
+  if ((mm = path.match(/^\/api\/versions\/([^/]+)$/))) {
+    const key = decodeURIComponent(mm[1]);
+    if (!validKey(key)) throw new ApiError('Invalid version key.', 400);
+    const storageKey = 'versions/' + key;
+    const id = new URL(req.url).searchParams.get('id');
+    if (m === 'GET') {
+      const all = await kv<Version[]>(storageKey, []);
+      if (!id) return json({ ok: true, versions: all.map(versionMeta).reverse() });
+      const version = all.find((v) => v.id === id);
+      if (!version) throw new ApiError('That version no longer exists.', 404);
+      return json({ ok: true, version });
+    }
+    if (m === 'POST') {
+      let version: Version;
+      try { version = validateVersion(await body()); } catch (e) { throw new ApiError((e as Error).message, 400); }
+      await updateKey<Version[]>(storageKey, [], (current, archive) => {
+        const next = [...current.filter((v) => v.id !== version.id), version];
+        while (next.length > MAX_VERSIONS) archive(next.shift());
+        return next;
+      });
+      return json({ ok: true, version: versionMeta(version) });
+    }
+    if (m === 'DELETE') {
+      await updateKey<Version[]>(storageKey, [], (current, archive) => {
+        const removed = current.find((v) => v.id === id);
+        if (!removed) throw new ApiError('That version no longer exists.', 404);
+        archive(removed);
+        return current.filter((v) => v.id !== id);
+      });
+      return json({ ok: true });
+    }
+  }
+
   if (path === '/api/profile') {
     if (m === 'GET') return json(await kv('profile', { activePresetId: null }));
-    if (m === 'PUT') { const b = await body<{ activePresetId?: unknown }>(); const p = { activePresetId: typeof b.activePresetId === 'string' ? b.activePresetId : null }; await idbPut('kv', 'profile', p); return json(p); }
+    if (m === 'PUT') {
+      const b = await body<{ activePresetId?: unknown; brandKit?: unknown }>();
+      const activePresetId = typeof b.activePresetId === 'string' ? b.activePresetId : null;
+      const parsed = b.brandKit == null ? null : validateBrandKit(b.brandKit);
+      if (parsed && !parsed.ok) throw new ApiError(parsed.problem.key, 400);
+      return json(await updateKey<{ activePresetId: string | null; brandKit?: BrandKit }>('profile', { activePresetId: null }, (current) => {
+        if (b.brandKit === null) return { activePresetId };
+        return parsed?.ok ? { activePresetId, brandKit: parsed.kit } : { ...current, activePresetId };
+      }));
+    }
   }
 
   if (path === '/api/content') {
@@ -146,11 +193,27 @@ async function route(req: Request, path: string): Promise<Response> {
     }
   }
 
-  if (path === '/api/fonts' && m === 'GET') return json({ families: await staticJson('/hosted/fonts.json', []), folders: [] });
+  if (path === '/api/fonts' && m === 'GET') {
+    const [builtIn, uploaded] = await Promise.all([staticJson<FontFamily[]>('/hosted/fonts.json', []), uploadedFonts()]);
+    installFontFaces(uploaded);
+    return json({ families: mergeFontFamilies(builtIn, uploaded), folders: [] });
+  }
+  if (path === '/api/fonts' && m === 'POST') {
+    let file: FormDataEntryValue | null;
+    try { file = (await req.formData()).get('font'); }
+    catch { throw new ApiError('Choose a valid font file.', 400); }
+    if (!(file instanceof File)) throw new ApiError('Choose a valid font file.', 400);
+    if (file.size > MAX_FONT_BYTES) throw new ApiError('Font files must be 8 MB or smaller.', 413);
+    const family = await uploadBrowserFont(file);
+    if (!family) throw new ApiError('Choose a valid TTF, OTF, WOFF or WOFF2 font.', 400);
+    return json({ family });
+  }
   if (path === '/api/fonts/check' && m === 'POST') {
     const { items } = await body<{ items?: { id: string; family: string; text: string }[] }>();
     coverage ??= staticJson('/hosted/coverage.json', {});
-    const cov = await coverage;
+    const [builtIn, uploaded] = await Promise.all([coverage, uploadedFonts()]);
+    const cov = Object.assign(Object.create(null), builtIn) as typeof builtIn;
+    for (const { family, ranges } of uploaded) cov[family] = [...(cov[family] ?? []), ...ranges];
     return json({ results: Object.fromEntries((items ?? []).map((it) => [it.id, missingGlyphs(cov, it.family, it.text)])) });
   }
   if (path === '/api/photos' && m === 'GET') return json({ photos: await staticJson('/hosted/photos.json', []), folders: [] });

@@ -1,8 +1,10 @@
 import path from 'path';
 import { spawn, ChildProcess } from 'child_process';
+import { ensureDir } from '@/lib/server/config';
 import { loadConfig } from '@/lib/server/config';
 import protocol from '@/lib/ai/postProtocol.json';
 import { agyWorkspace, agyVersion, toolsAllowed, agySettingsFile, ALLOW_RULE } from '@/lib/server/agy';
+import { claudeArgs, claudeCommand, claudeStatus } from '@/lib/server/claudeCode';
 
 /** Longest one run of agy may take. */
 const RUN_LIMIT_MS = Number(process.env.QABAS_AGY_LIMIT_MS) || 10 * 60 * 1000; // the env value is for the test studio only
@@ -23,28 +25,34 @@ Omar: `;
 
 const g = globalThis as unknown as { __qabasAgy?: ChildProcess | null };
 
-export async function GET() {
+export async function GET(req: Request) {
+  if (new URL(req.url).searchParams.get('agent') === 'claude-code') return Response.json(await claudeStatus());
   const version = agyVersion();
   return Response.json({ installed: !!version, version, allowed: toolsAllowed(), settingsFile: agySettingsFile(), rule: ALLOW_RULE });
 }
 
 export async function POST(req: Request) {
-  let body: { message?: unknown; conversationId?: unknown; stub?: unknown; page?: unknown };
+  let body: { message?: unknown; conversationId?: unknown; stub?: unknown; page?: unknown; agent?: unknown };
   try { body = await req.json(); } catch { return Response.json({ error: 'Invalid JSON.' }, { status: 400 }); }
-  const { message, conversationId, page } = body ?? {}, stub = body?.stub === true;
+  const { message, conversationId, page, agent = 'agy' } = body ?? {};
+  if (agent !== 'agy' && agent !== 'claude-code') return Response.json({ error: 'Unknown local agent.' }, { status: 400 });
+  const claude = agent === 'claude-code', stub = !claude && body?.stub === true;
   if (typeof message !== 'string' || !message.trim()) return Response.json({ error: 'Empty message.' }, { status: 400 });
   // the id goes to agy as a command-line value: only an id shape, never something that reads as an option
   if (conversationId != null && (typeof conversationId !== 'string' || !/^[^\s-]\S{0,199}$/.test(conversationId))) return Response.json({ error: 'Invalid conversation id.' }, { status: 400 });
+  if (claude && conversationId && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(conversationId)) return Response.json({ error: 'Invalid Claude Code session.' }, { status: 400 });
+  const name = claude ? 'Claude Code' : 'Antigravity CLI';
   if (g.__qabasAgy) return Response.json({ error: 'The assistant is still working on the last message.' }, { status: 409 });
 
   const cfg = loadConfig();
   const port = new URL(req.url).port || '8765';
   const pageId = typeof page === 'string' && /^[\w-]{1,40}$/.test(page) ? page : undefined;
-  const cwd = agyWorkspace(port, pageId);
+  const cwd = claude ? ensureDir(path.join(cfg.dataDir, 'claude-workspace')) : agyWorkspace(port, pageId);
   const prompt = conversationId ? message.trim() : PREAMBLE + message.trim();
   // stub = the bundled stand-in used by the click test (a fixed script, never a command from the request)
-  const [cmd, pre] = stub ? [process.execPath, [path.join(process.cwd(), 'scripts', 'agy-stub.mjs')]] : [cfg.agyCommand, [] as string[]];
-  const args = [...pre, '-p', prompt, '--output-format', 'stream-json', ...(conversationId ? ['--conversation', conversationId] : []), ...(stub ? [] : cfg.agyArgs)];
+  const [cmd, pre] = stub ? [process.execPath, [path.join(process.cwd(), 'scripts', 'tests', 'stubs', 'agy-stub.mjs')]] : [claude ? claudeCommand() : cfg.agyCommand, [] as string[]];
+  const args = claude ? claudeArgs(prompt, port, pageId, conversationId ?? undefined)
+    : [...pre, '-p', prompt, '--output-format', 'stream-json', ...(conversationId ? ['--conversation', conversationId] : []), ...(stub ? [] : cfg.agyArgs)];
 
   const enc = new TextEncoder();
   const stream = new ReadableStream({
@@ -64,7 +72,7 @@ export async function POST(req: Request) {
       const release = () => { clearTimeout(limit); if (g.__qabasAgy === child) g.__qabasAgy = null; };
       // a hung agy would hold the lock (409 for everyone) for ever: stop it after RUN_LIMIT_MS and say why
       const limit = setTimeout(() => {
-        console.error(`assistant: agy ran longer than ${RUN_LIMIT_MS / 1000}s; stopping it`);
+        console.error(`assistant: ${name} ran longer than ${RUN_LIMIT_MS / 1000}s; stopping it`);
         send({ type: 'result', error: `The AI took too long and was stopped. Try a smaller request.` });
         gotResult = true; try { child.kill('SIGTERM'); } catch (e) { console.error('assistant: could not stop agy', e); }
         setTimeout(() => { if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch (e) { console.error('assistant: SIGKILL failed', e); } } }, 5000);
@@ -75,7 +83,21 @@ export async function POST(req: Request) {
         if (!line.trim()) return;
         let ev: Record<string, any>;
         try { ev = JSON.parse(line); } catch { plain += line + '\n'; send({ type: 'delta', text: line + '\n' }); return; }
-        if (ev.event === 'init') { conv = ev.conversation_id ?? conv; send({ type: 'init', conversationId: conv }); }
+        if (claude) {
+          if (ev.type === 'system' && ev.subtype === 'init') {
+            conv = ev.session_id ?? conv;
+            send({ type: 'init', conversationId: conv });
+          } else if (ev.type === 'assistant' && Array.isArray(ev.message?.content)) {
+            for (const block of ev.message.content) {
+              if (block.type === 'tool_use' && typeof block.name === 'string') send({ type: 'tool', name: block.name });
+            }
+          } else if (ev.type === 'result') {
+            gotResult = true; conv = ev.session_id ?? conv;
+            const error = ev.is_error || ev.subtype !== 'success';
+            const detail = ev.result || ev.errors?.join('\n');
+            send({ type: 'result', conversationId: conv, response: error ? '' : detail, error: error ? detail || 'Claude Code stopped before completing the request.' : undefined, seconds: ev.duration_ms / 1000 });
+          }
+        } else if (ev.event === 'init') { conv = ev.conversation_id ?? conv; send({ type: 'init', conversationId: conv }); }
         else if (ev.event === 'step_update') {
           const su = ev.step_update ?? {};
           if (su.tool_name && su.state === 'ACTIVE') send({ type: 'tool', name: su.tool_name });
@@ -86,16 +108,16 @@ export async function POST(req: Request) {
           send({ type: 'result', conversationId: conv, response: r.response ?? '', error: r.error || (r.status && !/success|ok|done|complete/i.test(r.status) ? `agy status: ${r.status}` : undefined), tokens: r.usage?.total_tokens, seconds: r.duration_seconds });
         }
       };
-      child.stdout!.on('data', (d: Buffer) => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); } });
-      child.stderr!.on('data', (d: Buffer) => { stderr = (stderr + d.toString('utf8')).slice(-4000); });
+      child.stdout!.setEncoding('utf8').on('data', (d: string) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); } });
+      child.stderr!.setEncoding('utf8').on('data', (d: string) => { stderr = (stderr + d).slice(-4000); });
       child.on('error', (e: NodeJS.ErrnoException) => {
-        send({ type: 'result', error: e.code === 'ENOENT' ? `The Antigravity CLI ("${cmd}") was not found. Install it and run "agy" once in a terminal to sign in.` : e.message });
+        send({ type: 'result', error: e.code === 'ENOENT' ? `${name} was not found. Reopen Connect an agent for setup instructions.` : e.message });
         gotResult = true; release(); finish();
       });
       child.on('close', (code) => {
         release();
         if (buf.trim()) onLine(buf);
-        if (!gotResult) send({ type: 'result', conversationId: conv, response: plain.trim(), error: plain.trim() ? undefined : (stderr.trim().split('\n').slice(-3).join(' ') || `agy stopped (exit ${code}) without an answer. Try updating the Antigravity CLI.`) });
+        if (!gotResult) send({ type: 'result', conversationId: conv, response: code === 0 ? plain.trim() : '', error: code === 0 && plain.trim() ? undefined : (stderr.trim().split('\n').slice(-3).join(' ') || `${name} stopped (exit ${code}) without an answer.`) });
         finish();
       });
       req.signal.addEventListener('abort', () => { try { child.kill('SIGTERM'); } catch { /* gone */ } finish(); });

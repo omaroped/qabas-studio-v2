@@ -4,7 +4,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { loadConfig, ensureDir } from '@/lib/server/config';
 import { jsonObject, bad } from '../_body';
-import { validateBrandKit } from '@/lib/editor/brandKit';
+import { validateBrandKit } from '@/lib/editor/prefs/brandKit';
 
 export const dynamic = 'force-dynamic';
 

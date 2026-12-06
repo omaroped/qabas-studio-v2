@@ -2,8 +2,9 @@
 
 import { create } from 'zustand';
 import { useEditorStore, commitElements, selectedIds, history, MAX_HISTORY } from './store';
+import { scaledContent } from './canvas/scale';
 import { uid } from './elements';
-import { stripMarkers } from './markers';
+import { stripMarkers } from './text/markers';
 import type { AnyElement, Post } from './types';
 
 // Components: an element, or a few elements together (logo, footer, handle, signature, ornament), saved once for the
@@ -17,6 +18,7 @@ export interface Component {
   name: string;
   createdAt: number;
   updatedAt: number;
+  variant?: { family: string; name: string; scale: number };
   parts: AnyElement[]; // full elements; a part's id is its key (instances point at it with component.part)
 }
 
@@ -56,35 +58,56 @@ export const useComponents = create<ComponentsState>()(() => ({ list: [], loaded
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let saving: Promise<void> | null = null;
-async function save() {
-  clearTimeout(saveTimer); saveTimer = undefined;
-  if (saving) await saving; // one write at a time, the newest list last
+let dirty = false;
+
+function save(): Promise<void> {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  if (saving) return saving;
   saving = (async () => {
-    try {
-      const res = await fetch('/api/components', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ components: useComponents.getState().list }), signal: AbortSignal.timeout(15000) });
-      if (!res.ok) {
-        const body = await res.json().catch((e) => { console.warn('Components save reply was not JSON', e); return null; });
-        throw new Error(body?.error || `Saving components failed (${res.status}).`);
+    while (dirty) {
+      dirty = false;
+      const snapshot = useComponents.getState().list;
+      try {
+        const res = await fetch('/api/components', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ components: snapshot }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          throw new Error(body?.error || `Saving components failed (${res.status}).`);
+        }
+        useComponents.setState({ error: '' });
+      } catch (e) {
+        console.error('Could not save the components', e);
+        useComponents.setState({ error: e instanceof Error ? e.message : 'Could not save the components.' });
+        dirty = true;
+        break;
       }
-      useComponents.setState({ error: '' });
-    } catch (e) {
-      console.error('Could not save the components', e);
-      useComponents.setState({ error: e instanceof Error ? e.message : 'Could not save the components.' });
     }
-  })();
-  await saving;
-  saving = null;
+  })().finally(() => { saving = null; });
+  return saving;
 }
-function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { void save(); }, 400); }
+
+function scheduleSave() {
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { void save(); }, 400);
+}
+
 /** Write any waiting change now (tests and page hide). */
-export async function flushComponents() { if (saveTimer) await save(); else if (saving) await saving; }
+export function flushComponents() {
+  return save();
+}
 
 function setList(list: Component[]) { useComponents.setState({ list }); scheduleSave(); }
 const byId = (id: string) => useComponents.getState().list.find((c) => c.id === id);
 const partOf = (link: { id: string; part: string } | undefined) => (link ? byId(link.id)?.parts.find((p) => p.id === link.part) : undefined);
 
 // ── keeping every instance like its component ───────────────────────────
-// Store changes are watched here (after lib/editor/sync.ts, which saves the posts). An instance whose look was
+// Store changes are watched here (after lib/editor/persistence/sync.ts, which saves the posts). An instance whose look was
 // edited becomes the component's look; then every instance that differs gets it, in the same tick.
 // Undo: the posts changed this way get their own undo step, made when the edit that caused it made one
 // (a drag or slider makes its step on release, so the copies made during it wait in `waiting`).
@@ -92,7 +115,7 @@ let applying = false;
 const waiting = new Map<string, Map<string, Post>>(); // source post id -> (changed post id -> that post before the gesture)
 
 function syncInstances(s: ReturnType<typeof useEditorStore.getState>, prev: ReturnType<typeof useEditorStore.getState>) {
-  if (applying) return;
+  if (applying || (s.posts === prev.posts && s.undoStack === prev.undoStack)) return;
   const restoring = history.restoring;
   const postsChanged = s.posts !== prev.posts;
   const before = new Map(prev.posts.map((p) => [p.id, p]));
@@ -106,11 +129,22 @@ function syncInstances(s: ReturnType<typeof useEditorStore.getState>, prev: Retu
     for (const el of post.elements) {
       const master = partOf(el.component), was = old.get(el.id);
       // only an edit of an instance counts: a link that just appeared (insert, undo of Detach) takes the component's look
-      if (!master || !was || was === el || was.component?.id !== el.component!.id || was.component.part !== el.component!.part || sameLook(el, master)) continue;
+      if (!master || !was || was === el || was.component?.id !== el.component!.id || was.component.part !== el.component!.part) continue;
+      if (sameLook(el, was) || sameLook(el, master)) continue;
       const key = `${el.component!.id}:${el.component!.part}`;
       if (sources.has(key)) continue;
       sources.set(key, post.id);
-      list = list.map((c) => (c.id !== el.component!.id ? c : { ...c, updatedAt: Date.now(), parts: c.parts.map((p) => (p.id === master.id ? applyLook(p, el) : p)) }));
+      // Only properties changed by this action belong to the edit. A delayed font or
+      // layout correction must never publish an older value for a different property.
+      const fields = el as unknown as Record<string, unknown>, previous = was as unknown as Record<string, unknown>;
+      const patch: Record<string, unknown> = {};
+      for (const key of new Set([...Object.keys(fields), ...Object.keys(previous)])) {
+        if (!INSTANCE_KEYS.has(key) && !same(fields[key], previous[key])) patch[key] = fields[key];
+      }
+      list = list.map((c) => (c.id !== el.component!.id ? c : {
+        ...c, updatedAt: Math.max(Date.now(), c.updatedAt + 1),
+        parts: c.parts.map((p) => (p.id === master.id ? { ...p, ...patch } as AnyElement : p)),
+      }));
     }
   }
   if (sources.size) setList(list);
@@ -179,7 +213,11 @@ export function startComponentSync(): Promise<void> {
 function reconcile() {
   const posts = useEditorStore.getState().posts;
   let list = useComponents.getState().list, changed = false;
+  const families = new Set(list.flatMap((c) => c.variant ? [c.variant.family] : []));
   list = list.map((c) => {
+    // Switching or undoing a variant also saves the post, so its timestamp cannot
+    // distinguish a stale copy from a deliberate edit of the component's look.
+    if (c.variant || families.has(c.id)) return c;
     let comp = c;
     for (const part of c.parts) {
       let best: { el: AnyElement; at: number } | null = null;
@@ -221,8 +259,9 @@ export function makeComponent(ids?: string[]): Component | null {
   const parts = chosen.map((e) => { const p = copy(e) as AnyElement & Record<string, unknown>; delete p.stack; delete p.stackGap; delete p.component; return p as AnyElement; });
   const comp: Component = { id: `c${uid()}`, name: nameFor(parts), createdAt: now, updatedAt: now, parts };
   setList([...useComponents.getState().list, comp]); // first, so the new links already match their component
+  const instance = uid();
   const link = new Set(chosen.map((e) => e.id));
-  commitElements(post, post.elements.map((e) => (link.has(e.id) ? ({ ...e, component: { id: comp.id, part: e.id } } as AnyElement) : e)));
+  commitElements(post, post.elements.map((e) => (link.has(e.id) ? ({ ...e, component: { id: comp.id, part: e.id, instance } } as AnyElement) : e)));
   return comp;
 }
 
@@ -232,7 +271,8 @@ export function insertComponent(id: string): string[] {
   if (!comp || !post) return [];
   const top = Math.max(0, ...post.elements.map((e) => e.zIndex));
   const parts = [...comp.parts].sort((a, b) => a.zIndex - b.zIndex);
-  const added = parts.map((p, i) => ({ ...copy(p), id: uid(), zIndex: top + 1 + i, stack: undefined, stackGap: undefined, component: { id: comp.id, part: p.id } }) as AnyElement);
+  const instance = uid();
+  const added = parts.map((p, i) => ({ ...copy(p), id: uid(), zIndex: top + 1 + i, stack: undefined, stackGap: undefined, component: { id: comp.id, part: p.id, instance } }) as AnyElement);
   commitElements(post, [...post.elements, ...added]);
   const newIds = added.map((e) => e.id);
   useEditorStore.getState().setSelection(newIds, newIds[0]);
@@ -255,4 +295,61 @@ export function detachInstances(ids: string[]) {
 /** How many posts hold at least one instance of the component. */
 export function usageCount(id: string, posts: Post[]): number {
   return posts.filter((p) => p.elements.some((e) => e.component?.id === id)).length;
+}
+
+export function variantFamily(component: Component, list: Component[]): Component[] {
+  const root = component.variant?.family ?? component.id;
+  return list.filter((c) => c.id === root || c.variant?.family === root);
+}
+
+function centre(parts: AnyElement[]) {
+  return {
+    x: (Math.min(...parts.map((e) => e.x - e.width / 2)) + Math.max(...parts.map((e) => e.x + e.width / 2))) / 2,
+    y: (Math.min(...parts.map((e) => e.y - e.height / 2)) + Math.max(...parts.map((e) => e.y + e.height / 2))) / 2,
+  };
+}
+
+function scaledBox(el: AnyElement, anchor: { x: number; y: number }, scale: number) {
+  return { x: anchor.x + (el.x - anchor.x) * scale, y: anchor.y + (el.y - anchor.y) * scale, width: el.width * scale, height: el.height * scale };
+}
+
+export function createVariant(source: Component, label: string, scale: number): Component | undefined {
+  const list = useComponents.getState().list;
+  const name = label.trim();
+  if (!name || name.length > 48 || !Number.isFinite(scale) || scale < 0.25 || scale > 4 || list.length >= 500) return;
+  if (variantFamily(source, list).some((c) => c.variant?.name.toLowerCase() === name.toLowerCase())) return;
+  const factor = scale / (source.variant?.scale ?? 1);
+  const anchor = centre(source.parts);
+  const now = Date.now();
+  const component: Component = {
+    ...source, id: 'c' + uid(), createdAt: now, updatedAt: now,
+    variant: { family: source.variant?.family ?? source.id, name, scale },
+    parts: source.parts.map((el) => ({ ...copy(el), ...scaledBox(el, anchor, factor), ...scaledContent(el, factor) }) as AnyElement),
+  };
+  setList([...list, component]);
+  return component;
+}
+
+export function switchVariant(elementId: string, targetId: string) {
+  const s = useEditorStore.getState(), post = s.currentPost();
+  const element = post?.elements.find((e) => e.id === elementId);
+  const link = element?.component;
+  if (!post || !link) return;
+  const from = byId(link.id), to = byId(targetId);
+  if (!from || !to || from.id === to.id || (from.variant?.family ?? from.id) !== (to.variant?.family ?? to.id)) return;
+  let group = post.elements.filter((e) => e.component?.id === from.id && e.component.instance === link.instance);
+  // Old documents have no placement ID. For ambiguous repeated parts, use the user's selection.
+  if (new Set(group.map((e) => e.component!.part)).size < group.length) {
+    const selected = new Set([elementId, ...selectedIds(s)]);
+    group = group.filter((e) => selected.has(e.id));
+  }
+  const ids = new Set(group.map((e) => e.id));
+  const parts = new Map(to.parts.map((p) => [p.id, p]));
+  const anchor = centre(group), instance = link.instance ?? uid();
+  const factor = (to.variant?.scale ?? 1) / (from.variant?.scale ?? 1);
+  commitElements(post, post.elements.map((e) => {
+    const part = e.component && parts.get(e.component.part);
+    if (!ids.has(e.id) || !part) return e;
+    return { ...applyLook(e, part), ...scaledBox(e, anchor, factor), component: { id: to.id, part: part.id, instance } };
+  }));
 }

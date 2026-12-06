@@ -5,7 +5,7 @@ import React, { useEffect } from 'react';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
 import { ALIGN, DISTRIBUTE } from './Arrange';
 import { Z } from './Canvas';
-import { pasteReplaceElement } from '@/lib/editor/pasteReplace';
+import { pasteReplaceElement } from '@/lib/editor/text/pasteReplace';
 import {
   Paintbrush, PaintbrushVertical, Copy, ClipboardPaste, Trash2, Copy as Duplicate, RotateCcw,
   ArrowUp, ArrowDown, Lock, Unlock, EyeOff, Eye, BringToFront, SendToBack,

@@ -1,12 +1,13 @@
 'use client';
 
+import { scaledContent } from '@/lib/editor/canvas/scale';
 import { tr } from '@/lib/i18n';
 import React, { useEffect, useRef } from 'react';
 import { AnyElement, Post } from '@/lib/editor/types';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
-import { snapTargets, snapValue, Guides } from '@/lib/editor/snap';
-import { elementCorners } from '@/lib/editor/marquee';
-import { gesture, beginGesture, endGesture, useCoarsePointer, useAngleReadout, showAngle, hideAngle } from '@/lib/editor/touchUi';
+import { snapTargets, snapValue, Guides } from '@/lib/editor/canvas/snap';
+import { elementCorners } from '@/lib/editor/canvas/marquee';
+import { gesture, beginGesture, endGesture, useCoarsePointer, useAngleReadout, showAngle, hideAngle } from '@/lib/editor/ui/touchUi';
 
 // Resize (8 handles) and rotate (1 handle) for the selected element.
 // Everything is computed in native canvas px so rotated elements resize along their own axes,
@@ -38,18 +39,7 @@ const handleLook = (scale: number, coarse: boolean) => {
   };
 };
 
-// Shift + corner scales the whole element, not just its box: every size stored in px is multiplied by k.
-// Auto-fit text needs nothing — it refits to the new box by itself.
-const SCALED_KEYS = ['fontSize', 'letterSpacing', 'strokeWidth', 'boxRadius', 'shadowBlur', 'shadowX', 'shadowY', 'thickness'] as const;
-export const scaledContent = (s: AnyElement, k: number): Partial<AnyElement> => {
-  const src = s as unknown as Record<string, unknown>, out: Record<string, number> = {};
-  for (const key of SCALED_KEYS) {
-    if (key === 'fontSize' && src.fontSizeAuto) continue;
-    const v = src[key];
-    if (typeof v === 'number') out[key] = Math.round(v * k * 10) / 10;
-  }
-  return out as Partial<AnyElement>;
-};
+
 const TOUCH_HIT = 44; // finger-sized grab area (on-screen px); the visible square stays small
 
 interface Props {
@@ -81,7 +71,7 @@ const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, displayW
       kind, sx, sy, startX: e.clientX, startY: e.clientY, start: { ...element },
       pre: useEditorStore.getState().currentPost()!,
       cx: r.left + r.width / 2, cy: r.top + r.height / 2,
-      t: snapTargets(others, safeSidePct), last: null, raf: 0,
+      t: snapTargets(others, safeSidePct, useEditorStore.getState().currentPost()?.guides), last: null, raf: 0,
     };
     beginGesture();
   };

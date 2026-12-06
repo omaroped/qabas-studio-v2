@@ -11,18 +11,20 @@ import {
   LayoutTemplate, Palette, Type, Layers, BookmarkCheck, ShieldCheck, GalleryHorizontalEnd, MessageSquarePlus,
 } from 'lucide-react';
 import { useComments } from '@/lib/editor/comments';
-import { usePalette } from '@/lib/editor/palette';
+import { usePalette } from '@/lib/editor/ui/palette';
 import { useEditorStore, ZoomMode } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, PostFormat, AnyElement } from '@/lib/editor/types';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot } from '@/lib/editor/elements';
-import { exportCurrentPost } from '@/lib/editor/renderPng';
+import { exportCurrentPost } from '@/lib/editor/export/renderPng';
+import { isVideoFormat } from '@/lib/editor/export/videoSettings';
+import { HOSTED } from '@/lib/hosted/mode';
 import { QABadge } from './QAList';
 import { SaveIndicator } from './SaveIndicator';
 import { FeedbackButtons } from './FeedbackButtons';
 import { AssistantButton } from './AssistantButton';
 import { useT, tr, useLang, plural } from '@/lib/i18n';
 import { toast } from '@/hooks/use-toast';
-import { useIsPhone, useSheet, useCanvasZoom, SheetId } from '@/lib/editor/touchUi';
+import { useIsPhone, useSheet, useCanvasZoom, SheetId } from '@/lib/editor/ui/touchUi';
 
 const FORMAT_ICONS: Record<PostFormat, React.ReactNode> = {
   feed: <RectangleVertical className="h-3.5 w-3.5" />,
@@ -70,7 +72,7 @@ export const TopBar: React.FC = () => {
   return useIsPhone() ? <PhoneTopBar /> : <DesktopTopBar />;
 };
 
-/** Phone: Undo · Redo · title · Export, everything else behind "More". */
+/** Keep the assistant and export visible alongside the title on phones. */
 const PhoneTopBar: React.FC = () => {
   const post = useEditorStore((s) => s.currentPost());
   const undo = useEditorStore((s) => s.undo);
@@ -80,21 +82,27 @@ const PhoneTopBar: React.FC = () => {
   const openSheet = useSheet((s) => s.open);
   const [rendering, setRendering] = useState(false);
   const t = useT();
-  const onExport = async () => { setRendering(true); await exportWithToast(() => openSheet('render')); setRendering(false); };
+  const choosesFormat = !HOSTED && isVideoFormat(post?.format ?? '');
+  const onExport = async () => {
+    if (choosesFormat) { openSheet('render'); return; }
+    setRendering(true);
+    try { await exportWithToast(() => openSheet('render')); } finally { setRendering(false); }
+  };
   return (
     <header className="studio-topbar studio-topbar-phone" data-testid="phone-topbar">
       <button className="studio-icon-btn" aria-label={t('Undo (Ctrl+Z)')} onClick={undo} disabled={!canUndo}><Undo2 className="h-5 w-5" /></button>
       <button className="studio-icon-btn" aria-label={t('Redo (Ctrl+Shift+Z)')} onClick={redo} disabled={!canRedo}><Redo2 className="h-5 w-5" /></button>
       <h1 className="studio-phone-title" title={post?.title}>{post?.title || t('Untitled')}</h1>
+      <AssistantButton />
       <button className="studio-icon-btn" data-testid="phone-more" aria-label={t('More')} onClick={() => openSheet('menu')}><MoreHorizontal className="h-5 w-5" /></button>
-      <Button data-testid="topbar-export" onClick={onExport} size="sm" className="h-9" disabled={rendering || !post}>
-        <Download className="h-4 w-4 me-1.5" /> {rendering ? t('Rendering…') : t('Export')}
+      <Button data-testid="topbar-export" onClick={onExport} size="sm" className="h-11 shrink-0" disabled={rendering || !post} aria-haspopup={choosesFormat ? 'dialog' : undefined}>
+        <Download aria-hidden="true" className="h-4 w-4 me-1.5" /> {rendering ? t('Rendering…') : t('Export')}
       </Button>
     </header>
   );
 };
 
-/** What the desktop top bar holds, for the phone "More" sheet: format, add, library panels, view, language, AI. */
+/** Format, add, library panels, view and language for the phone "More" sheet. */
 export const PhoneMenu: React.FC = () => {
   const post = useEditorStore((s) => s.currentPost());
   const setFormat = useEditorStore((s) => s.setFormat);
@@ -168,7 +176,7 @@ export const PhoneMenu: React.FC = () => {
         </div>
       </div>
       <div className="studio-menu-row"><SaveIndicator /><QABadge onClick={() => openSheet('render')} /></div>
-      <div className="studio-menu-row"><AssistantButton /><FeedbackButtons /></div>
+      <div className="studio-menu-row"><FeedbackButtons /></div>
     </div>
   );
 };
@@ -320,7 +328,6 @@ const DesktopTopBar: React.FC = () => {
               </button>
             ))}
           </div>
-          <AssistantButton />
           <FeedbackButtons />
         </div>
         <div className="studio-status flex items-center gap-2">

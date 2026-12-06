@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 
 const CLOSE_DRAG_PX = 80; // drag the sheet down this far to close it
+const FOCUSABLE = 'button, a[href], input, select, textarea, [contenteditable], [tabindex]';
 
 /** Phone panel that slides up from the bottom. Half height (tall = most of the screen).
  *  Closes on: swipe down on its top strip, a tap on the dimmed canvas above it, Escape, or the × button. */
@@ -13,12 +14,29 @@ export const BottomSheet: React.FC<{ title: string; onClose: () => void; tall?: 
   const [dy, setDy] = useState(0);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ id: number; y: number } | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
+    return () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true }); };
+  }, []);
+  useLayoutEffect(() => { closeButton.current?.focus({ preventScroll: true }); }, [testId]);
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+    }
+    if (event.key !== 'Tab') return;
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) =>
+      element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[inert]') && element.getClientRects().length > 0);
+    const end = event.shiftKey ? items[0] : items.at(-1);
+    if (document.activeElement === end) {
+      event.preventDefault();
+      (event.shiftKey ? items.at(-1) : items[0])?.focus();
+    }
+  };
 
   const down = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return; // the × button is a click, not a swipe
@@ -38,11 +56,12 @@ export const BottomSheet: React.FC<{ title: string; onClose: () => void; tall?: 
     <>
       <div data-testid="sheet-backdrop" className="studio-sheet-backdrop" onPointerDown={(e) => { e.preventDefault(); onClose(); }} />
       <section role="dialog" aria-modal="true" aria-label={title} data-testid={testId ?? 'bottom-sheet'}
+        onKeyDown={onKeyDown}
         className={`studio-sheet ${tall ? 'tall' : ''}`} style={{ transform: dy ? `translateY(${dy}px)` : undefined, transition: dragging ? 'none' : undefined }}>
         <header className="studio-sheet-head" data-testid="sheet-handle" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <span className="studio-sheet-grip" aria-hidden="true" />
           <h2>{title}</h2>
-          <button data-testid="sheet-close" aria-label={t('Close')} onClick={onClose}><X className="h-4 w-4" /></button>
+          <button ref={closeButton} data-testid="sheet-close" aria-label={t('Close')} onClick={onClose}><X aria-hidden="true" className="h-4 w-4" /></button>
         </header>
         <div className="studio-sheet-body studio-scroll">{children}</div>
       </section>

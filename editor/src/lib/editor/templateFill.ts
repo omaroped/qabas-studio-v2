@@ -1,7 +1,7 @@
 'use client';
 
 import { useEditorStore } from './store';
-import { runQA } from './qa';
+import { runQA } from './quality/qa';
 import { fillPost, rowTitle, slotsOf, slotKey, type Row } from './templateFields';
 import type { Post } from './types';
 

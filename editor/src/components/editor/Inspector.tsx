@@ -1,5 +1,7 @@
 'use client';
 
+import { resolveToken, tokenOwner } from '@/lib/editor/colorTokens';
+
 import React, { useState } from 'react';
 import {
   Collapsible, CollapsibleTrigger, CollapsibleContent,
@@ -14,7 +16,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { ChevronDown, RotateCcw, Copy, Trash2, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, Lock, Unlock, Eye, EyeOff, FlipHorizontal, FlipVertical } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
-import { isFlippable } from '@/lib/editor/flip';
+import { isFlippable } from '@/lib/editor/canvas/flip';
 import { FontPicker } from './FontPicker';
 import { SlotField } from './SlotField';
 import { QAList } from './QAList';
@@ -25,15 +27,16 @@ import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
 import { tr, useLang } from '@/lib/i18n';
 import { STYLE_AR } from '@/lib/styles/presets';
 import { FORMAT_DIMENSIONS, AnyElement, TextElement, ImageElement, RuleElement, DotsElement, SealElement, ElementRole, PostFormat, TextAlign, TextWrap, BaytLayout, Post } from '@/lib/editor/types';
-import { heroOf, scaleRoleOf, stepSize, ROLE_STEPS, ROLE_NAME } from '@/lib/editor/typeScale';
-import { effectiveWrap } from '@/lib/editor/textLines';
+import { heroOf, scaleRoleOf, stepSize, ROLE_STEPS, ROLE_NAME } from '@/lib/editor/text/typeScale';
+import { effectiveWrap } from '@/lib/editor/text/textLines';
 import { assetUrl } from '@/lib/hosted/assets';
-import { fileToImageSrc } from '@/lib/editor/imageUpload';
+import { fileToImageSrc } from '@/lib/editor/canvas/imageUpload';
 import { toast } from '@/hooks/use-toast';
 import { ScrubNumber } from './controls/ScrubNumber';
 import { ColorPicker } from './controls/ColorPicker';
 import { ImageFiltersSection } from './ImageFiltersSection';
 import { StackControls } from './StackControls';
+import { TokenControls } from './TokenControls';
 import { ComponentControls } from './ComponentControls';
 import { useElementGesture, Gesture } from './controls/useElementGesture';
 
@@ -129,6 +132,7 @@ const sp = (g: Gesture) => ({ onPointerDown: g.start, onValueCommit: () => g.end
 export const Inspector: React.FC = () => {
   useLang((st) => st.lang); // re-render on language change (children use tr())
   const post = useEditorStore((s) => s.currentPost());
+  const tokens = useEditorStore((s) => post && tokenOwner(post, s.posts).colorTokens);
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const element = post?.elements.find((e) => e.id === selectedElementId) || null;
 
@@ -136,7 +140,7 @@ export const Inspector: React.FC = () => {
 
   if (!element) return <PostInspector />;
 
-  return <ElementInspector element={element} post={post} />;
+  return <ElementInspector element={resolveToken(element, tokens ?? undefined)} post={post} />;
 };
 
 const PostInspector: React.FC = () => {
@@ -254,8 +258,21 @@ const PostInspector: React.FC = () => {
           </Row>
         </Section>
 
+        <Section title="Design tokens" defaultOpen={false}><TokenControls key={post.id} post={post} /></Section>
+
         <Section title="Palette">
           <Row label="Paper"><ColorPicker value={post.palette.paper} onChange={(c) => updatePalette({ paper: c })} swatches={paletteSwatches} /></Row>
+          <Row label="Paper gradient"><Pill data-testid="paper-gradient" on={!!post.paperGradient} onClick={() => updatePost({ paperGradient: post.paperGradient ? undefined : {
+            from: /^#[a-f0-9]{6}$/i.test(post.palette.paper) ? post.palette.paper : '#ffffff',
+            to: /^#[a-f0-9]{6}$/i.test(post.palette.accent) ? post.palette.accent : '#222222', angle: 90,
+          } })}>{tr(post.paperGradient ? 'ON' : 'OFF')}</Pill></Row>
+          {post.paperGradient && <div className="space-y-2">
+            {(['from', 'to'] as const).map((key) => <Row key={key} label={key === 'from' ? 'Start colour' : 'End colour'}><input
+              type="color" aria-label={tr(key === 'from' ? 'Start colour' : 'End colour')} value={post.paperGradient![key]}
+              onChange={(e) => updatePost({ paperGradient: { ...post.paperGradient!, [key]: e.target.value } })} /></Row>)}
+            <Row label="Gradient angle"><ScrubNumber label="Gradient angle" value={post.paperGradient.angle} min={0} max={360} step={1} suffix="°"
+              onChange={(angle) => updatePost({ paperGradient: { ...post.paperGradient!, angle } })} /></Row>
+          </div>}
           <Row label="Ink"><ColorPicker against={post.palette.paper} value={post.palette.ink} onChange={(c) => updatePalette({ ink: c })} swatches={paletteSwatches} /></Row>
           <Row label="Accent"><ColorPicker against={post.palette.paper} value={post.palette.accent} onChange={(c) => updatePalette({ accent: c })} swatches={paletteSwatches} /></Row>
           <Row label="Muted"><ColorPicker against={post.palette.paper} value={post.palette.muted} onChange={(c) => updatePalette({ muted: c })} swatches={paletteSwatches} /></Row>
@@ -335,7 +352,7 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
               </SelectContent>
             </Select>
           </Row>
-          {element.type !== 'image' && element.type !== 'rule' && element.type !== 'dots' && element.type !== 'seal' && (
+          {isText && (
             <SlotField key={`${element.id}:${element.slot ?? ""}`} value={element.slot} onCommit={(slot) => g.update({ slot })} />
           )}
           <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
@@ -368,6 +385,8 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
           <StackControls element={element} g={g} />
         </Section>
 
+        {'color' in element && <Section title="Design tokens" defaultOpen={false}><TokenControls key={post.id} post={post} element={element} /></Section>}
+
         <Section title="Component">
           <ComponentControls element={element} />
         </Section>
@@ -376,6 +395,11 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
         {isText && <TextEffectsSection element={element as TextElement} />}
 
         {element.type === 'image' && <ImageSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'path' && <Section title="Freehand path">
+          <Row label="Color"><ColorPicker {...gp(g)} value={element.color} onChange={(color) => g.update({ color })} swatches={paletteSwatches} /></Row>
+          <ScrubNumber {...gp(g)} label="Stroke width" value={element.thickness} min={1} max={100} step={1} suffix="px"
+            onChange={(thickness) => g.update({ thickness })} />
+        </Section>}
         {element.type === 'rule' && <RuleSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
         {element.type === 'dots' && <DotsSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
         {element.type === 'seal' && <SealSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
@@ -462,7 +486,7 @@ const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: st
       </Row>
       <div className="text-[10px] text-[var(--studio-muted)] leading-relaxed bg-black/[0.02] rounded p-2">
         <div className="font-semibold mb-0.5">{tr('Style part of the text')}</div>
-        {tr('Double-click the text on the canvas, select words, use the toolbar. Or type:')} <span dir="ltr" className="inline-block">==highlight== · *accent* · **bold** · [[tag]] · {'{muted|colour}'}</span>
+        {tr('Double-click or double-tap the text on the canvas, select words, then use the toolbar. You can also type the markers below.')} <span dir="ltr" className="inline-block">==highlight== · *accent* · **bold** · [[tag]] · {'{muted|colour}'}</span>
       </div>
       <div className="space-y-1.5">
         <Label className="text-[11px] text-[var(--studio-muted)]">{tr('Font')}</Label>
@@ -719,6 +743,10 @@ const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string
           <ScrubNumber {...gp(g)} value={element.borderRadius} onChange={(v) => g.update({ borderRadius: v })} step={1} min={0} max={50} suffix="%" />
         </div>
       </Row>
+      <Row label="Photo mask"><select data-testid="photo-mask" className="h-8 rounded border px-2 text-xs" aria-label={tr('Photo mask')} value={element.maskShape ?? ''}
+        onChange={(e) => g.update({ maskShape: (e.target.value || undefined) as ImageElement['maskShape'] })}>
+        <option value="">{tr('Rectangle')}</option><option value="arch">{tr('Arch')}</option><option value="mihrab">{tr('Mihrab')}</option><option value="star">{tr('Star mask')}</option>
+      </select></Row>
       <Row label="Halo circle">
         <Pill on={!!element.halo} data-testid="halo-toggle" onClick={() => g.update({ halo: !element.halo })}>
           {element.halo ? tr('ON') : tr('OFF')}

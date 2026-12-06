@@ -3,6 +3,7 @@
 import { tr } from '@/lib/i18n';
 import React from 'react';
 import { useEditorStore } from '@/lib/editor/store';
+import { SHORTCUT_COMMANDS, shortcutCommands, shortcutLetter, shortcutLetters, useShortcutKeys } from '@/lib/editor/canvas/keymap';
 import { X } from 'lucide-react';
 
 const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] = [
@@ -24,13 +25,11 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
       { keys: 'Alt + point', label: 'Hold Alt on a selected element and point at another to see the distances' },
       { keys: 'Ctrl + K', label: 'Find anything: post, style, format, panel, action' },
       { keys: 'PageUp / PageDown', label: 'Previous / next post' },
-      { keys: 'C', label: 'Comment tool: click the post to pin a note (Esc leaves it)' },
       { keys: 'Ctrl + click', label: 'Select the element underneath (background panels, frames)' },
       { keys: 'Drag a handle', label: 'Resize the box (Shift on a corner scales the text with it)' },
       { keys: 'Drag the top knob', label: 'Rotate (Shift = 15° steps)' },
       { keys: '← ↑ → ↓', label: 'Nudge 2px' },
       { keys: 'Shift + ← ↑ → ↓', label: 'Nudge 20px' },
-      { keys: 'R', label: 'Reset position' },
     ],
   },
   {
@@ -39,9 +38,6 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
       { keys: 'Ctrl/Cmd + D', label: 'Duplicate element' },
       { keys: 'Ctrl/Cmd + C / V', label: 'Copy / paste element' },
       { keys: 'Ctrl/Cmd + Shift + V', label: 'Paste over the selected element (keeps its box and layer)' },
-      { keys: 'L', label: 'Lock / unlock' },
-      { keys: 'H', label: 'Hide / show' },
-      { keys: 'Shift + H / V', label: 'Flip horizontal / vertical (images and ornaments)' },
       { keys: '1 … 9, 0', label: 'Opacity 10% … 90%, 0 = 100%' },
     ],
   },
@@ -64,6 +60,7 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
 export const ShortcutsOverlay: React.FC = () => {
   const show = useEditorStore((s) => s.showShortcuts);
   const setShow = useEditorStore((s) => s.setShowShortcuts);
+  const { keys, assign, reset } = useShortcutKeys();
   if (!show) return null;
   return (
     <div
@@ -79,6 +76,25 @@ export const ShortcutsOverlay: React.FC = () => {
           <button onClick={() => setShow(false)} className="text-[var(--studio-muted)] hover:text-black"><X className="h-4 w-4" /></button>
         </div>
         <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+          <div className="space-y-2 sm:col-span-2" data-testid="custom-shortcuts">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-xs font-semibold">{tr('Custom shortcuts')}</h3>
+              <button type="button" className="text-xs underline" onClick={reset}>{tr('Reset shortcuts')}</button>
+            </div>
+            {shortcutCommands.map((id) => {
+              const { label, shift } = SHORTCUT_COMMANDS[id];
+              return <label key={id} className="flex items-center justify-between gap-3 text-xs">
+                {tr(label)}
+                <span className="flex items-center gap-1" dir="ltr">
+                  {shift && 'Shift +'}
+                  <select data-testid={`shortcut-${id}`} className="rounded border px-1 py-0.5" value={shortcutLetter(id, keys)} onChange={(e) => assign(id, e.target.value)}>
+                    {shortcutLetters.map((letter) => <option key={letter} disabled={shortcutCommands.some((other) => other !== id &&
+                      SHORTCUT_COMMANDS[other].shift === shift && shortcutLetter(other, keys) === letter)}>{letter}</option>)}
+                  </select>
+                </span>
+              </label>;
+            })}
+          </div>
           {SHORTCUTS.map((g) => (
             <div key={g.group}>
               <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] mb-2">{tr(g.group)}</div>

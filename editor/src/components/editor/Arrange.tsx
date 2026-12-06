@@ -3,13 +3,13 @@
 import React from 'react';
 import { tr } from '@/lib/i18n';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
-import { AlignMode, DistributeAxis } from '@/lib/editor/arrange';
+import { AlignMode, DistributeAxis } from '@/lib/editor/canvas/arrange';
 import {
   AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Rows3,
 } from 'lucide-react';
 
-// Align / distribute buttons (context menu + Layers panel). Their keys live in lib/editor/keymap.ts.
+// Align / distribute buttons (context menu + Layers panel). Their keys live in lib/editor/canvas/keymap.ts.
 
 const I = 'h-3.5 w-3.5';
 export const ALIGN: { mode: AlignMode; label: string; icon: React.ReactNode }[] = [
