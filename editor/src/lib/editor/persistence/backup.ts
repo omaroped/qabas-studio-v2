@@ -26,16 +26,27 @@ export function downloadBackup(posts: Post[]): void {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-/** Read a backup (or a single exported post). Returns the valid posts and how many were skipped. */
+const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** A recovery entry from the save queue: { id, post, revision }; post is null for an unsaved delete. */
+const recoveryEntry = (v: unknown): v is { id: string; post: unknown } => record(v) && typeof v.id === 'string' && 'post' in v && !('elements' in v);
+
+/**
+ * Read a backup, a recovery copy ("Recovery copy" button: { documents: [{ id, post, revision }] }, or the bare
+ * entry list), a list of posts, or a single exported post. Returns the valid posts and how many were skipped.
+ * Recovery entries for an unsaved delete hold no post and are left out without counting as damaged.
+ */
 export async function readBackup(file: File): Promise<{ posts: Post[]; skipped: number }> {
   let data: unknown;
   try { data = JSON.parse(await file.text()); } catch (e) { throw new Error('This file is not a Qabas backup.', { cause: e }); }
   const list: unknown[] = Array.isArray(data) ? data
-    : data && typeof data === 'object' && Array.isArray((data as { posts?: unknown }).posts) ? (data as { posts: unknown[] }).posts
+    : record(data) && Array.isArray(data.posts) ? data.posts
+    : record(data) && Array.isArray(data.documents) ? data.documents
     : [data];
   const posts: Post[] = [];
   let skipped = 0;
-  for (const item of list) {
+  for (const raw of list) {
+    const item = recoveryEntry(raw) ? raw.post : raw;
+    if (item === null && recoveryEntry(raw)) continue;
     try { validatePost(item); posts.push(item); } catch (e) { skipped += 1; console.warn('Skipped a post from the backup:', e); }
   }
   if (!posts.length) throw new Error('This file is not a Qabas backup.');
