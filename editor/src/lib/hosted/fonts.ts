@@ -84,3 +84,30 @@ export function mergeFontFamilies(builtIn: FontFamily[], uploaded: UploadedFont[
   }
   return [...all.values()];
 }
+
+/**
+ * Fonts uploaded to this browser that may travel in a backup: the font's own OS/2 embedding flags must not say
+ * "restricted licence" (fsType 2) or "bitmap embedding only" (0x200). Returns them as files plus the names left out.
+ */
+export async function portableFonts(): Promise<{ fonts: { name: string; family: string; data: string }[]; leftOut: string[] }> {
+  const all = await uploadedFonts();
+  if (!all.length) return { fonts: [], leftOut: [] };
+  const { create } = await import('fontkit');
+  const ext = Object.fromEntries(Object.entries(formats).map(([k, v]) => [v, k]));
+  const fonts: { name: string; family: string; data: string }[] = [], leftOut: string[] = [];
+  for (const f of all) {
+    const bytes = new Uint8Array(await f.blob.arrayBuffer());
+    // OS/2 fsType: bit 1 (0x0002) = restricted licence, may not be embedded or copied; bit 9 (0x0200) = bitmap only.
+    // fontkit gives the bits as named flags ({ noEmbedding, bitmapOnly, ... }).
+    let restricted: boolean;
+    try {
+      const flags = create(bytes)['OS/2']?.fsType;
+      restricted = typeof flags === 'number' ? (flags & 0x000f) === 2 || !!(flags & 0x0200) : !!(flags?.noEmbedding || flags?.bitmapOnly);
+    } catch (e) { console.warn(`Backup: could not read the licence flags of ${f.family}; left out`, e); leftOut.push(f.family); continue; }
+    if (restricted) { leftOut.push(f.family); continue; }
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    fonts.push({ name: `${f.family.replace(/[^\p{L}\p{N} _-]/gu, '_')}.${ext[f.format] ?? 'ttf'}`, family: f.family, data: btoa(bin) });
+  }
+  return { fonts, leftOut };
+}

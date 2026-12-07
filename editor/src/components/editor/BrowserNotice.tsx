@@ -6,6 +6,7 @@ import { HOSTED } from '@/lib/hosted/mode';
 import { useT } from '@/lib/i18n';
 import { downloadBackup } from '@/lib/editor/persistence/backup';
 import { useEditorStore } from '@/lib/editor/store';
+import { toast } from '@/hooks/use-toast';
 
 const SEEN_KEY = 'qabas-browser-notice-v1';
 
@@ -38,7 +39,14 @@ export const BrowserNotice: React.FC = () => {
         {/* a phone gets one short line, so the post is not pushed down the first screen */}
         <span className="sm:hidden">{t('Saved in this browser only.')}</span>
         <span className="hidden sm:inline">{t('Your posts are saved in this browser only. Clearing site data deletes them — keep a backup.')}</span>
-        <button data-testid="browser-notice-backup" className="underline font-medium shrink-0" onClick={() => downloadBackup(useEditorStore.getState().posts)}>
+        <button data-testid="browser-notice-backup" className="underline font-medium shrink-0" onClick={() => {
+          downloadBackup(useEditorStore.getState().posts).then(({ leftOutFonts }) => {
+            if (leftOutFonts.length) toast({ title: t('Backup saved'), description: `${t('Fonts left out (their licence does not allow copying)')}: ${leftOutFonts.join(', ')}` });
+          }, (e) => {
+            console.error('Backup failed', e);
+            toast({ title: t('Could not save the backup'), description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
+          });
+        }}>
           <span className="sm:hidden">{t('Back up')}</span><span className="hidden sm:inline">{t('Save a backup now')}</span>
         </button>
         <button data-testid="browser-notice-close" className="ms-auto p-0.5 rounded hover:bg-amber-100" aria-label={t('Close')} onClick={dismiss}><X className="h-3.5 w-3.5" /></button>

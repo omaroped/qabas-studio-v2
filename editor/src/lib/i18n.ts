@@ -314,6 +314,7 @@ const AR: Record<string, string> = {
   'Could not use this image': 'تعذّر استخدام هذه الصورة',
   'You are offline. Your edits are still saved in this browser; the AI assistant needs a connection.': 'أنت غير متصل. تعديلاتك ما زالت محفوظة في هذا المتصفح؛ المساعد الذكي يحتاج إلى اتصال.', 'Your posts are saved in this browser only. Clearing site data deletes them — keep a backup.': 'منشوراتك محفوظة في هذا المتصفح فقط. مسح بيانات الموقع يحذفها — احتفظ بنسخة احتياطية.', 'Save a backup now': 'احفظ نسخة احتياطية الآن',
   'Save a backup of all posts': 'حفظ نسخة احتياطية من كل المنشورات', 'Restore posts from a backup': 'استعادة المنشورات من نسخة احتياطية', '{n} post(s) restored': 'تمت استعادة {n} من المنشورات', '{n} post(s) skipped (damaged)': 'تم تخطي {n} (ملف تالف)', 'Could not restore': 'تعذّرت الاستعادة', 'This file is not a Qabas backup.': 'هذا الملف ليس نسخة احتياطية من قبس.',
+  '{n} version(s)': '{n} من النسخ السابقة', '{n} component(s)': '{n} من المكوّنات', '{n} font(s)': '{n} من الخطوط', '{n} library item(s)': '{n} من عناصر المكتبة', 'brand identity restored': 'استُعيدت الهوية', 'your current brand identity was kept': 'بقيت هويتك الحالية كما هي', 'Not restored': 'لم يُستعد', 'Backup saved': 'حُفظت النسخة الاحتياطية', 'Fonts left out (their licence does not allow copying)': 'خطوط لم تُضمَّن (رخصتها لا تسمح بالنسخ)', 'Could not save the backup': 'تعذّر حفظ النسخة الاحتياطية',
   'AI settings': 'إعدادات الذكاء الاصطناعي',
   'AI provider': 'مزوّد الذكاء الاصطناعي',
   'Your API key': 'مفتاح API الخاص بك',

@@ -5,7 +5,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Plus, Trash2, Download, Copy, Grid3x3, Upload, Save } from 'lucide-react';
-import { downloadBackup, readBackup } from '@/lib/editor/persistence/backup';
+import { downloadBackup, readBackup, restoreExtras } from '@/lib/editor/persistence/backup';
 import { toast } from '@/hooks/use-toast';
 import { useEditorStore } from '@/lib/editor/store';
 import { STYLE_PRESETS, styleById } from '@/lib/styles/presets';
@@ -54,12 +54,32 @@ export const PostsPanel: React.FC = () => {
   const onRestore = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const { posts: found, skipped } = await readBackup(file);
+      const { posts: found, skipped, extras } = await readBackup(file);
       const n = importPosts(found);
-      toast({ title: plural('{n} post(s) restored', n), description: skipped ? plural('{n} post(s) skipped (damaged)', skipped) : undefined });
+      const added = useEditorStore.getState().posts.slice(-n);   // importPosts appends the copies in file order
+      const r = await restoreExtras(extras, found, added);
+      const parts = [
+        skipped ? plural('{n} post(s) skipped (damaged)', skipped) : '',
+        r.versions ? plural('{n} version(s)', r.versions) : '',
+        r.components ? plural('{n} component(s)', r.components) : '',
+        r.fonts ? plural('{n} font(s)', r.fonts) : '',
+        r.content ? plural('{n} library item(s)', r.content) : '',
+        r.identity === 'restored' ? t('brand identity restored') : r.identity === 'kept' ? t('your current brand identity was kept') : '',
+        r.problems.length ? `${t('Not restored')}: ${r.problems.join('; ')}` : '',
+      ].filter(Boolean);
+      toast({ title: plural('{n} post(s) restored', n), description: parts.join(' · ') || undefined, variant: r.problems.length ? 'destructive' : undefined });
     } catch (e) {
       console.error('Restore failed', e);
       toast({ title: t('Could not restore'), description: e instanceof Error ? t(e.message) : String(e), variant: 'destructive' });
+    }
+  };
+  const onBackup = async () => {
+    try {
+      const { leftOutFonts } = await downloadBackup(posts);
+      if (leftOutFonts.length) toast({ title: t('Backup saved'), description: `${t('Fonts left out (their licence does not allow copying)')}: ${leftOutFonts.join(', ')}` });
+    } catch (e) {
+      console.error('Backup failed', e);
+      toast({ title: t('Could not save the backup'), description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
     }
   };
   const [q, setQ] = useState('');
@@ -76,7 +96,7 @@ export const PostsPanel: React.FC = () => {
   return (
     <div className="h-full flex flex-col">
       <PanelHeader title={t('Posts')} subtitle={q ? `${list.length} / ${posts.length}` : plural('{n} document(s)', posts.length)} action={<div className="flex gap-1">
-        <Button data-testid="posts-backup" size="icon" variant="ghost" className="h-7 w-7" title={t('Save a backup of all posts')} disabled={!posts.length} onClick={() => downloadBackup(posts)}><Save className="h-3.5 w-3.5" /></Button>
+        <Button data-testid="posts-backup" size="icon" variant="ghost" className="h-7 w-7" title={t('Save a backup of all posts')} disabled={!posts.length} onClick={() => void onBackup()}><Save className="h-3.5 w-3.5" /></Button>
         <Button data-testid="posts-restore" size="icon" variant="ghost" className="h-7 w-7" title={t('Restore posts from a backup')} onClick={() => restoreRef.current?.click()}><Upload className="h-3.5 w-3.5" /></Button>
         <input ref={restoreRef} data-testid="posts-restore-file" type="file" accept="application/json,.json" className="hidden" onChange={(e) => { void onRestore(e.target.files?.[0]); e.target.value = ''; }} />
         <Button data-testid="new-post" size="sm" variant="outline" className="h-7 text-xs" onClick={() => newPost()}><Plus className="h-3 w-3 me-1" /> {t('New')}</Button>
