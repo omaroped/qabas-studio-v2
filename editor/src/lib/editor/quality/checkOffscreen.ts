@@ -37,4 +37,3 @@ export function checkOffscreen(id: string): Promise<Issue[]> {
   queue = run.catch(() => undefined);
   return run;
 }
-
