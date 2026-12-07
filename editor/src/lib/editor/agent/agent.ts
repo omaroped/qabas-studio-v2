@@ -2,6 +2,7 @@
 
 import { tokenOwner, resolveToken } from '../colorTokens';
 import { tr } from '@/lib/i18n';
+import { HOSTED } from '@/lib/hosted/mode';
 import { useEditorStore, finishHistoryGroup, selectedIds, history } from '../store';
 import { holdSaves } from '../persistence/sync';
 import type { AlignMode, DistributeAxis } from '../canvas/arrange';
@@ -370,7 +371,7 @@ async function run(action: string, a: Args): Promise<unknown> {
       if (a.scale === 1 || a.scale === 2) S().setExportScale(a.scale);
       await wait(600); // let the canvas settle (fonts, auto-fit)
       const r = await exportCurrentPost();
-      return r.ok ? { fileName: r.fileName, saved: `data/exports/${r.fileName}` } : { blocked: true, issues: r.issues };
+      return r.ok ? { fileName: r.fileName, saved: HOSTED ? null : `data/exports/${r.fileName}` } : { blocked: true, issues: r.issues };
     }
     case 'make_carousel': {
       if (a.format && !Object.hasOwn(FORMAT_DIMENSIONS, String(a.format))) throw new Error('Unknown post format.');

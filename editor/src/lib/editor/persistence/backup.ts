@@ -4,6 +4,7 @@ import type { Post } from '../types';
 import { validatePost } from './validate';
 import { setKey, type Version } from './versions';
 import { HOSTED } from '../../hosted/mode';
+import { localDate } from '@/lib/utils';
 
 // A backup is one JSON file holding every post and what belongs to them: version history, studio components,
 // the brand identity, taste rules, the content library, and (web edition) uploaded fonts whose licence allows
@@ -59,7 +60,7 @@ async function collectExtras(posts: Post[]): Promise<{ extras: BackupExtras; lef
 }
 
 function backupFileName(): string {
-  return `qabas-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  return `qabas-backup-${localDate()}.json`;
 }
 
 /** Download the full backup. Returns the uploaded fonts left out because their licence does not allow copying. */

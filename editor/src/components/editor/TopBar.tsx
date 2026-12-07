@@ -61,7 +61,7 @@ async function exportWithToast(onBlocked: () => void) {
       onBlocked();
       toast({ title: tr('Export blocked'), description: plural('{n} problem(s) to fix first — see the list on the left.', r.issues.length), variant: 'destructive' });
     } else {
-      toast({ title: tr('Exported'), description: tr('Saved {file} to data/exports', { file: r.fileName }) });
+      toast({ title: tr('Exported'), description: tr(HOSTED ? 'Downloaded {file}' : 'Saved {file} to data/exports', { file: r.fileName }) });
     }
   } catch (e) {
     toast({ title: tr('Export failed'), description: (e as Error).message, variant: 'destructive' });

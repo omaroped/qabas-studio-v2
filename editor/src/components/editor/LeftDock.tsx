@@ -526,7 +526,7 @@ export const RenderPanel: React.FC = () => {
               </Button>
             )}
             <p className="text-[10px] text-[var(--studio-muted)] leading-relaxed">
-              {t('Saved to data/exports on your computer and downloaded. Exports are blocked while QA finds problems.')}
+              {t(HOSTED ? 'Downloaded to this device. Exports are blocked while QA finds problems.' : 'Saved to data/exports on your computer and downloaded. Exports are blocked while QA finds problems.')}
             </p>
           </div>
 

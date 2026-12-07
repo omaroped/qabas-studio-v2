@@ -48,7 +48,8 @@
     "test:video": "node scripts/tests/video.mjs",
     "test:web-save": "node scripts/tests/web-save.mjs",
     "test:web-restore": "node scripts/tests/web-restore.mjs",
-    "test:web-backup": "node scripts/tests/web-backup.mjs"
+    "test:web-backup": "node scripts/tests/web-backup.mjs",
+    "test:web-phone": "node scripts/tests/web-phone.mjs"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "^1.2.2",

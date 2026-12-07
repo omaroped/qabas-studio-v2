@@ -11,6 +11,7 @@ import { makeZip, dataUrlBytes } from './zip';
 import { makePdf } from './pdf';
 import { isVideoFormat, VIDEO_MAX_BYTES, VIDEO_MAX_SECONDS, VIDEO_MIN_SECONDS } from './videoSettings';
 import { HOSTED } from '../../hosted/mode';
+import { localDate } from '@/lib/utils';
 
 // Render the canvas DOM to a PNG at native resolution. Editor-only overlays
 // (selection outlines, QA outlines, guides, safe-area) are switched off for the capture.
@@ -62,7 +63,7 @@ function downloadExport(url: string, filename: string) {
 /** File name: date_firstwords_format.png (the slug is only ever used here). */
 function exportFileName(post: Post, scale = 1): string {
   const now = new Date();
-  const d = now.toISOString().slice(0, 10);
+  const d = localDate(now);
   const t = now.toTimeString().slice(0, 8).replace(/:/g, '');
   const firstText = post.elements
     .filter((e) => 'text' in e && typeof (e as { text?: string }).text === 'string' && ['verse', 'headline', 'paragraph'].includes(e.type))
