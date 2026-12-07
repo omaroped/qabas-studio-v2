@@ -93,8 +93,32 @@ function schedule(id: string, post: Post | null) {
     pending.set(id, entry);
   }
   entry.post = post; entry.version++; entry.attempts = 0;
-  arm(id, entry, post ? 400 : 0);
+  if (!held) arm(id, entry, post ? 400 : 0);
   emit();
+}
+
+/**
+ * Hold new writes while an AI batch runs, so a half-done batch never reaches the disk. The returned release
+ * starts them: a post that was made and removed inside the hold was never stored, so it is simply dropped.
+ * waitForSaved still sends at once (it arms the entries itself).
+ */
+let held = 0;
+export function holdSaves(): () => void {
+  // a post that was saved (not queued) when the hold began and is the very same object again (a rolled-back batch) needs no write
+  const clean = held ? new Map<string, Post>() : new Map(useEditorStore.getState().posts.filter((p) => !pending.has(p.id)).map((p) => [p.id, p]));
+  held++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (--held) return;
+    for (const [id, entry] of pending) {
+      const unchanged = entry.post ? clean.get(id) === entry.post : !revisions.has(id);
+      if (unchanged && !entry.running) { clearTimeout(entry.timer); pending.delete(id); continue; }
+      arm(id, entry, entry.post ? 400 : 0);
+    }
+    rememberRecovery(); emit();
+  };
 }
 
 export function retrySaves() {

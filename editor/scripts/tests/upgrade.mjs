@@ -103,9 +103,28 @@ try {
     await command({ action: 'undo' }); assert.deepEqual(await clean.evaluate(() => window.__studio.getState().currentPost().palette), before.palette);
     await command({ action: 'redo' }); assert.equal(await clean.evaluate(() => window.__studio.getState().currentPost().palette.paper), '#F4E9D8');
   });
-  await test('AI partial batch failure is reported and its applied edits can be undone', async () => {
-    const r = await command({ commands: [{ action: 'set_palette', args: { paper: '#EFE5CF' } }, { action: 'set_format', args: { format: 'bogus' } }, { action: 'set_palette', args: { ink: '#ABCDEF' } }] });
-    assert.equal(r.ok, false); assert.equal(r.result.completed, 1); assert.equal(r.result.results.length, 2); await command({ action: 'undo' }); assert.equal(await clean.evaluate(() => window.__studio.getState().currentPost().palette.paper), '#F4E9D8');
+  const studioNow = () => clean.evaluate(() => { const s = window.__studio.getState(), p = s.currentPost(); return { id: p.id, post: JSON.stringify(p), posts: s.posts.length, open: s.currentPostId, undo: s.undoStack[p.id].length }; });
+  const filesOnDisk = () => fs.readdirSync(path.join(DATA, 'posts')).filter((f) => f.endsWith('.json')).sort();
+  await test('AI batch that fails is rolled back whole: no edit of it stays in the tab or on disk', async () => {
+    const before = await studioNow(), files = filesOnDisk();
+    const r = await command({ commands: [{ action: 'set_palette', args: { paper: '#EFE5CF' } }, { action: 'new_post', args: {} }, { action: 'set_format', args: { format: 'bogus' } }, { action: 'set_palette', args: { ink: '#ABCDEF' } }] });
+    assert.equal(r.ok, false); assert.match(r.error, /rolled back/); assert.equal(r.result.rolledBack, true);
+    assert.equal(r.result.completed, 2); assert.equal(r.result.results.length, 3);
+    assert.deepEqual(await studioNow(), before);
+    await new Promise((res) => setTimeout(res, 1500)); // past the save pause: nothing of the batch may be written
+    assert.deepEqual(filesOnDisk(), files); assert.equal(read(before.id).palette.paper, JSON.parse(before.post).palette.paper);
+  });
+  await test('AI batch preview lists the changes and leaves the post, history and disk untouched', async () => {
+    const before = await studioNow(), files = filesOnDisk();
+    const r = await command({ preview: true, commands: [{ action: 'set_palette', args: { paper: '#E8DCC4' } }, { action: 'add_element', args: { type: 'rule' } }] });
+    assert.equal(r.ok, true); assert.equal(r.result.preview, true); assert.equal(r.result.rolledBack, true);
+    const change = r.result.changes.posts.find((p) => p.id === before.id);
+    assert.ok(change.fields.includes('palette')); assert.deepEqual(change.added.map((e) => e.type), ['rule']); assert.deepEqual(r.result.changes.newPosts, []);
+    assert.deepEqual(await studioNow(), before);
+    await new Promise((res) => setTimeout(res, 1500));
+    assert.deepEqual(filesOnDisk(), files);
+    const refused = await command({ preview: true, commands: [{ action: 'set_palette', args: { paper: '#E8DCC4' } }, { action: 'export', args: {} }] });
+    assert.equal(refused.ok, false); assert.match(refused.error, /cannot be previewed: export/); assert.deepEqual(await studioNow(), before);
   });
   await test('AI rejects invalid element geometry without changing the canvas', async () => {
     const before = await clean.evaluate(() => window.__studio.getState().currentPost().elements);

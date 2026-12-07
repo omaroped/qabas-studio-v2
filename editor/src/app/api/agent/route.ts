@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   const target = body.target === 'bot' ? 'bot' : 'tab', page = typeof body.page === 'string' ? body.page : undefined; // the Telegram bot names its own hidden page
   if (Array.isArray(body.commands)) {
     if (body.commands.length > 100 || body.commands.some((c: any) => !c || typeof c.action !== 'string' || c.action === 'batch' || !Object.hasOwn(AGENT_ACTIONS, c.action) || (c.args != null && (typeof c.args !== 'object' || Array.isArray(c.args))))) return NextResponse.json({ ok: false, error: 'Use at most 100 known actions with object arguments; nested batches are not supported.' }, { status: 400 });
-    return NextResponse.json(await sendToStudio('batch', { commands: body.commands }, body.commands.some((c: any) => c.action === 'generate_image') ? 300000 : 60000, target, page));
+    return NextResponse.json(await sendToStudio('batch', { commands: body.commands, preview: body.preview === true }, body.commands.some((c: any) => c.action === 'generate_image') ? 300000 : 60000, target, page));
   }
   if (typeof body.action !== 'string') return NextResponse.json({ ok: false, error: 'Send { action, args } or { commands: [...] }. GET /api/agent lists the actions.' }, { status: 400 });
   if (!Object.hasOwn(AGENT_ACTIONS, body.action) || (body.args != null && (typeof body.args !== 'object' || Array.isArray(body.args)))) return NextResponse.json({ ok: false, error: 'Unknown action or invalid arguments.' }, { status: 400 });

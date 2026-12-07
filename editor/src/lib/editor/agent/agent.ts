@@ -2,12 +2,13 @@
 
 import { tokenOwner, resolveToken } from '../colorTokens';
 import { tr } from '@/lib/i18n';
-import { useEditorStore, finishHistoryGroup, selectedIds } from '../store';
+import { useEditorStore, finishHistoryGroup, selectedIds, history } from '../store';
+import { holdSaves } from '../persistence/sync';
 import type { AlignMode, DistributeAxis } from '../canvas/arrange';
 import { validatePost } from '../persistence/validate';
 import { useQA, runQA } from '../quality/qa';
 import { useFonts } from '../text/fonts';
-import { AnyElement, FORMAT_DIMENSIONS, PostFormat, TextElement } from '../types';
+import { AnyElement, FORMAT_DIMENSIONS, Post, PostFormat, TextElement } from '../types';
 import { STYLE_PRESETS } from '../../styles/presets';
 import { PROFILE_PRESETS } from '../../styles/profilePresets';
 import { TEXTURES } from '../../styles/textures';
@@ -19,7 +20,7 @@ import { makeSeries, makePost } from '../carousel/seriesMake';
 import { measureLayout } from '../quality/layoutReport';
 import { useContent } from '../../content/store';
 import { fullCaption } from '../../content/content';
-import { AGENT_ACTIONS } from './agentActions';
+import { AGENT_ACTIONS, ROLLBACK_SAFE } from './agentActions';
 import { listComments } from '../comments';
 import { toast } from '@/hooks/use-toast';
 import { useAssistant } from './assistant';
@@ -479,18 +480,77 @@ async function run(action: string, a: Args): Promise<unknown> {
       if (!Array.isArray(commands) || commands.length > 100 || commands.some((c) => c.action === 'batch')) throw new Error('Use at most 100 commands; nested batches are not supported.');
       // History operations are boundaries: grouping them would undo the undo itself.
       if (commands.length > 1 && commands.some((c) => ['undo', 'redo'].includes(c.action))) throw new Error('Run undo or redo separately from an editing batch.');
+      const preview = a.preview === true;
+      const outside = [...new Set(commands.map((c) => c.action).filter((x) => !ROLLBACK_SAFE.has(x)))];
+      if (preview && outside.length) throw new Error(`A preview runs only post edits and reads. These change things outside the posts and cannot be previewed: ${outside.join(', ')}.`);
       const before = S();
-      const out: Record<string, unknown>[] = [];
+      const out: { action: string; ok: boolean; result?: unknown; error?: string }[] = [];
+      const release = holdSaves(); // nothing of the batch reaches the disk until it is whole (or rolled back)
       try {
         for (const c of commands) {
           try { out.push({ action: c.action, ok: true, result: await run(c.action, c.args ?? {}) }); }
           catch (e) { out.push({ action: c.action, ok: false, error: (e as Error).message }); break; }
         }
-      } finally { if (!commands.some((c) => ['undo', 'redo'].includes(c.action))) finishHistoryGroup(before); }
-      return { ok: out.every((r) => r.ok), completed: out.filter((r) => r.ok).length, results: out };
+        const ok = out.every((r) => r.ok), completed = out.filter((r) => r.ok).length;
+        if (ok && !preview) {
+          if (!commands.some((c) => ['undo', 'redo'].includes(c.action))) finishHistoryGroup(before);
+          return { ok, completed, results: out };
+        }
+        const changes = preview && ok ? describeChanges(before.posts, S().posts) : undefined;
+        rollBack(before);
+        const kept = [...new Set(out.filter((r) => r.ok && !ROLLBACK_SAFE.has(r.action)).map((r) => r.action))];
+        return { ok, completed, results: out, rolledBack: true, ...(changes ? { preview: true, changes } : {}), ...(kept.length ? { kept } : {}) };
+      } catch (e) {
+        rollBack(before); // a failure outside a command (e.g. grouping the history) still leaves nothing half-done
+        throw e;
+      } finally { release(); }
     }
     default: throw new Error(`Unknown action ${action}. Actions: ${Object.keys(AGENT_ACTIONS).join(', ')}`);
   }
+}
+
+/** Put the posts, selection and history back exactly as they were before a batch (the AI's view of "nothing happened"). */
+function rollBack(before: ReturnType<typeof S>) {
+  history.restoring = true; // component instances take the restored look again, with no extra undo step
+  try {
+    useEditorStore.setState({
+      posts: before.posts, currentPostId: before.currentPostId, selectedElementId: before.selectedElementId,
+      selectedElementIds: before.selectedElementIds, undoStack: before.undoStack, redoStack: before.redoStack,
+      clipboard: before.clipboard, styleClipboard: before.styleClipboard,
+    });
+  } finally { history.restoring = false; }
+}
+
+const same = (x: unknown, y: unknown) => x === y || JSON.stringify(x) === JSON.stringify(y);
+const changedKeys = (x: object, y: object, skip: string[]) => {
+  const a = x as Record<string, unknown>, b = y as Record<string, unknown>;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !skip.includes(k) && !same(a[k], b[k]));
+};
+
+/** What a previewed batch would change: new and removed posts, and per changed post its fields and elements. */
+function describeChanges(was: Post[], now: Post[]) {
+  const old = new Map(was.map((p) => [p.id, p])), next = new Set(now.map((p) => p.id));
+  const posts: { id: string; fields: string[]; added: unknown[]; removed: unknown[]; changed: unknown[] }[] = [];
+  for (const post of now) {
+    const prev = old.get(post.id);
+    if (!prev || prev === post) continue;
+    const els = new Map(prev.elements.map((e) => [e.id, e])), ids = new Set(post.elements.map((e) => e.id));
+    posts.push({
+      id: post.id, fields: changedKeys(prev, post, ['elements', 'updatedAt', 'revision']),
+      added: post.elements.filter((e) => !els.has(e.id)).map((e) => ({ id: e.id, type: e.type })),
+      removed: prev.elements.filter((e) => !ids.has(e.id)).map((e) => ({ id: e.id, type: e.type })),
+      changed: post.elements.flatMap((e) => {
+        const p = els.get(e.id); if (!p || p === e) return [];
+        const fields = changedKeys(p, e, []);
+        return fields.length ? [{ id: e.id, type: e.type, fields }] : [];
+      }),
+    });
+  }
+  return {
+    newPosts: now.filter((p) => !old.has(p.id)).map((p) => ({ id: p.id, title: p.title, slide: p.carousel ? p.carousel.index + 1 : undefined })),
+    removedPosts: was.filter((p) => !next.has(p.id)).map((p) => p.id),
+    posts,
+  };
 }
 
 /** Run one studio action in this tab (used by the in-studio AI chat; outside agents go through /api/agent). */
@@ -529,7 +589,7 @@ export function startAgentBridge() {
       try {
         const result = await run(cmd.action, cmd.args ?? {});
         const failed = cmd.action === 'batch' && (result as { ok: boolean }).ok === false;
-        reply = { ok: !failed, result, ...(failed ? { error: 'The batch stopped at a failed command. Earlier edits are kept; Undo reverts them.' } : {}) };
+        reply = { ok: !failed, result, ...(failed ? { error: 'The batch stopped at a failed command and was rolled back: no post edit of it was kept.' } : {}) };
       }
       catch (e) { reply = { ok: false, error: (e as Error).message }; }
       // the chat panel already shows what the AI is doing

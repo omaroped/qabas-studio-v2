@@ -63,7 +63,7 @@ It has 5 tools:
 - `studio_state`: reads the open post in full (for a fast start use the `brief` action).
 - `studio_catalog`: lists styles, presets, fonts and textures.
 - `studio_do`: runs one action.
-- `studio_batch`: runs many actions at once.
+- `studio_batch`: runs many actions at once, as one unit: if one fails, every post edit of the batch is rolled back. `preview: true` returns what would change and changes nothing.
 - `studio_export`: saves a PNG.
 
 Actions: new post, switch style / format / profile preset / per-post look, texture and palette, change any element

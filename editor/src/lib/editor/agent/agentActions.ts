@@ -66,5 +66,19 @@ export const AGENT_ACTIONS: Record<string, string> = {
   move_slide: '{ id?, slide } — move a slide (default the open one) to position slide (1 = first).',
   remove_slide: '{ id? } — remove a slide (moved to data/_to_delete); the others renumber.',
   export_carousel: '{ id?, scale? } — export every slide of the open (or given) carousel: 01.png, 02.png… in one folder under data/exports, plus one zip download. Blocked while any slide has QA errors (that slide stays open).',
-  batch: '{ commands: [{ action, args }, ...] } — run several actions in one go.',
+  batch: '{ commands: [{ action, args }, ...], preview? } — run several actions as one unit: if any command fails, every post edit of the batch is rolled back (nothing half-done stays). preview: true runs the edits, returns what would change, then puts everything back.',
 };
+
+/**
+ * Actions that only read, or only change the posts, the selection and the history in this tab. A failed batch
+ * rolls these back, and only these can be previewed. Every other action also writes outside the posts (taste,
+ * profile, content library, pictures, exports, saved slides), so a rolled-back batch reports it as kept.
+ */
+export const ROLLBACK_SAFE = new Set([
+  'brief', 'state', 'catalog', 'list_photos', 'list_components', 'content_list', 'content_caption', 'layout_report', 'qa',
+  'list_comments', 'list_quotes', 'turath_search', 'new_post', 'select_post', 'set_format', 'apply_style', 'set_post_look',
+  'set_texture', 'set_palette', 'update_element', 'set_text', 'mark_text', 'add_element', 'remove_element', 'select_element',
+  'select_elements', 'align', 'distribute', 'copy_style', 'paste_style', 'reorder_layer', 'insert_component', 'set_tashkeel',
+  'apply_type_scale', 'use_photo', 'use_quote', 'use_turath_verse', 'make_carousel', 'make_post', 'make_series', 'add_slide',
+  'move_slide', 'remove_slide',
+]);
