@@ -123,6 +123,69 @@ try {
   while (left.length && Date.now() < retryDeadline) { await new Promise((resolve) => setTimeout(resolve, 150)); left = await missing(); }
   assert.deepEqual(left, [], 'Retry save stores the refused slide');
   console.log('PASS Retry save completes the slide set');
+
+  // The profile's identity: its colours, texture and (allowed) fonts are what the composer builds with.
+  const { presets, fonts: allowedFonts } = (await agent('catalog', {})).result;
+  const identity = presets.find((p) => p.id === 'midnight-brass');
+  assert.ok((await agent('set_profile_preset', { preset: identity.id })).ok);
+  const viewBefore = visible.size;
+  const own = await agent('compose_images', { title: 'هوية', look: 'ink', format: 'feed', slides: [
+    { layout: 'cover', title: 'ليل الديار' }, { layout: 'editorial', title: 'نحاس الذاكرة', body: 'كلّما عاد المرء إلى مكانٍ قديم، استعاد شيئًا من ذاكرته.' },
+  ] });
+  assert.ok(own.ok, JSON.stringify(own));
+  assert.deepEqual(own.result.identity, { id: identity.id, name: identity.name });
+  const allowedNames = new Set(allowedFonts.map((f) => f.family));
+  const wanted = [identity.fonts.display, identity.fonts.brand].find((f) => allowedNames.has(f));
+  assert.ok(allowedNames.has(own.result.fonts.title), 'the title font is an allowed font: ' + own.result.fonts.title);
+  if (wanted) assert.equal(own.result.fonts.title, wanted, 'the identity\'s own title font is used when it is allowed');
+  if (allowedNames.has(identity.fonts.body)) assert.equal(own.result.fonts.body, identity.fonts.body);
+  const made = await page.evaluate((ids) => window.__studio.getState().posts.filter((p) => ids.includes(p.id)), own.result.slides.map((s) => s.id));
+  const [cover, inside] = own.result.slides.map((s) => made.find((p) => p.id === s.id));
+  assert.equal(inside.palette.paper, identity.palette.paper, 'a light slide wears the identity colours');
+  assert.equal(inside.palette.accent, identity.palette.accent);
+  assert.equal(cover.palette.paper, identity.palette.paper, 'a dark (ink) cover of a dark identity keeps its dark paper');
+  assert.ok(made.every((p) => p.presetId === identity.id && p.textureId === 'fine-dark-grain'));
+  console.log('PASS the composer builds with the active identity (' + identity.name + ', ' + own.result.fonts.title + ')');
+
+  assert.equal(own.result.saved, true);
+  assert.equal(own.result.ready, !own.result.slides.some((s) => s.errors.length), '"ready" means saved and no slide has an export error');
+  assert.ok(own.result.slides.every((s) => Array.isArray(s.errors) && Array.isArray(s.warnings)), 'every slide was checked');
+  assert.equal(visible.size, viewBefore + 1, 'the check does not flip through the slides on screen');
+  for (const s of own.result.slides) {
+    await page.evaluate((id) => window.__studio.getState().selectPost(id), s.id);
+    await page.locator('.studio-canvas[data-post-id="' + s.id + '"]').waitFor();
+    await page.waitForFunction(() => document.fonts.status === 'loaded');
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    const live = await agent('qa', {});
+    assert.deepEqual(live.result.issues.filter((i) => i.severity === 'error').map((i) => i.message), s.errors, 'the off-screen check agrees with the canvas on ' + s.id);
+  }
+  console.log('PASS ready only after save and a check of every slide (off screen agrees with the canvas)');
+
+  // The quality panel says "Ready to export" only for a stored post: an unsaved one shows Retry save instead.
+  const clean = own.result.slides.find((s) => !s.errors.length && !s.warnings.length);
+  assert.ok(clean, 'a composed slide has no issues: ' + JSON.stringify(own.result.slides));
+  await page.evaluate((id) => window.__studio.getState().selectPost(id), clean.id);
+  await page.getByTestId('assistant-close').click();
+  await page.getByTestId('qa-badge').first().click();
+  await page.getByTestId('qa-ok').waitFor();
+  const refuseClean = (route) => route.request().method() === 'PUT' ? route.fulfill({ status: 400, json: { ok: false, error: 'Test: refused' } }) : route.fallback();
+  await page.route('**/api/posts/' + clean.id, refuseClean);
+  await page.evaluate((id) => window.__studio.setState((s) => ({ posts: s.posts.map((p) => (p.id === id ? { ...p, title: p.title + ' ·' } : p)) })), clean.id);
+  await page.getByTestId('qa-unsaved').filter({ hasText: 'Retry save' }).waitFor();
+  assert.equal(await page.getByTestId('qa-ok').count(), 0, 'no "Ready to export" while the post is not saved');
+  await page.unroute('**/api/posts/' + clean.id, refuseClean);
+  await page.getByTestId('retry-save').click();
+  await page.getByTestId('qa-ok').waitFor();
+  console.log('PASS the quality panel shows "Ready to export" only once the post is saved');
+  const light = presets.find((p) => p.id === 'warm-paper-ink');
+  assert.ok((await agent('set_profile_preset', { preset: light.id })).ok);
+  const lit = await agent('compose_images', { title: 'ورق', look: 'ink', format: 'feed', slides: [{ layout: 'cover', title: 'ورق وحبر' }] });
+  assert.ok(lit.ok, JSON.stringify(lit));
+  const litPost = await page.evaluate((id) => window.__studio.getState().posts.find((p) => p.id === id), lit.result.slides[0].id);
+  assert.deepEqual([litPost.palette.paper, litPost.palette.ink], [light.palette.ink, light.palette.paper], 'a dark cover of a light identity swaps its paper and ink');
+  assert.equal(litPost.followProfile, false, 'the inverted slide keeps its own look');
+  console.log('PASS a light identity: its dark cover is the identity inverted');
+  assert.ok((await agent('set_profile_preset', { preset: null })).ok);
 } finally {
   await browser.close();
 }

@@ -132,6 +132,12 @@ export function retrySaves() {
 /** Automatic retries are spent: the entry waits for the Retry button (or going back online). */
 const givenUp = (entry: Pending) => entry.blocked || (!!entry.error && !entry.running && entry.attempts > 5);
 
+/** One post's save state, for "ready to export": stored, on its way, or waiting for Retry save. */
+export function saveStatusOf(id: string | null | undefined): 'saved' | 'saving' | 'stuck' {
+  const entry = id ? pending.get(id) : undefined;
+  return !entry ? 'saved' : givenUp(entry) ? 'stuck' : 'saving';
+}
+
 /**
  * Resolve once every listed post is stored (none of them left in the outbox). Queued writes start at once
  * instead of after the edit pause. Once every unsaved one has hit a revision conflict or run out of automatic

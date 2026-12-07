@@ -1,34 +1,46 @@
 'use client';
 
 import { counter, headline, imageSlot, makePost, paragraph, rule } from '../elements';
-import { paletteForComposition } from './imageLooks';
+import { paletteForComposition, isDarkSlide } from './imageLooks';
 import { parseImageComposition, type ImageComposition, type ImageSlide } from './imageComposition';
 import { useEditorStore } from '../store';
 import { waitForSaved } from '../persistence/sync';
-import { useTaste } from '../prefs/taste';
+import { useTaste, orderFavorites } from '../prefs/taste';
 import { stripMarkers } from '../text/markers';
 import { cssFamily, useFonts } from '../text/fonts';
 import { domMeasurer } from '../text/measureText';
-import { SAFE } from '../quality/qa';
-import { FORMAT_DIMENSIONS, type AnyElement } from '../types';
+import { SAFE, runQA, useQA, luminance } from '../quality/qa';
+import { checkOffscreen } from '../quality/checkOffscreen';
+import { presetById, type ProfilePreset } from '../../styles/profilePresets';
+import { FORMAT_DIMENSIONS, type AnyElement, type Palette } from '../types';
 import type { Measure } from './series';
 
 const DISPLAY = ['Asal Arabic ITF', 'thmanyah serif display', 'DigitalKhatt Old Madina', 'Markazi Text', 'Noto Naskh Arabic'];
 const BODY = ['NT Panorama Naskh', 'Noto Naskh Arabic', 'Scheherazade New', 'Markazi Text'];
 const requestSignal = () => AbortSignal.timeout(20000);
 
-async function chooseFonts(plan: ImageComposition) {
+/** The profile's identity (a look preset or the imported brand kit) when one is active, else null (the studio's own looks). */
+const activeIdentity = (): ProfilePreset | null => presetById(useEditorStore.getState().activePresetId);
+
+async function chooseFonts(plan: ImageComposition, identity: ProfilePreset | null) {
   const fonts = useFonts.getState();
   if (!fonts.loaded) await fonts.load();
-  const have = new Set(useFonts.getState().families.map((f) => f.family));
+  const families = useFonts.getState().families;
+  const have = new Set(families.map((f) => f.family));
   const banned = new Set(useTaste.getState().bannedFonts);
   const titleText = plan.slides.map((s) => stripMarkers(s.title)).join('\n');
-  const bodyText = plan.slides.map((s) => stripMarkers(s.body)).join('\n') + '\n01 / 20';
-  const display = DISPLAY.filter((f) => have.has(f) && !banned.has(f));
-  const body = BODY.filter((f) => have.has(f) && !banned.has(f));
+  const bodyText = plan.slides.map((s) => stripMarkers(s.body)).join('\n');
+  // the slide counter ("03 / 10") may need a font of its own: a Naskh identity font often has no "/"
+  const counterText = '0123456789 /';
+  // allowed = on this computer (or in this browser) and not hidden; the identity's own fonts first, then your favourites
+  const favourites = orderFavorites(families.filter((f) => f.script === 'arabic')).map((f) => f.family);
+  const allowed = (list: (string | undefined)[]) => [...new Set(list)].filter((f): f is string => !!f && have.has(f) && !banned.has(f));
+  const display = allowed([identity?.fonts.display, identity?.fonts.brand, ...favourites, ...DISPLAY]);
+  const body = allowed([identity?.fonts.body, ...favourites, ...BODY]);
   const items = [
     ...display.map((family) => ({ id: 'title/' + family, family, text: titleText })),
     ...body.map((family) => ({ id: 'body/' + family, family, text: bodyText })),
+    ...body.map((family) => ({ id: 'counter/' + family, family, text: counterText })),
   ];
   if (!display.length || !body.length) throw new Error('A supported Arabic display and text font must be available.');
   const response = await fetch('/api/fonts/check', {
@@ -39,8 +51,9 @@ async function chooseFonts(plan: ImageComposition) {
   const { results } = await response.json() as { results?: Record<string, string[]> };
   const displayFont = display.find((f) => results?.['title/' + f]?.length === 0);
   const bodyFont = body.find((f) => results?.['body/' + f]?.length === 0);
-  if (!displayFont || !bodyFont) throw new Error('The available fonts do not cover every character in the composition.');
-  return { title: displayFont, display: displayFont, body: bodyFont };
+  const counterFont = [bodyFont, ...body].find((f) => f && results?.['counter/' + f]?.length === 0);
+  if (!displayFont || !bodyFont || !counterFont) throw new Error('The available fonts do not cover every character in the composition.');
+  return { title: displayFont, display: displayFont, body: bodyFont, counter: counterFont };
 }
 
 async function libraryPhotos(plan: ImageComposition) {
@@ -56,12 +69,17 @@ async function libraryPhotos(plan: ImageComposition) {
 
 type Fonts = Awaited<ReturnType<typeof chooseFonts>>;
 
-function buildSlide(plan: ImageComposition, slide: ImageSlide, i: number, fonts: Fonts, measure: Measure, photo?: string) {
+/** A dark slide of an identity: the darker of its paper and ink is the paper (a dark identity stays as it is), accent and muted stay. */
+const needsSwap = (p: Palette) => (luminance(p.paper) ?? 0) > (luminance(p.ink) ?? 0);
+const darkOf = (p: Palette): Palette => (needsSwap(p) ? { ...p, paper: p.ink, ink: p.paper } : { ...p });
+
+function buildSlide(plan: ImageComposition, slide: ImageSlide, i: number, fonts: Fonts, measure: Measure, identity: ProfilePreset | null, photo?: string) {
   const { w, h } = FORMAT_DIMENSIONS[plan.format];
   const safe = SAFE[plan.format];
   const px = (value: number) => value / w * 100;
   const py = (value: number) => value / h * 100;
-  const palette = paletteForComposition(plan.look, slide.layout);
+  const dark = isDarkSlide(plan.look, slide.layout);
+  const palette = identity ? (dark ? darkOf(identity.palette) : { ...identity.palette }) : paletteForComposition(plan.look, slide.layout);
   const left = safe.side + 35;
   const right = w - left;
   const width = right - left;
@@ -108,19 +126,43 @@ function buildSlide(plan: ImageComposition, slide: ImageSlide, i: number, fonts:
     fontSizeAuto: true, textWrap: 'wrap', textAlign: aligned, lineHeight }));
   if (photo) elements.push(imageSlot({ role: 'background', src: photo, x: 50, y: py(bodyEnd - photoHeight / 2), width: px(width), height: py(photoHeight), fit: 'cover', objectPosition: 'center', fadeMask: false, borderRadius: 0 }));
   if (plan.slides.length > 1) elements.push(counter({ role: 'slide-counter', text: '01 / 01', x: px(right - 72), y: py(bottom), width: px(140), height: py(40),
-    fontFamily: fonts.body, fontSize: 24, letterSpacing: 0, color: palette.ink }));
+    fontFamily: fonts.counter, fontSize: 24, letterSpacing: 0, color: palette.ink }));
+  const title = plan.slides.length > 1 ? `${plan.title} · ${i + 1}` : plan.title;
+  if (identity) {
+    // a slide in the identity's own colours follows the profile (a later change of identity restyles it); an inverted one keeps this identity
+    const post = makePost('hairline-classic', palette, elements, plan.format, identity.textureId, { ...identity.texture });
+    return { ...post, title, presetId: identity.id, followProfile: !(dark && needsSwap(identity.palette)), createdAt: Date.now() + i };
+  }
   const post = makePost('hairline-classic', palette, elements, plan.format, 'laid-paper', { tint: palette.muted, intensity: .07, scale: 1, blend: 'multiply' });
-  return { ...post, title: plan.slides.length > 1 ? `${plan.title} · ${i + 1}` : plan.title, followProfile: false, createdAt: Date.now() + i };
+  return { ...post, title, followProfile: false, createdAt: Date.now() + i };
 }
 
 /** Resolve assets and fit the entire document before saving any of it. */
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The quality check of each slide, on the real canvas (each slide is opened in turn), then the first slide is opened again. */
+/** Check every slide as the export will: the open one on the canvas, the others drawn off screen (the view stays on the cover). */
+async function checkSlides(ids: string[]) {
+  await wait(700); // fonts, auto-fit of the open cover
+  return Promise.all(ids.map(async (id, i) => {
+    const open = useEditorStore.getState().currentPostId === id;
+    const canvas = open ? document.querySelector('.studio-canvas') as HTMLElement | null : null;
+    const post = useEditorStore.getState().posts.find((p) => p.id === id);
+    if (!post) throw new Error(`Slide ${i + 1} is gone, so it could not be checked.`);
+    const issues = canvas ? await runQA(post, canvas) : await checkOffscreen(id);
+    if (open) useQA.getState().set(issues);
+    return { id, slide: i + 1, errors: issues.filter((x) => x.severity === 'error').map((x) => x.message), warnings: issues.filter((x) => x.severity === 'warning').map((x) => x.message) };
+  }));
+}
+
 export async function composeImages(input: unknown) {
   const plan = parseImageComposition(input);
-  const [fonts, photos] = await Promise.all([chooseFonts(plan), libraryPhotos(plan)]);
+  const identity = activeIdentity();
+  const [fonts, photos] = await Promise.all([chooseFonts(plan, identity), libraryPhotos(plan)]);
   await document.fonts.load('700 40px ' + cssFamily(fonts.title), plan.slides.map((s) => stripMarkers(s.title)).join(' '));
   const { measure, done } = await domMeasurer(fonts);
   try {
-    const posts = plan.slides.map((s, i) => buildSlide(plan, s, i, fonts, measure, s.photoId ? photos.get(s.photoId) : undefined));
+    const posts = plan.slides.map((s, i) => buildSlide(plan, s, i, fonts, measure, identity, s.photoId ? photos.get(s.photoId) : undefined));
     const store = useEditorStore.getState();
     let ids: string[];
     if (posts.length === 1) {
@@ -133,14 +175,19 @@ export async function composeImages(input: unknown) {
     // the set counts as done only once every slide is stored; a failed slide stays queued for Retry save
     let saveError = '';
     try { await waitForSaved(ids); } catch (e) { saveError = (e as Error).message; console.warn('compose_images: slide set not fully saved', e); }
+    // then the quality check of every slide: "ready" means saved AND no slide has an error that blocks export
+    const qa = await checkSlides(ids);
+    const needFixing = qa.filter((q) => q.errors.length).map((q) => q.slide);
     return {
       open: ids[0],
       set: current?.carousel?.id,
-      slides: ids.map((id, i) => ({ id, layout: plan.slides[i].layout })),
+      slides: ids.map((id, i) => ({ id, layout: plan.slides[i].layout, errors: qa[i].errors, warnings: qa[i].warnings })),
       fonts: { title: fonts.title, body: fonts.body },
+      identity: identity ? { id: identity.id, name: identity.name } : null,
       saved: !saveError,
+      ready: !saveError && !needFixing.length,
+      ...(needFixing.length ? { needFixing } : {}),
       ...(saveError ? { saveError, fix: 'The unsaved slides stay in the save queue: press Retry save, or download the recovery copy.' } : {}),
-      checked: 'Fonts cover the text, and text was measured before saving. Run QA for the selected slide before export.',
     };
   } finally { done(); }
 }

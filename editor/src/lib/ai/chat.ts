@@ -54,8 +54,11 @@ async function callTool(name: string, input: Json): Promise<{ ok: boolean; resul
 
 function compositionReceipt(name: string | undefined, reply: Awaited<ReturnType<typeof callTool>>): string | undefined {
   if (name !== 'studio_compose_images' || !reply.ok) return;
-  const { slides, saved, saveError } = reply.result as { slides: unknown[]; saved?: boolean; saveError?: string };
+  const { slides, saved, saveError, ready, needFixing } = reply.result as { slides: unknown[]; saved?: boolean; saveError?: string; ready?: boolean; needFixing?: number[] };
   if (saved === false) return tr('Your {n} slides are built, but not all of them are saved yet. Press Retry save before you export.', { n: slides.length }) + (saveError ? ` (${saveError})` : '');
+  // "ready" only once every slide is saved and passed the quality check
+  if (!ready) return slides.length === 1 ? tr('Your image is saved, but the quality check found a problem to fix before export.')
+    : tr('Your {n} slides are saved, but the quality check found problems on slide {list} to fix before export.', { n: slides.length, list: (needFixing ?? []).join(', ') });
   return slides.length === 1 ? tr('Your editable image is ready.') : tr('Your {n} editable slides are ready.', { n: slides.length });
 }
 

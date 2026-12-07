@@ -26,6 +26,7 @@ import { CommentLayer } from './CommentLayer';
 import { CarouselStrip, STRIP_HEIGHT } from './CarouselStrip';
 import { scaledContent } from '@/lib/editor/canvas/scale';
 import { SelectionOverlay } from './SelectionHandles';
+import { CheckCanvas } from './CheckCanvas';
 
 /** Snap guides plus the distance labels shown while dragging. */
 export type CanvasGuides = Guides & { gaps?: Gap[] };
@@ -499,6 +500,7 @@ export const Canvas: React.FC = () => {
     </div>
       {/* The slides of a carousel, under the canvas (the padding above keeps them clear of it) */}
       {post.carousel && <CarouselStrip />}
+      <CheckCanvas />
     </div>
   );
 };

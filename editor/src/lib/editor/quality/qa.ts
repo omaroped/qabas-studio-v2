@@ -92,7 +92,7 @@ async function glyphIssues(post: Post): Promise<Issue[]> {
   return out;
 }
 
-function luminance(hex: string): number | null {
+export function luminance(hex: string): number | null {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
   const n = parseInt(m[1], 16);
