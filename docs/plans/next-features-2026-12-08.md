@@ -10,7 +10,7 @@ Order to build: 1 → 2 → 3 → 4 → 5 → 6. Each plan ends in something Oma
 | 1 | Selection polish | Small (one sitting) | Nothing |
 | 2 | Photos on the phone and on the website | Small | "Push" + one Cloudflare secret |
 | 3 | Timeline: carousel → video | Large (several sittings) | Two choices (below) |
-| 4 | Video backgrounds | Large, after 3 | A Pixabay key |
+| 4 | Video backgrounds | Large, after 3 | A Pexels key (paused for now) |
 | 5 | AI tools on the user's own key | Medium, in pieces | Which tools first |
 | 6 | Leftovers (pen curves, text on a curve, draw steps 4–6) | Medium each | Order |
 
@@ -104,8 +104,10 @@ any frame can be produced exactly (constant frame rate by construction, as the w
 
 Depends on plan 3 (it needs time, preview and video export).
 
-**Source**: Unsplash has no video. Pexels keys are paused. Pixabay gives a free key at once → Pixabay videos,
-through the same `stock` layer as the photos (`src/lib/stock/`), key handled the same way.
+**Source**: Pexels videos, the same as Polotno (photos from Unsplash, videos from Pexels; checked on their site
+2026-12-08). Omar chose to match it exactly. Pexels paused new API keys on 2026-12-08, so the key waits until they
+reopen; Omar retries at https://www.pexels.com/api/. The Pexels client from commit `4ddd886` is the starting point
+(search `/videos/search`, newest `/videos/popular`, credit "Video by X on Pexels"). Key handled like the Unsplash one.
 
 **The hard parts**
 - **Storage**: photos are stored inside the post as data. A video is too big for that. Laptop: a file in
