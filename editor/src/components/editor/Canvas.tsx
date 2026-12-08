@@ -11,7 +11,7 @@ import { useEditorStore } from '@/lib/editor/store';
 import { FORMAT_DIMENSIONS, AnyElement, Post } from '@/lib/editor/types';
 import { textureDataUrl, textureBackgroundSize } from '@/lib/styles/textures';
 import { CanvasElement } from './CanvasElement';
-import { useCanvasKeymap } from '@/lib/editor/canvas/keymap';
+import { useCanvasKeymap, typingIn } from '@/lib/editor/canvas/keymap';
 import { runQA, useQA, SAFE } from '@/lib/editor/quality/qa';
 import { relayoutStacks } from '@/lib/editor/canvas/stack';
 
@@ -41,6 +41,15 @@ const clampZoom = (s: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
 // (the text style toolbar, menus) through here, and those are not empty space.
 const isEmptyTarget = (t: EventTarget | null) => t instanceof Element && !t.closest('.canvas-el') && !t.closest('[data-carousel-strip]') && !t.closest('[data-comments]') && !t.closest('[data-rulers], [data-freehand]') && !!t.closest('.studio-canvas-workspace');
 const NO_ELEMENTS: AnyElement[] = [];
+/** From this zoom (800%) one export pixel is big enough on screen to draw a line around it. */
+const PIXEL_GRID_FROM = 8;
+// Space is free for panning when the pointer is over the canvas area, or when the focus is on no control of its own
+// (a focused button keeps Space as its own key)
+const spaceFreeForPan = () => {
+  if (document.querySelector('.studio-canvas-workspace:hover')) return true;
+  const a = document.activeElement;
+  return !a || a === document.body || (!!a.closest('.studio-canvas-workspace') && !a.closest('button, a[href], [data-carousel-strip], [data-comments]'));
+};
 
 /** The guides shown during a drag live in their own little store: a drag frame re-renders only GuideLayer, not the canvas. */
 const useGuides = create<{ g: CanvasGuides | null }>(() => ({ g: null }));
@@ -170,6 +179,12 @@ export const Canvas: React.FC = () => {
     const c = containerRef.current;
     if (!c || !hasPost) return;
     const onWheel = (e: WheelEvent) => {
+      if (e.shiftKey && !(e.ctrlKey || e.metaKey)) { // Shift + wheel scrolls sideways (some browsers already turn it into deltaX: those scroll by themselves)
+        if (e.deltaX !== 0 || e.deltaY === 0) return;
+        e.preventDefault();
+        c.scrollLeft += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+        return;
+      }
       if (!(e.ctrlKey || e.metaKey) || !canvasRef.current) return;
       e.preventDefault();
       const d = Math.max(-50, Math.min(50, e.deltaY));
@@ -276,8 +291,74 @@ export const Canvas: React.FC = () => {
   const onLostTouch = useCallback((e: React.PointerEvent) => { if (e.target === containerRef.current) onTouchUp(e); }, [onTouchUp]);
   const onEmptyDoubleClick = useCallback((e: React.MouseEvent) => { if (isEmptyTarget(e.target)) fit(); }, [fit]);
 
-  // every canvas key (undo/redo, Escape, ?, PageUp/Down, and the selected element's keys): one window listener
-  useCanvasKeymap({ setEditingId, toggleShortcuts: () => { const S = useEditorStore.getState(); S.setShowShortcuts(!S.showShortcuts); } });
+  // Pan with the mouse: hold Space and drag, or drag with the middle button. Capture phase, so the press never
+  // reaches an element, a handle or the box-select. Never while typing: Space stays a space there.
+  const [panMode, setPanMode] = useState<null | 'ready' | 'dragging'>(null);
+  const spaceHeld = useRef(false);
+  const stopPan = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const release = () => { spaceHeld.current = false; setPanMode((m) => (m === 'ready' ? null : m)); };
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (spaceHeld.current) { e.preventDefault(); return; } // the key repeating while held: still no page scroll
+      if (e.defaultPrevented || typingIn(e.target) || !spaceFreeForPan()) return;
+      e.preventDefault(); // Space must not scroll the page or press the focused button
+      spaceHeld.current = true;
+      setPanMode((m) => m ?? 'ready');
+    };
+    const up = (e: KeyboardEvent) => { if (e.code === 'Space' && spaceHeld.current) { e.preventDefault(); release(); } };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', release); // the window lost the focus with Space down: its keyup never comes
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', release); };
+  }, []);
+  const onPanDown = useCallback((e: React.PointerEvent) => {
+    const c = containerRef.current;
+    if (e.pointerType !== 'mouse' || !c || !(e.button === 1 || (e.button === 0 && spaceHeld.current))) return;
+    e.preventDefault(); e.stopPropagation();
+    const x = e.clientX, y = e.clientY, sl = c.scrollLeft, st = c.scrollTop, id = e.pointerId;
+    const move = (ev: PointerEvent) => {
+      if (!(ev.buttons & 5)) { stop(); return; } // released outside the window: no pointerup came
+      c.scrollLeft = sl - (ev.clientX - x); c.scrollTop = st - (ev.clientY - y);
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop);
+      c.removeEventListener('lostpointercapture', stop);
+      if (c.hasPointerCapture(id)) c.releasePointerCapture(id);
+      stopPan.current = null;
+      setPanMode(spaceHeld.current ? 'ready' : null);
+    };
+    stopPan.current?.();
+    stopPan.current = stop;
+    c.setPointerCapture(id);
+    c.addEventListener('lostpointercapture', stop);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    setPanMode('dragging');
+  }, []);
+  useEffect(() => () => stopPan.current?.(), []); // unmounted mid-pan: drop the window listeners
+  const onDownCapture = useCallback((e: React.PointerEvent) => { onPanDown(e); onTouchDown(e); }, [onPanDown, onTouchDown]);
+  // the mouse's own defaults for a pan press: no middle-button autoscroll, no text selection, no focus change, no middle-click paste
+  const onPanMouseDown = useCallback((e: React.MouseEvent) => { if (e.button === 1 || (e.button === 0 && spaceHeld.current)) e.preventDefault(); }, []);
+  const onPanAuxClick = useCallback((e: React.MouseEvent) => { if (e.button === 1) e.preventDefault(); }, []);
+
+  // Keyboard zoom: + / − step around the middle of the visible area, Shift+0 = 100%, Shift+1 = fit
+  const viewCentre = useCallback(() => {
+    const r = containerRef.current!.getBoundingClientRect();
+    return canvasPoint(r.left + r.width / 2, r.top + r.height / 2);
+  }, [canvasPoint]);
+  const zoomBy = useCallback((factor: number) => {
+    if (containerRef.current && canvasRef.current) zoomTo(scaleRef.current * factor, viewCentre());
+  }, [zoomTo, viewCentre]);
+  const zoomActual = useCallback(() => {
+    // keep the middle of the view where it is (only when the zoom really changes: an unused anchor would move a later zoom)
+    anchor.current = containerRef.current && canvasRef.current && Math.abs(scaleRef.current - 1) > 1e-4 ? viewCentre() : null;
+    setManualScale(null); setZoomMode('100');
+  }, [viewCentre, setManualScale, setZoomMode]);
+
+  // every canvas key (undo/redo, Escape, ?, PageUp/Down, the zoom keys, and the selected element's keys): one window listener
+  useCanvasKeymap({ setEditingId, toggleShortcuts: () => { const S = useEditorStore.getState(); S.setShowShortcuts(!S.showShortcuts); }, zoomBy, zoomActual, zoomFit: fit });
 
   // Auto-stack: after the elements laid themselves out (their layout effects ran first), measure the drawn text and move
   // the stacks' members before the frame is painted, so a longer text never shows on top of the line under it.
@@ -404,7 +485,8 @@ export const Canvas: React.FC = () => {
   return (
     <div dir="ltr" data-testid="canvas-workspace" data-scale={Math.round(scale * 1000) / 1000}
       className="studio-canvas-workspace min-w-0 flex-1 relative overflow-hidden bg-[var(--studio-canvas-bg)] flex"
-      onPointerDownCapture={onTouchDown} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp} onLostPointerCapture={onLostTouch}
+      data-pan={panMode ?? undefined} onMouseDownCapture={onPanMouseDown} onAuxClickCapture={onPanAuxClick}
+      onPointerDownCapture={onDownCapture} onPointerMoveCapture={onTouchMove} onPointerUpCapture={onTouchUp} onPointerCancelCapture={onTouchUp} onLostPointerCapture={onLostTouch}
       onPointerDown={onMarqueeDown}
       onDoubleClick={onEmptyDoubleClick}>
     {/* the scrolling area sits inside a fixed frame, so the carousel strip stays pinned to the bottom at any zoom or scroll */}
@@ -461,6 +543,8 @@ export const Canvas: React.FC = () => {
 
           {/* Editor-only overlay above every element (see Z): never exported, only the handles take the pointer */}
           <div data-editor-only data-testid="canvas-overlay" className="canvas-overlay absolute inset-0 pointer-events-none" style={{ zIndex: Z.overlay }}>
+            {/* Pixel grid: a line between every export pixel, once they are big enough to see */}
+            {scale >= PIXEL_GRID_FROM && <div data-testid="pixel-grid" className="pixel-grid" />}
             {/* Profile picture: Instagram shows it as a circle (guide only) */}
             {post.format === 'avatar' && (
               <div data-testid="avatar-circle-guide" className="absolute inset-0 rounded-full border-2 border-dashed border-sky-500/80" />

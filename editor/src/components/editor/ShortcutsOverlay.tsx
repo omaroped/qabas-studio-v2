@@ -51,6 +51,12 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
   {
     group: 'View',
     items: [
+      { keys: 'Space + drag', label: 'Pan the canvas (the middle mouse button works too)' },
+      { keys: 'Shift + wheel', label: 'Scroll sideways' },
+      { keys: 'Ctrl + wheel', label: 'Zoom at the pointer' },
+      { keys: '+ / −', label: 'Zoom in / out' },
+      { keys: 'Shift + 0', label: 'Zoom to 100%' },
+      { keys: 'Shift + 1', label: 'Fit the post in the window' },
       { keys: '?', label: 'Toggle this overlay' },
       { keys: 'Esc', label: 'Close overlays' },
     ],

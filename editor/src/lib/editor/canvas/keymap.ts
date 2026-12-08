@@ -20,6 +20,12 @@ export const isTextType = (t: AnyElement['type']) => t !== 'image' && t !== 'rul
 type KeymapHost = {
   setEditingId: (id: string | null) => void;
   toggleShortcuts: () => void;
+  /** zoom the view by a factor, around the middle of the visible canvas area */
+  zoomBy: (factor: number) => void;
+  /** the view at 100% */
+  zoomActual: () => void;
+  /** the whole post fitted in the view */
+  zoomFit: () => void;
 };
 
 type S = ReturnType<typeof useEditorStore.getState>;
@@ -65,6 +71,8 @@ function matchesShortcut(e: KeyboardEvent, id: Command): boolean {
   const letter = shortcutLetter(id, keys);
   return SHORTCUT_COMMANDS[id].shift || keys[id] ? e.code === 'Key' + letter : e.key.toUpperCase() === letter;
 }
+/** One press of + or − changes the zoom by this factor (multiplicative, so the steps feel even at any zoom). */
+export const ZOOM_KEY_STEP = 1.25;
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 // order matters: the first match wins (Ctrl+Alt+C before Ctrl+C)
@@ -82,6 +90,11 @@ const KEYMAP: Binding[] = [
     const next = order[Math.min(order.length - 1, Math.max(0, i + (e.key === 'PageDown' ? 1 : -1)))];
     if (next && next.id !== s.currentPostId) s.selectPost(next.id);
   } },
+  // view: + / = zoom in, − zoom out, Shift+0 = 100%, Shift+1 = fit (plain digits stay the opacity keys; Ctrl +/− stays the browser's own zoom)
+  { scope: 'global', test: (e) => !mod(e) && !e.altKey && (e.key === '+' || e.key === '='), run: (_e, _s, host) => host.zoomBy(ZOOM_KEY_STEP) },
+  { scope: 'global', test: (e) => !mod(e) && !e.altKey && e.key === '-', run: (_e, _s, host) => host.zoomBy(1 / ZOOM_KEY_STEP) },
+  { scope: 'global', test: (e) => e.shiftKey && !mod(e) && !e.altKey && e.code === 'Digit0', run: (_e, _s, host) => host.zoomActual() },
+  { scope: 'global', test: (e) => e.shiftKey && !mod(e) && !e.altKey && e.code === 'Digit1', run: (_e, _s, host) => host.zoomFit() },
   // e.code: Alt changes e.key on some layouts
   { scope: 'selection', test: (e) => mod(e) && e.altKey && e.code === 'KeyC', run: (_e, s, _h, id) => s.copyStyle(id) },
   { scope: 'selection', test: (e) => mod(e) && e.altKey && e.code === 'KeyV', run: (_e, s) => s.pasteStyle() },
@@ -109,7 +122,8 @@ const KEYMAP: Binding[] = [
   } },
 ];
 
-const typingIn = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+/** True when the key event comes from a place where the user types text. */
+export const typingIn = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 const focusOnCanvas = () => { const a = document.activeElement; return !a || a === document.body || !!a.closest('.studio-canvas-workspace'); };
 
 /** Handle one keydown; true when a binding took it. */

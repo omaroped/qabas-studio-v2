@@ -193,6 +193,14 @@ body { overflow: hidden; }
 .guide-line.h { height: calc(1px * var(--ui, 1)); left: 0; right: 0; }
 .guide-line.v { width: calc(1px * var(--ui, 1)); top: 0; bottom: 0; }
 
+/* Pixel grid (in the canvas overlay, from 800% zoom): one line between every export pixel, 1px on screen. Two repeating gradients, no extra elements. */
+.pixel-grid { position: absolute; inset: 0; pointer-events: none; background-size: 1px 1px;
+  background-image: linear-gradient(to right, rgba(127,127,127,0.5) calc(1px * var(--ui, 1)), transparent 0), linear-gradient(to bottom, rgba(127,127,127,0.5) calc(1px * var(--ui, 1)), transparent 0); }
+
+/* Pan (hold Space, or the middle mouse button): the hand cursor over the whole canvas area, elements and handles included */
+.studio-canvas-workspace[data-pan], .studio-canvas-workspace[data-pan] * { cursor: grab !important; }
+.studio-canvas-workspace[data-pan="dragging"], .studio-canvas-workspace[data-pan="dragging"] * { cursor: grabbing !important; }
+
 /* Range input restyle for compact inspector */
 input[type="range"].studio-range { -webkit-appearance: none; height: 4px; background: #e4e4e0; border-radius: 4px; }
 input[type="range"].studio-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #1a1a1a; cursor: pointer; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }

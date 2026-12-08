@@ -13,7 +13,7 @@ export const useCanvasZoom = create<{ scale: number | null; setScale: (s: number
 }));
 
 export const MIN_ZOOM = 0.05;
-export const MAX_ZOOM = 4;
+export const MAX_ZOOM = 32; // 3200%: deep enough to see single export pixels (the pixel grid shows from 800%)
 
 export type SheetId =
   | 'font' | 'size' | 'colour' | 'align' | 'layer' | 'more'
