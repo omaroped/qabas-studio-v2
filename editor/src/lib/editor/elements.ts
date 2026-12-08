@@ -80,7 +80,7 @@ export function label(opts: Partial<AnyElement> & { text: string }): AnyElement 
 export function logo(opts: Partial<AnyElement> & { text: string }): AnyElement {
   return {
     ...base({ type: 'logo', width: 14, height: 4 }),
-    fontFamily: '"Reem Kufi", sans-serif',
+    fontFamily: 'OYMandisa', // the font the قبس logo was drawn from
     fontSize: 22,
     fontSizeAuto: false,
     lineHeight: 1.2,

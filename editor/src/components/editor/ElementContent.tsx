@@ -4,7 +4,7 @@ import { pathData } from '@/lib/editor/canvas/freehand';
 import { scalePath } from '@/lib/editor/agent/draw';
 import { photoClip } from '@/lib/editor/canvas/paint';
 import { PhotoImg } from '@/lib/editor/canvas/imageFilters';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { cssFamily } from '@/lib/editor/text/fonts';
 import { assetUrl } from '@/lib/hosted/assets';
 import {
@@ -149,6 +149,7 @@ const TextContent: React.FC<{
   const [fitted, setFitted] = useState<number | null>(null);
   const [fontsTick, setFontsTick] = useState(0);
   const isLabel = el.type === 'label' || el.type === 'footer' || el.type === 'counter';
+  const outlineId = `ol${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   // tashkeel colour / distance = the same font with a colour table for its mark glyphs and moved mark anchors (see
   // tashkeelFont.ts); until it is built the plain font shows
   const tashkeelFamily = useTashkeelFamily(el.fontFamily, el.tashkeelColor && !el.hideTashkeel ? markerColor(el.tashkeelColor, sourcePalette) : undefined,
@@ -287,14 +288,44 @@ const TextContent: React.FC<{
     );
   }
 
+  // Outline: drawn by an SVG filter on the whole shaped line, not by -webkit-text-stroke. The stroke outlines every glyph
+  // contour, so where Arabic letters join or overlap its lines show inside the word; the filter grows the ink as one shape
+  // (feMorphology) and so only follows the outer edge. Hollow text (a clear fill) keeps just the ring around the edge.
+  const outline = el.strokeWidth ? { r: el.strokeWidth * fs, color: markerColor(el.strokeColor, sourcePalette), hollow: isClear(el.color) } : null;
+  const shownStyle: React.CSSProperties = outline ? {
+    ...innerStyle, WebkitTextStroke: undefined, paintOrder: undefined, textShadow: undefined,
+    ...(outline.hollow ? { color: outline.color } : {}),
+    filter: [`url(#${outlineId})`, dropShadow(innerStyle.textShadow)].filter(Boolean).join(' '),
+  } as React.CSSProperties : innerStyle;
+
   return (
     <div ref={boxRef} style={boxStyle} className={isLabel ? 'label-caps' : ''}>
-      <div ref={innerRef} data-text-inner style={innerStyle}>
+      {outline && (
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
+          <defs>
+            <filter id={outlineId} colorInterpolationFilters="sRGB" x="-20%" y="-30%" width="140%" height="160%">
+              <feMorphology in="SourceAlpha" operator="dilate" radius={outline.r} result="grown" />
+              <feFlood floodColor={outline.color} />
+              <feComposite in2="grown" operator="in" result="edge" />
+              {outline.hollow ? (<>
+                <feMorphology in="SourceAlpha" operator="erode" radius={outline.r} result="shrunk" />
+                <feComposite in="edge" in2="shrunk" operator="out" />
+              </>) : (
+                <feMerge><feMergeNode in="edge" /><feMergeNode in="SourceGraphic" /></feMerge>
+              )}
+            </filter>
+          </defs>
+        </svg>
+      )}
+      <div ref={innerRef} data-text-inner style={shownStyle}>
         {el.type === 'verse' ? renderBayt(shownEl, palette) : renderText(shownEl.text, palette, el.fontFamily, el.fontWeight, kashPlan && { plan: kashPlan, n: 0 })}
       </div>
     </div>
   );
 };
+
+/** A fill you cannot see: 'transparent', #RGBA / #RRGGBBAA with zero alpha, or rgba()/hsla() with alpha 0. */
+const isClear = (c?: string) => !!c && (/^transparent$/i.test(c.trim()) || /^#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)$/i.test(c.trim()) || /^(?:rgba|hsla)\(.*,\s*0(?:\.0+)?\s*\)$/i.test(c.trim()));
 
 /** The `shadow` switch is the preset; any of the four custom values turns it into a custom shadow. */
 function textShadow(el: TextElement, palette: Palette, fs: number): string | undefined {
@@ -390,7 +421,21 @@ const ImageContent: React.FC<{ el: ImageElement; canvasW: number; canvasH: numbe
   }
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      {el.halo && (
+      {el.halo && el.maskShape && (
+        // with a mask the halo takes the same shape, a little larger: a coloured frame around the window
+        // (a round disc behind a cut-out shape only peeks out at odd places)
+        <div
+          style={{
+            position: 'absolute',
+            inset: `-${Math.min(w, h) * 0.035}px`,
+            clipPath: photoClip(el),
+            background: el.haloColor || '#E0A39A',
+            zIndex: 0,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+      {el.halo && !el.maskShape && (
         <div
           style={{
             position: 'absolute',

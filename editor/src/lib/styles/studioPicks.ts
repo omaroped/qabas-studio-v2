@@ -12,7 +12,7 @@ const PH = (name: string) => `/api/photos/file/qabas-${name}`;
 const SERIF = 'thmanyah serif display';
 const NASKH = 'NT Panorama Naskh';
 const SANS = 'thmanyah sans';
-const KUFI = 'Reem Kufi';
+const LOGO = 'OYMandisa'; // the font the قبس logo was drawn from
 const MILAN = 'Milan Display Swashes';
 const SWASH = 'Thick Naskh Swash';
 const ASAL = 'Asal Arabic ITF';
@@ -43,7 +43,7 @@ export const STUDIO_PICKS: StylePreset[] = [
     defaultTextureId: 'fine-dark-grain',
     palette: { paper: '#0C2426', ink: '#F4EDE0', accent: '#D6AE5C', muted: '#8FA8A3' },
     buildElements: () => [
-      logo({ x: 50, y: 6.5, width: 20, height: 3, role: 'brand', text: BRAND, color: '#D6AE5C', fontFamily: KUFI, fontSize: 32, zIndex: 3 }),
+      logo({ x: 50, y: 6.5, width: 20, height: 3, role: 'brand', text: BRAND, color: '#D6AE5C', fontFamily: 'OYMandisa', fontSize: 32, zIndex: 3 }),
       imageSlot({ x: 50, y: 35, width: 50, height: 46, role: 'portrait', src: PH('zellige'), fit: 'cover', fadeMask: false, maskShape: 'mihrab',
         halo: true, haloColor: '#17403F', haloSize: 150, haloY: 52, shadow: true, saturation: 112, zIndex: 2 }),
       drawing({ x: 50, y: 35, width: 84, height: 46, zIndex: 1, opacity: 0.9, name: 'Stars', parts: [
@@ -75,7 +75,7 @@ export const STUDIO_PICKS: StylePreset[] = [
       paragraph({ x: 50, y: 46, width: 76, height: 11, role: 'body', text: 'سافِرْ تَجِدْ عِوَضًا عَمَّنْ تُفارِقُهُ\nوَانْصَبْ فَإِنَّ لَذيذَ العَيْشِ في النَّصَبِ', color: '#FBE3C8',
         fontFamily: NASKH, fontSize: 56, textAlign: 'center', lineHeight: 1.7, zIndex: 3 }),
       paragraph({ x: 50, y: 54.5, width: 40, height: 3, role: 'poet', text: 'الإمامُ الشّافِعيّ', color: '#C9A9C2', fontFamily: SANS, fontSize: 30, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
-      logo({ x: 50, y: 94, width: 20, height: 3, role: 'brand', text: BRAND, color: '#FBE3C8', fontFamily: KUFI, fontSize: 22, zIndex: 3 }),
+      logo({ x: 50, y: 94, width: 20, height: 3, role: 'brand', text: BRAND, color: '#FBE3C8', fontFamily: 'OYMandisa', fontSize: 22, zIndex: 3 }),
     ],
   },
 
@@ -126,7 +126,7 @@ export const STUDIO_PICKS: StylePreset[] = [
       paragraph({ x: 50, y: 30.5, width: 80, height: 15, role: 'body', text: 'قَيِّدْ صُيودَكَ بِالحِبالِ الواثِقَة، فَمِنَ الحَماقَةِ أَنْ تَصيدَ غَزالَةً وَتَتْرُكَها بَيْنَ الخَلائِقِ طالِقَة.', color: '#E9DCC4',
         fontFamily: NASKH, fontSize: 54, textAlign: 'justify', kashida: true, lineHeight: 1.8, zIndex: 3 }),
       paragraph({ x: 50, y: 39, width: 40, height: 3, role: 'poet', text: 'الإمامُ الشّافِعيّ', color: '#A48B6A', fontFamily: SANS, fontSize: 30, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
-      logo({ x: 15, y: 94, width: 18, height: 3, role: 'brand', text: BRAND, color: '#E0B562', fontFamily: KUFI, fontSize: 22, textAlign: 'left', zIndex: 3 }),
+      logo({ x: 15, y: 94, width: 18, height: 3, role: 'brand', text: BRAND, color: '#E0B562', fontFamily: 'OYMandisa', fontSize: 22, textAlign: 'left', zIndex: 3 }),
     ],
   },
 
@@ -167,7 +167,7 @@ export const STUDIO_PICKS: StylePreset[] = [
       imageSlot({ x: 50, y: 38, width: 58, height: 56, role: 'portrait', src: PH('arches'), fit: 'cover', fadeMask: false, maskShape: 'arch', shadow: true, zIndex: 2 }),
       headline({ x: 50, y: 74, width: 84, height: 8, role: 'heading', text: 'لَيالي القِراءَة', color: '#FFFFFF', fontFamily: ASAL, fontSize: 96, fontWeight: 900, lineHeight: 1.3, zIndex: 3 }),
       paragraph({ x: 50, y: 82, width: 70, height: 4, role: 'body', text: 'صَفْحَةٌ كُلَّ لَيْلَة، وَفانوسٌ لا يَنْطَفِئ', color: '#F0C477', fontFamily: SERIF, fontSize: 38, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
-      logo({ x: 50, y: 94, width: 20, height: 3, role: 'brand', text: BRAND, color: '#F0C477', fontFamily: KUFI, fontSize: 28, zIndex: 3 }),
+      logo({ x: 50, y: 94, width: 20, height: 3, role: 'brand', text: BRAND, color: '#F0C477', fontFamily: 'OYMandisa', fontSize: 28, zIndex: 3 }),
     ],
   },
 ];

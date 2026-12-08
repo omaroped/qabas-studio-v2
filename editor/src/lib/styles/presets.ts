@@ -97,7 +97,7 @@ const RAW_PRESETS: StylePreset[] = [
     buildElements: (_f) => {
       const ink = '#2B2B2B';
       return [
-        logo({ x: 88, y: 6, text: BRAND, color: ink, fontFamily: '"Reem Kufi", sans-serif', fontSize: 20, zIndex: 2 }),
+        logo({ x: 88, y: 6, text: BRAND, color: ink, fontFamily: 'OYMandisa', fontSize: 20, zIndex: 2 }),
         label({ x: 14, y: 6, text: 'REFLECTION', color: ink, textAlign: 'left', zIndex: 2 }),
         paragraph({
           x: 50, y: 45, width: 80, height: 40,
@@ -126,7 +126,7 @@ const RAW_PRESETS: StylePreset[] = [
       const accent = '#C8643C';
       return [
         label({ x: 12, y: 6, role: 'topic-label', text: 'GLOSSARY\nOF LIGHT', color: ink, textAlign: 'left', letterSpacing: 4, fontSize: 12, height: 6, zIndex: 2 }),
-        logo({ x: 88, y: 6, text: BRAND, color: ink, fontFamily: '"Reem Kufi", sans-serif', fontSize: 18, zIndex: 2 }),
+        logo({ x: 88, y: 6, text: BRAND, color: ink, fontFamily: 'OYMandisa', fontSize: 18, zIndex: 2 }),
         paragraph({ x: 88, y: 18, width: 76, height: 6, role: 'heading', text: '*النُّورُ*:', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 40, textAlign: 'right', fontWeight: 700, zIndex: 3 }),
         paragraph({ x: 88, y: 26, width: 76, height: 12, role: 'body', text: 'ضِيَاءٌ يَتَجَلَّى فِي القُلُوبِ قَبْلَ أَنْ يَتَجَلَّى فِي العُيُونِ.', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 32, textAlign: 'right', lineHeight: 1.8, zIndex: 3 }),
         paragraph({ x: 88, y: 42, width: 76, height: 6, text: '*فِي وَصْفِهِ:*', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 28, textAlign: 'right', fontWeight: 700, zIndex: 3 }),
@@ -152,7 +152,7 @@ const RAW_PRESETS: StylePreset[] = [
       const maroon = '#7B1E1E';
       return [
         label({ x: 12, y: 6, role: 'topic-label', text: 'WISDOM\nOF DAWN', color: maroon, textAlign: 'left', letterSpacing: 4, fontSize: 12, height: 6, zIndex: 2 }),
-        logo({ x: 88, y: 6, text: BRAND, color: maroon, fontFamily: '"Reem Kufi", sans-serif', fontSize: 18, zIndex: 2 }),
+        logo({ x: 88, y: 6, text: BRAND, color: maroon, fontFamily: 'OYMandisa', fontSize: 18, zIndex: 2 }),
         headline({ x: 50, y: 36, width: 86, role: 'quote', text: 'الصَّبَاحُ', color: maroon, fontFamily: '"Aref Ruqaa", serif', fontSize: 140, fontWeight: 700, lineHeight: 1.2, zIndex: 3 }),
         paragraph({ x: 50, y: 52, width: 76, height: 16, role: 'body', text: 'إِذَا أَقْبَلَ الصَّبَاحُ بَعْدَ لَيْلٍ طَوِيلٍ، عَادَتِ الرُّوحُ إِلَى أُنْسِهَا، وَاطْمَأَنَّ القَلْبُ إِلَى سَكِينَتِهِ.', color: maroon, fontFamily: '"Markazi Text", serif', fontSize: 34, textAlign: 'center', lineHeight: 1.9, zIndex: 3 }),
         rule({ x: 50, y: 72, width: 50, height: 0.3, color: maroon, thickness: 1, zIndex: 2 }),
@@ -230,7 +230,7 @@ const RAW_PRESETS: StylePreset[] = [
       const ink = '#2A1E1A';
       return [
         label({ x: 12, y: 6, text: 'EXPLAINER\n02', color: ink, textAlign: 'left', letterSpacing: 4, fontSize: 12, height: 6, zIndex: 2 }),
-        logo({ x: 88, y: 6, text: BRAND, color: ink, fontFamily: '"Reem Kufi", sans-serif', fontSize: 18, zIndex: 2 }),
+        logo({ x: 88, y: 6, text: BRAND, color: ink, fontFamily: 'OYMandisa', fontSize: 18, zIndex: 2 }),
         headline({ x: 50, y: 18, width: 86, role: 'heading', text: 'فِي مَعْنَى الصَّبَاحِ', color: ink, fontFamily: '"Aref Ruqaa", serif', fontSize: 72, fontWeight: 700, lineHeight: 1.2, zIndex: 3 }),
         paragraph({ x: 12, y: 30, width: 76, height: 22, role: 'body', text: 'الصَّبَاحُ فِي لُغَةِ العَرَبِ **أَوَّلُ** النَّهَارِ، وَفِيهِ مِنْ ==الاسْتِبْشَارِ== مَا فِيهِ مِنْ *الرَّجَاءِ*. قَالَ [[الشُّعَرَاءُ]] فِيهِ أَبْيَاتًا كَثِيرَةً.', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 32, textAlign: 'justify', lineHeight: 1.9, zIndex: 3 }),
         // side-by-side diwan bayt: sadr right, ajuz left, both on one line
@@ -258,7 +258,7 @@ const RAW_PRESETS: StylePreset[] = [
       const muted = '#7A8AA0';
       return [
         rule({ x: 50, y: 7, width: 70, height: 0.2, color: muted, thickness: 1, zIndex: 1 }),
-        logo({ x: 88, y: 6, text: BRAND, color: navy, fontFamily: '"Reem Kufi", sans-serif', fontSize: 18, zIndex: 2 }),
+        logo({ x: 88, y: 6, text: BRAND, color: navy, fontFamily: 'OYMandisa', fontSize: 18, zIndex: 2 }),
         headline({ x: 50, y: 48, width: 80, height: 52, text: 'النُّورُ\nيُشْرِقُ\nفِي\nالظُّلُمَاتِ', color: navy, fontFamily: '"Aref Ruqaa", serif', fontSize: 110, fontWeight: 700, lineHeight: 1.25, zIndex: 3 }),
         paragraph({ x: 50, y: 80, width: 40, height: 4, text: '— تَوْقِيعٌ', color: navy, fontFamily: '"thmanyah serif display", serif', fontSize: 22, textAlign: 'center', zIndex: 3 }),
         rule({ x: 50, y: 90, width: 70, height: 0.2, color: muted, thickness: 1, zIndex: 1 }),
@@ -314,7 +314,7 @@ const RAW_PRESETS: StylePreset[] = [
         // image slot in bottom third with fade mask
         imageSlot({ x: 50, y: 78, width: 100, height: 44, src: '', fit: 'cover', objectPosition: 'center', fadeMask: true, zIndex: 2 }),
         footer({ x: 14, y: 96, text: '© QABAS', color: ink, textAlign: 'left', letterSpacing: 3, zIndex: 4 }),
-        logo({ x: 88, y: 96, text: BRAND, color: ink, fontFamily: '"Reem Kufi", sans-serif', fontSize: 16, textAlign: 'right', zIndex: 4 }),
+        logo({ x: 88, y: 96, text: BRAND, color: ink, fontFamily: 'OYMandisa', fontSize: 16, textAlign: 'right', zIndex: 4 }),
       ];
     },
   },
@@ -425,7 +425,7 @@ const RAW_PRESETS: StylePreset[] = [
         label({ x: 14, y: 8, text: 'CINEMATIC · 04', color: gold, textAlign: 'left', letterSpacing: 4, fontSize: 11, zIndex: 4 }),
         label({ x: 86, y: 8, text: 'DIWAN', color: white, textAlign: 'right', letterSpacing: 4, fontSize: 11, zIndex: 4 }),
         paragraph({ x: 50, y: 36, width: 60, height: 6, text: '· الشَّاعِر: قَبَس\n· المَصْدَر: الدِّيوَان', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 22, textAlign: 'center', lineHeight: 1.8, zIndex: 4 }),
-        logo({ x: 14, y: 94, text: BRAND, color: white, fontFamily: '"Reem Kufi", sans-serif', fontSize: 18, textAlign: 'left', zIndex: 4 }),
+        logo({ x: 14, y: 94, text: BRAND, color: white, fontFamily: 'OYMandisa', fontSize: 18, textAlign: 'left', zIndex: 4 }),
       ];
     },
   },
@@ -455,7 +455,7 @@ const RAW_PRESETS: StylePreset[] = [
         imageSlot({ x: 78, y: 60, width: 18, height: 18, src: '', fit: 'cover', objectPosition: 'center', fadeMask: false, borderRadius: 50, zIndex: 2 }),
         paragraph({ x: 78, y: 71, width: 20, height: 3, text: 'الحَكِيمُ', color: muted, fontFamily: '"thmanyah serif display", serif', fontSize: 20, textAlign: 'center', zIndex: 3 }),
         paragraph({ x: 76, y: 80, width: 44, height: 12, text: 'الصَّمْتُ حِينَ يَحِنُّ القَلْبُ، وَالكَلِمَةُ حِينَ يَبْحَثُ عَنْ أُنْسٍ.', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 28, textAlign: 'right', lineHeight: 1.7, zIndex: 3 }),
-        logo({ x: 50, y: 95, text: BRAND, color: white, fontFamily: '"Reem Kufi", sans-serif', fontSize: 16, zIndex: 2 }),
+        logo({ x: 50, y: 95, text: BRAND, color: white, fontFamily: 'OYMandisa', fontSize: 16, zIndex: 2 }),
       ];
     },
   },
@@ -725,7 +725,7 @@ const RAW_PRESETS: StylePreset[] = [
       const gold = '#D4AF73';
       return [
         // Top watermark brand
-        logo({ x: 86, y: 6, text: BRAND, color: '#FFFFFF', fontFamily: '"thmanyah serif display", serif', fontSize: 26, zIndex: 2 }),
+        logo({ x: 86, y: 6, text: BRAND, color: '#FFFFFF', fontFamily: 'OYMandisa', fontSize: 26, zIndex: 2 }),
         // Top series pill
         paragraph({
           x: 20, y: 6, width: 34, height: 3.5,
@@ -779,7 +779,7 @@ const RAW_PRESETS: StylePreset[] = [
         // Gold separating line
         rule({ x: 50, y: 82, width: 100, height: 0.3, color: gold, thickness: 1.5, zIndex: 2 }),
         // Top brand logo
-        logo({ x: 88, y: 6, text: BRAND, color: terracotta, fontFamily: '"thmanyah serif display", serif', fontSize: 26, zIndex: 3 }),
+        logo({ x: 88, y: 6, text: BRAND, color: terracotta, fontFamily: 'OYMandisa', fontSize: 26, zIndex: 3 }),
         // Top series badge
         paragraph({
           x: 24, y: 6, width: 44, height: 3.5,
@@ -1045,7 +1045,7 @@ const RAW_PRESETS: StylePreset[] = [
           halo: true, haloColor: '#BAE6FD', haloSize: 160,
         }),
         // Top right publisher logo mark
-        logo({ x: 78, y: 14, text: 'قَـبَـس', color: teal, fontFamily: '"thmanyah serif display", serif', fontSize: 18, zIndex: 3 }),
+        logo({ x: 78, y: 14, text: 'قَـبَـس', color: teal, fontFamily: 'OYMandisa', fontSize: 18, zIndex: 3 }),
         // Opening clause in teal
         paragraph({
           x: 50, y: 44, width: 74, height: 4,
@@ -1204,7 +1204,7 @@ const RAW_PRESETS: StylePreset[] = [
         paragraph({ x: 50, y: 50, width: 90.37, height: 92.3, role: 'frame', text: '', boxed: true, boxBg: 'transparent', boxBorder: `1px solid ${frame}`, boxRadius: 0, zIndex: 1 }),
         ...ticks,
         label({ x: 7.41, y: 7.05, width: 50, height: 2.2, role: 'counter-label', text: '[ 01 / 05 ]\u00A0\u00A0•\u00A0\u00A0IBN AL-RUMI', color: muted, fontFamily: mono, fontSize: 19, letterSpacing: 0, fontWeight: 400, textAlign: 'left', opacity: 0.9, zIndex: 3 }),
-        logo({ x: 92.59, y: 7.0, width: 9, height: 3, role: 'brand', text: BRAND, color: gold, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 22, fontWeight: 700, letterSpacing: 0, textAlign: 'right', zIndex: 3 }),
+        logo({ x: 92.59, y: 7.0, width: 9, height: 3, role: 'brand', text: BRAND, color: gold, fontFamily: 'OYMandisa', fontSize: 22, fontWeight: 700, letterSpacing: 0, textAlign: 'right', zIndex: 3 }),
         label({ x: 85.4, y: 7.0, width: 10, height: 2.2, role: 'brand', text: 'QABAS', color: ink, fontFamily: '"DejaVu Sans", sans-serif', fontSize: 18, letterSpacing: 0.5, fontWeight: 400, textAlign: 'right', opacity: 0.9, zIndex: 3 }),
         rule({ x: 50, y: 9.19, width: 86.67, height: 0.3, color: subtle, thickness: 1, opacity: 0.63, zIndex: 2 }),
         verse({
@@ -1250,7 +1250,7 @@ const RAW_PRESETS: StylePreset[] = [
         paragraph({ x: 50, y: 50, width: 90.37, height: 92.3, role: 'frame', text: '', boxed: true, boxBg: 'transparent', boxBorder: `1px solid ${frame}`, boxRadius: 0, zIndex: 1 }),
         ...ticks,
         label({ x: 7.41, y: 7.05, width: 50, height: 2.2, role: 'counter-label', text: '[ 01 / 05 ]  •  IBN AL-RUMI', color: muted, fontFamily: mono, fontSize: 19, letterSpacing: 0, fontWeight: 400, textAlign: 'left', zIndex: 3 }),
-        logo({ x: 92.59, y: 7.0, width: 9, height: 3, role: 'brand', text: BRAND, color: red, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 22, fontWeight: 700, letterSpacing: 0, textAlign: 'right', zIndex: 3 }),
+        logo({ x: 92.59, y: 7.0, width: 9, height: 3, role: 'brand', text: BRAND, color: red, fontFamily: 'OYMandisa', fontSize: 22, fontWeight: 700, letterSpacing: 0, textAlign: 'right', zIndex: 3 }),
         label({ x: 84.1, y: 7.0, width: 12, height: 2.2, role: 'brand', text: 'QABAS  ◆', color: ink, fontFamily: '"DejaVu Sans", sans-serif', fontSize: 18, letterSpacing: 0.5, fontWeight: 400, textAlign: 'right', zIndex: 3 }),
         rule({ x: 50, y: 9.19, width: 86.67, height: 0.3, color: subtle, thickness: 1, zIndex: 2 }),
         verse({
