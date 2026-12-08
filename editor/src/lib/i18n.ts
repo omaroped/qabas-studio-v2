@@ -459,7 +459,7 @@ const AR: Record<string, string> = {
   'Upload font': 'رفع خط', 'Uploading font…': 'جارٍ رفع الخط…', 'Could not upload the font': 'تعذّر رفع الخط',
   'Choose a valid font file.': 'اختر ملف خط صالحًا.', 'Choose a valid TTF, OTF, WOFF or WOFF2 font.': 'اختر خطًا صالحًا بصيغة TTF أو OTF أو WOFF أو WOFF2.',
   'Font files must be 8 MB or smaller.': 'الحد الأقصى لحجم ملف الخط 8 ميغابايت.',
-  'path': 'مسار حر', 'Freehand path': 'مسار حر', 'Draw': 'رسم', 'Cancel drawing': 'إلغاء الرسم', 'Draw on the canvas': 'ارسم على اللوحة',
+  'path': 'مسار حر', 'Drawing': 'رسمة', 'Fill': 'التعبئة', 'Freehand path': 'مسار حر', 'Draw': 'رسم', 'Cancel drawing': 'إلغاء الرسم', 'Draw on the canvas': 'ارسم على اللوحة',
   'Your editable image is ready.': 'صورتك القابلة للتعديل جاهزة.',
   'Your {n} editable slides are ready.': 'جهزت {n} شرائح قابلة للتعديل.',
   'Your image is saved, but the quality check found a problem to fix before export.': 'حُفظت صورتك، لكن الفحص وجد مشكلة أصلحها قبل التصدير.',

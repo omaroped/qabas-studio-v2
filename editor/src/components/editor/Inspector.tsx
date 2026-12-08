@@ -1,5 +1,6 @@
 'use client';
 
+import { recolour } from '@/lib/editor/agent/draw';
 import { resolveToken, tokenOwner } from '@/lib/editor/colorTokens';
 
 import React, { useState } from 'react';
@@ -329,8 +330,10 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
         {isText && <TextEffectsSection element={element as TextElement} />}
 
         {element.type === 'image' && <ImageSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'path' && <Section title="Freehand path">
-          <Row label="Color"><ColorPicker {...gp(g)} value={element.color} onChange={(color) => g.update({ color })} swatches={paletteSwatches} /></Row>
+        {element.type === 'path' && <Section title={element.parts ? 'Drawing' : 'Freehand path'}>
+          <Row label="Color"><ColorPicker {...gp(g)} value={element.color} onChange={(color) => g.update(element.parts ? recolour(element, post.palette, { color }) : { color })} swatches={paletteSwatches} /></Row>
+          {element.parts?.some((p) => p.d.endsWith('Z')) && <Row label="Fill"><ColorPicker {...gp(g)} value={element.parts.find((p) => p.fill && p.fill !== element.color)?.fill ?? post.palette.paper}
+            onChange={(fill) => g.update(recolour(element, post.palette, { fill }))} swatches={paletteSwatches} /></Row>}
           <ScrubNumber {...gp(g)} label="Stroke width" value={element.thickness} min={1} max={100} step={1} suffix="px"
             onChange={(thickness) => g.update({ thickness })} />
         </Section>}

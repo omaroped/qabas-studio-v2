@@ -53,6 +53,9 @@ export function validateElements(elements: unknown[]): void {
     if (el.type === 'path' && (!Array.isArray(el.points) || el.points.length < 2 || el.points.length > MAX_PATH_POINTS ||
       el.points.some((p) => !Array.isArray(p) || p.length !== 2 || p.some((v) => !finite(v) || v < 0 || v > 100)) ||
       typeof el.color !== 'string' || !finite(el.thickness) || el.thickness <= 0 || el.thickness > 300)) throw new Error('Invalid freehand path.');
+    if (el.type === 'path' && el.parts !== undefined && (!Array.isArray(el.parts) || !el.parts.length || el.parts.length > 64 || el.parts.some((p) => !p || typeof p !== 'object' ||
+      typeof p.d !== 'string' || p.d.length > 20000 || !/^M[MLCQZ\d .-]*$/.test(p.d) || (p.fill !== undefined && typeof p.fill !== 'string') ||
+      (p.stroke !== undefined && typeof p.stroke !== 'string') || (p.thickness !== undefined && (!finite(p.thickness) || p.thickness < 0 || p.thickness > 300))))) throw new Error('Invalid drawing.');
     if (el.type === 'image' && typeof el.src !== 'string') throw new Error(`Element ${el.id}: invalid image source.`);
     if (el.type === 'dots' && (!Number.isInteger(el.count) || (el.count as number) < 0 || (el.count as number) > 100)) throw new Error('Dots count must be between 0 and 100.');
     if (el.colorToken !== undefined && (typeof el.colorToken !== 'string' || !validTokenName(el.colorToken) || typeof el.color !== 'string' || el.type === 'image')) throw new Error('Invalid element colour token.');

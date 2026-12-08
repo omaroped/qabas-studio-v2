@@ -1,6 +1,7 @@
 'use client';
 
 import { pathData } from '@/lib/editor/canvas/freehand';
+import { scalePath } from '@/lib/editor/agent/draw';
 import { photoClip } from '@/lib/editor/canvas/paint';
 import { PhotoImg } from '@/lib/editor/canvas/imageFilters';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -113,6 +114,11 @@ export const ElementContent: React.FC<Props> = ({ element, palette, canvasW, can
 
     case 'path': {
       const w = Math.max(1, canvasW * el.width / 100), h = Math.max(1, canvasH * el.height / 100);
+      if (el.parts?.length) return <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: 'block', overflow: 'visible' }}>
+        {el.parts.map((p, i) => { const t = (p.thickness ?? el.thickness) * fs; return (
+          <path key={i} d={scalePath(p.d, w / 100, h / 100)} fill={p.fill ?? 'none'} stroke={t > 0.02 * fs ? p.stroke ?? el.color : 'none'} strokeWidth={t}
+            strokeLinecap="round" strokeLinejoin="round" />); })}
+      </svg>;
       return <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: 'block', overflow: 'visible' }}>
         <path d={pathData(el.points.map(([x, y]) => [x * w / 100, y * h / 100]))} fill="none" stroke={el.color} strokeWidth={el.thickness * fs}
           strokeLinecap="round" strokeLinejoin="round" />

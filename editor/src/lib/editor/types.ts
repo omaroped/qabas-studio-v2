@@ -170,8 +170,11 @@ export interface SealElement extends BaseElement {
 }
 
 export type PathPoint = [number, number];
+/** One piece of a vector drawing: absolute M L C Q Z path data in a 0–100 box. */
+export interface PathPart { d: string; fill?: string; stroke?: string; thickness?: number }
 export interface PathElement extends BaseElement {
   type: 'path';
+  parts?: PathPart[]; // a vector drawing (from the assistant); when set, it is drawn instead of `points`
   points: PathPoint[]; // percentages within the element bounds
   color: string;
   thickness: number; // px at 1080 canvas

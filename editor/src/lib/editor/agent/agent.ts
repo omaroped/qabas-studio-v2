@@ -27,7 +27,8 @@ import { toast } from '@/hooks/use-toast';
 import { useAssistant } from './assistant';
 import { useTaste, sendFeedback, isFavorite, orderFavorites } from '../prefs/taste';
 import type { QuoteItem, ScholarInfo } from '../library/quotes';
-import { drawElements, type DrawArgs } from './draw';
+import { drawElement, recolour, type DrawArgs } from './draw';
+import type { PathElement } from '../types';
 
 interface QuotesReply { quotes?: QuoteItem[]; scholars?: ScholarInfo[] }
 
@@ -36,6 +37,8 @@ interface QuotesReply { quotes?: QuoteItem[]; scholars?: ScholarInfo[] }
 type Args = Record<string, unknown>;
 const S = () => useEditorStore.getState();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+let lastDrawing: string | null = null; // the drawing "make it bigger" refers to
 
 function target(a: Args): AnyElement {
   const post = S().currentPost();
@@ -66,6 +69,7 @@ function summary() {
           ...('color' in e ? { color: e.color, colorToken: e.colorToken } : {}), x: e.x, y: e.y, width: e.width, height: e.height, rotation: e.rotation,
           ...(t.baytLayout ? { baytLayout: t.baytLayout } : {}), ...(t.hideTashkeel ? { hideTashkeel: true } : {}), ...(e.hidden ? { hidden: true } : {}),
           ...(e.name ? { name: e.name } : {}), ...(e.locked ? { locked: true } : {}), z: e.zIndex,
+          ...(e.type === 'path' && e.parts ? { drawing: true, parts: e.parts.length, fills: [...new Set(e.parts.map((p) => p.fill).filter(Boolean))], thickness: e.thickness } : {}),
           ...Object.fromEntries((['tashkeelColor', 'tashkeelDistance', 'strokeWidth', 'strokeColor', 'shadow', 'shadowBlur', 'shadowX', 'shadowY', 'shadowColor', 'arc'] as const).filter((k) => t[k] !== undefined && t[k] !== false).map((k) => [k, t[k]])) };
       }),
     },
@@ -238,11 +242,45 @@ async function run(action: string, a: Args): Promise<unknown> {
     }
     case 'add_element': { const el = makeElement(a); validatePost({ ...s.currentPost()!, elements: [...s.currentPost()!.elements, el] }); s.addElement(el); return { id: el.id }; }
     case 'draw': {
-      const els = drawElements(s.currentPost()!, a as DrawArgs);
-      validatePost({ ...s.currentPost()!, elements: [...s.currentPost()!.elements, ...els] });
-      for (const el of els) S().addElement(el);
-      S().setSelection(els.map((e) => e.id), els[0].id);
-      return { ids: els.map((e) => e.id) };
+      const post = s.currentPost()!;
+      const el = drawElement(post, a as DrawArgs, a.near ? target(typeof a.near === 'string' ? { id: a.near } : a.near as Args) : null);
+      validatePost({ ...post, elements: [...post.elements, el] });
+      s.addElement(el); lastDrawing = el.id;
+      return { id: el.id, x: el.x, y: el.y, width: el.width, height: el.height };
+    }
+    case 'edit_drawing': {
+      const post = s.currentPost()!;
+      const isDrawing = (e?: AnyElement): e is PathElement => !!e && e.type === 'path' && !!(e as PathElement).parts;
+      const sel = s.selectedElement();
+      const old = a.id ? target(a) : isDrawing(sel ?? undefined) ? sel! : post.elements.find((e) => e.id === lastDrawing) ?? [...post.elements].reverse().find((e) => isDrawing(e));
+      if (!isDrawing(old ?? undefined)) throw new Error('No drawing to change. Draw one first, or give its id.');
+      const d = old as PathElement;
+      let next: PathElement = { ...d };
+      const num = (v: unknown, name: string) => { const n = Number(v); if (!Number.isFinite(n)) throw new Error(`${name} must be a number.`); return n; };
+      // a new picture in the same place and size
+      if (a.shape || a.svg || a.parts) {
+        const made = drawElement(post, { color: d.color, thickness: d.thickness, ...(a as DrawArgs), x: d.x, y: d.y, width: d.width, height: undefined, place: undefined, anchor: undefined }, null);
+        next = { ...made, id: d.id, zIndex: d.zIndex, rotation: d.rotation, opacity: d.opacity, name: a.name || a.shape ? made.name : d.name };
+      } else if (a.color !== undefined || a.fill !== undefined) next = { ...next, ...recolour(d, post.palette, { color: a.color as string, fill: a.fill as string }) };
+      if (a.scale !== undefined) { const k = num(a.scale, 'scale'); if (k <= 0 || k > 20) throw new Error('scale is a factor such as 1.5 (bigger) or 0.7 (smaller).'); next.width = d.width * k; next.height = d.height * k; }
+      if (a.thickness !== undefined) { next.thickness = Math.max(0.01, Math.min(120, num(a.thickness, 'thickness'))); if (next.parts) next.parts = next.parts.map(({ thickness: _own, ...p }) => p); }
+      if (a.rotation !== undefined) next.rotation = num(a.rotation, 'rotation');
+      if (a.opacity !== undefined) next.opacity = Math.max(0, Math.min(1, num(a.opacity, 'opacity')));
+      if (a.near || a.anchor) {
+        // move it next to something (or to a named spot) at its current size
+        const spot = drawElement(post, { shape: 'square', width: next.width, height: next.height, place: a.place as DrawArgs['place'], gap: a.gap as number, anchor: a.anchor as string }, a.near ? target(typeof a.near === 'string' ? { id: a.near } : a.near as Args) : null);
+        next.x = spot.x; next.y = spot.y;
+        if (a.place === 'around') { next.width = spot.width; next.height = spot.height; }
+        if (a.place === 'around' || a.place === 'behind') next.zIndex = spot.zIndex;
+      }
+      if (a.x !== undefined) next.x = num(a.x, 'x');
+      if (a.y !== undefined) next.y = num(a.y, 'y');
+      if (a.dx !== undefined) next.x += num(a.dx, 'dx');
+      if (a.dy !== undefined) next.y += num(a.dy, 'dy');
+      validatePost({ ...post, elements: post.elements.map((e) => (e.id === d.id ? next : e)) });
+      const { id: _id, type: _type, ...patch } = next;
+      s.updateElement(d.id, patch); s.selectElement(d.id); lastDrawing = d.id;
+      return { id: d.id, x: next.x, y: next.y, width: next.width, height: next.height };
     }
     case 'remove_element': { const el = target(a); s.removeElement(el.id); return { id: el.id }; }
     case 'select_element': { if (a.id === null) { s.selectElement(null); return {}; } const el = target(a); s.selectElement(el.id); return { id: el.id }; }
