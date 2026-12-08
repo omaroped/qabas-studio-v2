@@ -27,6 +27,7 @@ import { toast } from '@/hooks/use-toast';
 import { useAssistant } from './assistant';
 import { useTaste, sendFeedback, isFavorite, orderFavorites } from '../prefs/taste';
 import type { QuoteItem, ScholarInfo } from '../library/quotes';
+import { drawElements, type DrawArgs } from './draw';
 
 interface QuotesReply { quotes?: QuoteItem[]; scholars?: ScholarInfo[] }
 
@@ -236,6 +237,13 @@ async function run(action: string, a: Args): Promise<unknown> {
       return { id: el.id, text: (S().currentPost()!.elements.find((e) => e.id === el.id) as TextElement).text };
     }
     case 'add_element': { const el = makeElement(a); validatePost({ ...s.currentPost()!, elements: [...s.currentPost()!.elements, el] }); s.addElement(el); return { id: el.id }; }
+    case 'draw': {
+      const els = drawElements(s.currentPost()!, a as DrawArgs);
+      validatePost({ ...s.currentPost()!, elements: [...s.currentPost()!.elements, ...els] });
+      for (const el of els) S().addElement(el);
+      S().setSelection(els.map((e) => e.id), els[0].id);
+      return { ids: els.map((e) => e.id) };
+    }
     case 'remove_element': { const el = target(a); s.removeElement(el.id); return { id: el.id }; }
     case 'select_element': { if (a.id === null) { s.selectElement(null); return {}; } const el = target(a); s.selectElement(el.id); return { id: el.id }; }
     case 'select_elements': {

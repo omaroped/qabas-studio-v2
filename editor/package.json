@@ -19,6 +19,7 @@
     "test:versions": "node scripts/tests/versions.mjs",
     "test:find-replace": "node scripts/tests/find-replace.mjs",
     "test:flip": "node scripts/tests/flip.mjs",
+    "test:draw": "node scripts/tests/draw.mjs",
     "test:paste-measure": "node scripts/tests/paste-measure.mjs",
     "test:all-formats": "node scripts/tests/all-formats.mjs",
     "test:template-fields": "node scripts/tests/template-fields.mjs",

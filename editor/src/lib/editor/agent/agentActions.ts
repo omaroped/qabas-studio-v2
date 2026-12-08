@@ -30,6 +30,7 @@ export const AGENT_ACTIONS: Record<string, string> = {
   generate_image: '{ prompt, target?, aspect? } — MAKE a new picture with the Antigravity CLI (about a minute; uses Omar\'s Antigravity credits; only on his computer). prompt = what it shows, in English; never ask for words in it. target = "background" (default: a full-canvas photo behind everything) or the id of an image element to fill. aspect = square | portrait | story | landscape (default: from the post format). Saved in data/generated (also in the photo library). Then check contrast with layout_report. If it fails (e.g. the free picture quota is used up), do not design without a photo: list_photos and use_photo the one that fits.',
   list_photos: '{ search?, category?, limit? } — the photo library (templates, photos Omar sent from Telegram, pictures made by generate_image): id, label, category, from (sent by Omar | generated | library), url. search = words in the label or file name.',
   use_photo: '{ id | url, target? } — put a library photo in the open post: target = "background" (default: full-canvas, behind everything) or the id of an image element to fill. Use it when Omar sends a photo, or when generate_image cannot make a picture (pick the photo that fits the text).',
+  draw: '{ shape | svg | strokes, x?, y?, width?, height?, color?, thickness? } — DRAW lines on the post (a logo, a shape, a face, an icon, any picture). shape = circle | square | triangle | diamond | star | star8 | hexagon | heart | line | arrow | face. svg = SVG path data (M L H V Q C Z) drawn in a 0–100 box, for anything else; several subpaths = several strokes. strokes = [[[x,y],…],…] in the same box. x, y = centre on the canvas (%, default 50), width = box width (% of canvas width, default 40), height defaults to a square box. color default = palette ink; thickness = line px at 1080 (default 6). Lines only, no fill. Each stroke becomes a movable element.',
   remove_element: '{ id | type+index }',
   select_element: '{ id | type+index } — or null to deselect.',
   select_elements: '{ ids: [...] } — select several elements (the first is the main one).',
@@ -77,7 +78,7 @@ export const AGENT_ACTIONS: Record<string, string> = {
 export const ROLLBACK_SAFE = new Set([
   'brief', 'state', 'catalog', 'list_photos', 'list_components', 'content_list', 'content_caption', 'layout_report', 'qa',
   'list_comments', 'list_quotes', 'turath_search', 'new_post', 'select_post', 'set_format', 'apply_style', 'set_post_look',
-  'set_texture', 'set_palette', 'update_element', 'set_text', 'mark_text', 'add_element', 'remove_element', 'select_element',
+  'set_texture', 'set_palette', 'update_element', 'set_text', 'mark_text', 'add_element', 'draw', 'remove_element', 'select_element',
   'select_elements', 'align', 'distribute', 'copy_style', 'paste_style', 'reorder_layer', 'insert_component', 'set_tashkeel',
   'apply_type_scale', 'use_photo', 'use_quote', 'use_turath_verse', 'make_carousel', 'make_post', 'make_series', 'add_slide',
   'move_slide', 'remove_slide',
