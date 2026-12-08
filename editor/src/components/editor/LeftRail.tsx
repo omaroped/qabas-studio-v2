@@ -7,7 +7,7 @@ import { useT } from '@/lib/i18n';
 import { useAssistant } from '@/lib/editor/agent/assistant';
 import { AssistantButton } from './AssistantButton';
 import { HOSTED } from '@/lib/hosted/mode';
-import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History, Table2, MessageSquare, Component, MoreHorizontal } from 'lucide-react';
+import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History, Table2, MessageSquare, Component, MoreHorizontal, Image as ImageIcon } from 'lucide-react';
 import { TopMenu } from './TopMenu';
 
 type RailItem = { id: LeftDock; icon: React.ComponentType<{ className?: string }>; label: string; short?: string };
@@ -19,6 +19,7 @@ const MAIN_GROUPS: RailItem[][] = [
     { id: 'posts', icon: FileText, label: 'Posts' },
     { id: 'styles', icon: LayoutTemplate, label: 'Layouts' },
     { id: 'presets', icon: Palette, label: 'Colours, fonts & logo', short: 'Colours' },
+    { id: 'photos', icon: ImageIcon, label: 'Photos' },
   ],
   [
     { id: 'content', icon: BookOpen, label: 'Content', short: 'Texts' },

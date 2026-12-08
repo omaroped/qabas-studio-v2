@@ -27,7 +27,7 @@ import { applyTypeScale } from './text/typeScale';
 import { flipElements, setOpacity } from './canvas/flip';
 import { makeStack, unstack, dropEmptyStacks, autoStackIds, stackMates, anchorFor, stackColumn, type StackMoves } from './canvas/stack';
 
-export type LeftDock = 'posts' | 'styles' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions' | 'template' | 'comments' | 'components';
+export type LeftDock = 'posts' | 'styles' | 'photos' | 'content' | 'quotes' | 'turath' | 'presets' | 'render' | 'layers' | 'versions' | 'template' | 'comments' | 'components';
 export type ZoomMode = 'fit' | '50' | '100';
 
 interface EditorState {

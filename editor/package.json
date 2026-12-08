@@ -21,6 +21,7 @@
     "test:flip": "node scripts/tests/flip.mjs",
     "test:draw": "node scripts/tests/draw.mjs",
     "test:welcome": "node scripts/tests/welcome.mjs",
+    "test:photos": "node scripts/tests/photos.mjs",
     "test:paste-measure": "node scripts/tests/paste-measure.mjs",
     "test:all-formats": "node scripts/tests/all-formats.mjs",
     "test:template-fields": "node scripts/tests/template-fields.mjs",

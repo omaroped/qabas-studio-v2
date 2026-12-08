@@ -28,6 +28,15 @@
       "port": 8797
     },
     {
+      "name": "photos-test-studio",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "ulimit -n $(ulimit -Hn); cd editor && PEXELS_API_KEY=qabas-fake-pexels-key PEXELS_API_BASE=http://127.0.0.1:8793 exec node node_modules/next/dist/bin/next dev -H 127.0.0.1 -p 8794"
+      ],
+      "port": 8794
+    },
+    {
       "name": "medium-test-studio",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
