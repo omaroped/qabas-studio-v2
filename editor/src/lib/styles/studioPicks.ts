@@ -31,6 +31,75 @@ const star8 = (cx: number, cy: number, r: number) => {
 };
 
 export const STUDIO_PICKS: StylePreset[] = [
+  // A film poster: the colonnade fills the page, one giant gold word glows in the sky of the first arch, the bayt sits on the dark floor.
+  {
+    id: 'colonnade-poster',
+    name: 'Colonnade Poster',
+    refId: 'SP7',
+    description: 'A full-page night colonnade like a film poster: one giant glowing gold word in the sky of the first arch, the floor fading into deep navy under the bayt.',
+    defaultFormat: 'feed',
+    keepsOwnLook: true,
+    autoStack: false,
+    defaultTextureId: 'fine-dark-grain',
+    palette: { paper: '#081022', ink: '#F5EBD7', accent: '#F0C46A', muted: '#9AA6C0' },
+    buildElements: () => [
+      imageSlot({ x: 50, y: 50, width: 100, height: 100, role: 'background', src: PH('arches'), fit: 'cover', fadeMask: false, brightness: 88, contrast: 108, zIndex: 0 }),
+      paragraph({ x: 50, y: 50, width: 100, height: 100, role: 'frame', text: '', boxed: true, boxRadius: 0,
+        boxBg: 'linear-gradient(to bottom, #08102299 0%, #08102200 22%, #08102200 40%, #081022D9 58%, #081022 76%)', zIndex: 1 }),
+      logo({ x: 50, y: 96, width: 20, height: 3, role: 'brand', text: BRAND, color: '#F0C46A', fontFamily: LOGO, fontSize: 28, zIndex: 3 }),
+      headline({ x: 50, y: 59, width: 100, height: 28, role: 'ornament', name: 'Big word', text: 'الصَّبْر', hideTashkeel: true, color: '#F6D27E', fontFamily: SWASH, fontSize: 340, fontWeight: 700, lineHeight: 1.2,
+        shadowBlur: 60, shadowX: 0, shadowY: 0, shadowColor: '#F0B44ACC', zIndex: 3 }),
+      verse({ x: 50, y: 80, width: 88, height: 14, role: 'quote', text: 'وَلا تَجْزَعْ لِحادِثَةِ اللَّيالي\nفَما لِحَوادِثِ الدُّنْيا بَقاءُ', color: '#F5EBD7',
+        tashkeelColor: '#F0C46A', fontFamily: NASKH, fontSize: 80, lineHeight: 1.7, shadow: true, zIndex: 3 }),
+      paragraph({ x: 50, y: 90.5, width: 40, height: 3, role: 'poet', text: 'الإمامُ الشّافِعيّ', color: '#9AA6C0', fontFamily: SANS, fontSize: 30, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+    ],
+  },
+
+  // Pure type: one word repeated down the page as fading outlines, like a ripple, landing in solid colour.
+  {
+    id: 'word-echo',
+    name: 'Word Echo',
+    refId: 'SP8',
+    description: 'No photo: one word repeated down a deep oxblood page as fading gold outlines, like a ripple, landing as a solid word, with the bayt under it.',
+    defaultFormat: 'feed',
+    keepsOwnLook: true,
+    autoStack: false,
+    defaultTextureId: 'fine-dark-grain',
+    palette: { paper: '#3A0F14', ink: '#F7E6CF', accent: '#E8B65C', muted: '#C08F86' },
+    buildElements: () => [
+      ...[14, 27, 40].map((y, i) => headline({ x: 50, y, width: 100, height: 26, role: 'ornament', name: `Echo ${i + 1}`, text: 'صَبْر', hideTashkeel: true,
+        color: '#E8B65C00', strokeWidth: 2.5, strokeColor: '#E8B65C', opacity: [0.16, 0.34, 0.6][i], fontFamily: MILAN, fontSize: 520, fontWeight: 900, lineHeight: 1, zIndex: 1 + i })),
+      headline({ x: 50, y: 53, width: 100, height: 26, role: 'ornament', name: 'Big word', text: 'صَبْر', hideTashkeel: true, color: '#F3C771', fontFamily: MILAN, fontSize: 520, fontWeight: 900, lineHeight: 1,
+        shadowBlur: 40, shadowX: 0, shadowY: 0, shadowColor: '#E8B65C55', zIndex: 5 }),
+      verse({ x: 50, y: 77, width: 86, height: 12, role: 'quote', text: 'صَبَرْتُ وَمَنْ يَصْبِرْ يَجِدْ غِبَّ صَبْرِهِ\nأَلَذَّ وَأَحْلى مِنْ جَنى النَّحْلِ في الفَمِ', color: '#F7E6CF',
+        tashkeelColor: '#E8B65C', fontFamily: NASKH, fontSize: 64, lineHeight: 1.7, zIndex: 5 }),
+      paragraph({ x: 50, y: 87, width: 40, height: 3, role: 'poet', text: 'المَثَلُ العَرَبيّ', color: '#C08F86', fontFamily: SANS, fontSize: 30, textAlign: 'center', lineHeight: 1.3, zIndex: 5 }),
+      logo({ x: 50, y: 94, width: 20, height: 3, role: 'brand', text: BRAND, color: '#E8B65C', fontFamily: LOGO, fontSize: 26, zIndex: 5 }),
+    ],
+  },
+
+  // A magazine cover cut in two: the dunes above a straight horizon, a solid night block below, the word sitting right on the seam.
+  {
+    id: 'horizon-seam',
+    name: 'Horizon Seam',
+    refId: 'SP9',
+    description: 'A magazine page cut in two: blue-hour dunes above a straight line, a solid night block below, one apricot word sitting right on the seam, the bayt in the block.',
+    defaultFormat: 'feed',
+    keepsOwnLook: true,
+    autoStack: false,
+    defaultTextureId: 'fine-dark-grain',
+    palette: { paper: '#141530', ink: '#F7E2C6', accent: '#F3A86B', muted: '#9C98C2' },
+    buildElements: () => [
+      imageSlot({ x: 50, y: 30, width: 100, height: 60, role: 'background', src: PH('dunes'), fit: 'cover', objectPosition: 'bottom', fadeMask: false, saturation: 110, zIndex: 0 }),
+      logo({ x: 50, y: 5.5, width: 20, height: 3, role: 'brand', text: BRAND, color: '#F7E2C6', fontFamily: LOGO, fontSize: 30, zIndex: 3 }),
+      headline({ x: 50, y: 56, width: 100, height: 34, role: 'ornament', name: 'Big word', text: 'رِحْلَة', hideTashkeel: true, color: '#F3A86B', fontFamily: SERIF, fontSize: 470, fontWeight: 900, lineHeight: 1,
+        shadowBlur: 50, shadowX: 0, shadowY: 0, shadowColor: '#141530AA', zIndex: 3 }),
+      verse({ x: 50, y: 82.5, width: 86, height: 12, role: 'quote', text: 'سافِرْ تَجِدْ عِوَضًا عَمَّنْ تُفارِقُهُ\nوَانْصَبْ فَإِنَّ لَذيذَ العَيْشِ في النَّصَبِ', color: '#F7E2C6',
+        tashkeelColor: '#F3A86B', fontFamily: NASKH, fontSize: 62, lineHeight: 1.7, zIndex: 3 }),
+      paragraph({ x: 50, y: 93, width: 40, height: 3, role: 'poet', text: 'الإمامُ الشّافِعيّ', color: '#9C98C2', fontFamily: SANS, fontSize: 30, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+    ],
+  },
+
   // Zellige in a mihrab window with a gold halo, the bayt under it with its tashkeel in gold.
   {
     id: 'zellige-mihrab',
@@ -173,6 +242,9 @@ export const STUDIO_PICKS: StylePreset[] = [
 ];
 
 export const STUDIO_PICKS_AR: Record<string, { name: string; description: string }> = {
+  'colonnade-poster': { name: 'ملصق الرواق', description: 'رواق ليلي يملأ الصفحة كملصق فيلم: كلمة ذهبية ضخمة متوهّجة في سماء القوس الأول، والأرض تذوب في كحلي عميق تحت البيت.' },
+  'word-echo': { name: 'صدى الكلمة', description: 'بلا صورة: كلمة واحدة تتكرر نزولًا بحدود ذهبية تخفت كالتموّج، ثم تستقر كلمة مصمتة والبيت تحتها.' },
+  'horizon-seam': { name: 'خط الأفق', description: 'صفحة مجلة مقسومة: الكثبان فوق خط مستقيم، وكتلة ليلية مصمتة تحته، وكلمة مشمشية تجلس على خط القطع تمامًا.' },
   'zellige-mihrab': { name: 'محراب الزليج', description: 'ليل فيروزي، صورة زليج داخل نافذة محراب بهالة ذهبية خلفها، نجمتان ذهبيتان، والبيت بخط نسخ عاجي وتشكيله بالذهبي.' },
   'dune-duotone': { name: 'كثبان بلونين', description: 'صورة كثبان بلونين بنفسجي ومشمشي، كلمة ضخمة مفرّغة بحدودها فقط، وسطر صغير منحنٍ فوقها.' },
   'pomegranate-page': { name: 'صفحة الرمان', description: 'غصن رمان مرسوم على ورق قطني، إطار قرمزي مزدوج مرسوم بنجوم في الزوايا، عنوان بالرقعة وجملة تحت قلم التظليل الأصفر.' },
