@@ -11,6 +11,7 @@ import { useEditorStore } from '@/lib/editor/store';
 import { STYLE_PRESETS, styleById } from '@/lib/styles/presets';
 import { PROFILE_PRESETS, presetById } from '@/lib/styles/profilePresets';
 import { withLook } from '@/lib/styles/look';
+import { useGallery } from '@/lib/editor/ui/firstRun';
 import { useT, useLang, plural } from '@/lib/i18n';
 import { STYLE_AR } from '@/lib/styles/presets';
 import { FORMAT_DIMENSIONS, Post, PostFormat } from '@/lib/editor/types';
@@ -144,13 +145,13 @@ const STYLE_TAGS: Record<string, string[]> = {
   question: ['reflection-question'],
   carousel: ['carousel-cover'],
 };
-const STYLE_CHIPS: { id: string; label: string }[] = [
+export const STYLE_CHIPS: { id: string; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'poetry', label: 'Poetry' }, { id: 'quote', label: 'Quote' }, { id: 'word', label: 'Word' },
   { id: 'question', label: 'Question' }, { id: 'photo', label: 'With photo' }, { id: 'dark', label: 'Dark' },
   { id: 'carousel', label: 'Carousel' }, { id: 'avatar', label: 'Profile picture' },
 ];
 const lum = (hex: string) => { const n = parseInt(hex.replace('#', '').slice(0, 6), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255; };
-const styleHas = (s: (typeof STYLE_PRESETS)[number], chip: string): boolean => {
+export const styleHas = (s: (typeof STYLE_PRESETS)[number], chip: string): boolean => {
   if (chip === 'all') return true;
   if (chip === 'avatar') return s.defaultFormat === 'avatar';
   if (chip === 'dark') return lum(s.palette.paper) < 0.35;
@@ -159,7 +160,7 @@ const styleHas = (s: (typeof STYLE_PRESETS)[number], chip: string): boolean => {
 };
 
 /** A style's preview: your current post's words in that layout (or the style's sample). */
-function stylePreview(styleId: string, current: Post | null, mine: boolean): Post {
+export function stylePreview(styleId: string, current: Post | null, mine: boolean): Post {
   const style = styleById(styleId);
   const fmt = style.defaultFormat === 'avatar' ? 'avatar' : current?.format && current.format !== 'avatar' ? current.format : style.defaultFormat;
   const base = makePost(style.id, style.palette, style.buildElements(fmt), fmt, style.defaultTextureId);
@@ -187,8 +188,12 @@ export const StylesPanel: React.FC = () => {
   return (
     <div className="h-full flex flex-col">
       <PanelHeader title={t('Layouts')} subtitle={t('How this post is arranged ({n})', { n: shown.length })}
-        action={<button data-testid="styles-mine" onClick={() => setMine((m) => !m)} title={t('Show my text in the previews')}
-          className={`h-7 px-2 rounded-md border text-[11px] ${mine ? 'bg-[var(--qabas-ink)] text-white border-[var(--qabas-ink)]' : 'border-[var(--studio-border)]'}`}>{mine ? t('My text') : t('Sample')}</button>} />
+        action={<span className="flex items-center gap-1 shrink-0">
+          <button data-testid="styles-gallery" onClick={() => useGallery.getState().setOpen(true)} title={t('See every layout large')}
+            className="h-7 px-2 rounded-md border border-[var(--studio-mint-ink)] bg-[var(--studio-mint-wash)] text-[var(--studio-mint-ink)] text-[11px] font-semibold">{t('Gallery')}</button>
+          <button data-testid="styles-mine" onClick={() => setMine((m) => !m)} title={t('Show my text in the previews')}
+            className={`h-7 px-2 rounded-md border text-[11px] ${mine ? 'bg-[var(--qabas-ink)] text-white border-[var(--qabas-ink)]' : 'border-[var(--studio-border)]'}`}>{mine ? t('My text') : t('Sample')}</button>
+        </span>} />
       <div className="px-3 pt-2.5 pb-2 space-y-2 border-b border-[var(--studio-border)]">
         <Input data-testid="styles-search" placeholder={t('Search layouts…')} value={q} onChange={(e) => setQ(e.target.value)} className="h-7 text-xs" />
         <div className="flex flex-wrap gap-1">
@@ -205,9 +210,9 @@ export const StylesPanel: React.FC = () => {
             const active = currentStyleId === s.id;
             return (
               <button key={s.id} data-testid={`style-card-${s.id}`} onClick={() => applyStyle(s.id)} title={ar ? STYLE_AR[s.id]?.description ?? s.description : s.description}
-                className={`group rounded-lg border overflow-hidden bg-white text-start transition-shadow hover:shadow-md ${active ? 'border-black ring-2 ring-black/80' : 'border-[var(--studio-border)]'}`}>
-                <div className="bg-[var(--studio-canvas-bg)] flex items-center justify-center overflow-hidden">
-                  <LazyStaticCanvas post={previews.get(s.id)!} width={124} />
+                className={`group rounded-lg border overflow-hidden bg-white text-start transition-shadow hover:shadow-md ${active ? 'border-[var(--studio-mint-ink)] ring-2 ring-[var(--studio-mint-ink)]' : 'border-[var(--studio-border)]'}`}>
+                <div className="bg-[var(--studio-canvas-bg)] flex items-center justify-center overflow-hidden p-1.5">
+                  <div className="overflow-hidden rounded-[3px] shadow-[0_6px_14px_-8px_#17243a99,0_0_0_1px_#17243a14] transition-transform group-hover:-translate-y-0.5"><LazyStaticCanvas post={previews.get(s.id)!} width={104} /></div>
                 </div>
                 <div className="px-2 py-1.5 flex items-center gap-1">
                   {active && <span className="h-1.5 w-1.5 rounded-full bg-[var(--qabas-ink)] shrink-0" />}
@@ -377,8 +382,8 @@ export const PresetsPanel: React.FC = () => {
             const active = (activePresetId ?? null) === o.id;
             return (
               <button key={o.id ?? 'style'} data-testid={`preset-${o.id ?? 'style'}`} onClick={() => setActivePreset(o.id)}
-                className={`w-full flex gap-2.5 rounded-lg border p-2 text-start bg-white ${active ? 'border-black ring-1 ring-black/10' : 'border-[var(--studio-border)] hover:border-neutral-400'}`}>
-                <div className="shrink-0 overflow-hidden rounded" style={{ width: 64 }}><StaticCanvas post={preview} width={64} /></div>
+                className={`w-full flex gap-2.5 rounded-lg border p-2 text-start bg-white ${active ? 'border-[var(--studio-mint-ink)] ring-2 ring-[var(--studio-mint-ink)]' : 'border-[var(--studio-border)] hover:border-neutral-400'}`}>
+                <div className="shrink-0 overflow-hidden rounded-[3px] shadow-[0_6px_14px_-8px_#17243a99,0_0_0_1px_#17243a14]" style={{ width: 84 }}><StaticCanvas post={preview} width={84} /></div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-semibold truncate">{o.name}</span>
@@ -387,7 +392,7 @@ export const PresetsPanel: React.FC = () => {
                   {o.nameAr && <div dir={ar ? 'ltr' : 'rtl'} className="text-[11px] text-[var(--studio-muted)]">{o.nameAr}</div>}
                   <p className="text-[10px] text-[var(--studio-muted)] mt-0.5 leading-snug line-clamp-2">{o.description}</p>
                   <div className="flex items-center gap-1 mt-1.5">
-                    {[o.palette.paper, o.palette.ink, o.palette.accent, o.palette.muted].map((c, i) => <span key={i} className="h-3 w-3 rounded-full border border-black/10" style={{ background: c }} />)}
+                    {[o.palette.paper, o.palette.ink, o.palette.accent, o.palette.muted].map((c, i) => <span key={i} className="h-4 w-4 rounded-full border border-black/15" style={{ background: c }} />)}
                   </div>
                 </div>
               </button>

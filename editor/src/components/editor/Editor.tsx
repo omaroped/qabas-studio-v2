@@ -27,6 +27,10 @@ import { installBrowserApi } from '@/lib/hosted/browserApi';
 import { FindReplace } from './FindReplace';
 import { BottomSheet } from './BottomSheet';
 import { StudioBrand } from './StudioBrand';
+import { Welcome } from './Welcome';
+import { Tips } from './Tips';
+import { StyleGallery } from './StyleGallery';
+import { welcomeDue, markWelcomed, useGallery } from '@/lib/editor/ui/firstRun';
 import { LayoutTemplate, SlidersHorizontal, Frame, Loader2, RotateCcw } from 'lucide-react';
 
 // Web edition: answer the studio's /api calls from browser storage before anything loads.
@@ -43,6 +47,7 @@ const AssistantPanel = dynamic(() => import('./AssistantPanel').then((m) => m.As
 export const Editor: React.FC = () => {
   const [startup, setStartup] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
+  const [welcome, setWelcome] = useState(welcomeDue);
   const leftDock = useEditorStore((s) => s.leftDock);
   const leftDockOpen = useEditorStore((s) => s.leftDockOpen);
   const workspacePanel = useEditorStore((s) => s.workspacePanel);
@@ -77,6 +82,14 @@ export const Editor: React.FC = () => {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, []);
+
+  // The welcome page covers the first moments of each visit; the studio keeps loading behind it.
+  if (welcome) return (
+    <Welcome onEnter={(gallery) => {
+      markWelcomed(); setWelcome(false);
+      if (gallery) { useEditorStore.getState().setLeftDock('styles'); useGallery.getState().setOpen(true); }
+    }} />
+  );
 
   if (startup !== 'ready') return (
     <main className="studio-startup" dir={dir} lang={lang} aria-busy={startup === 'loading'}>
@@ -136,6 +149,8 @@ export const Editor: React.FC = () => {
         <ShortcutsOverlay />
         <FindReplace />
         <ProfileGrid />
+        <StyleGallery />
+        <Tips />
         {phone && assistantOpen && <BottomSheet title={t('AI assistant')} tall testId="assistant-sheet" onClose={() => setAssistantOpen(false)}><AssistantPanel mobile /></BottomSheet>}
         {paletteOpen && <CommandPalette />}
       </div>
