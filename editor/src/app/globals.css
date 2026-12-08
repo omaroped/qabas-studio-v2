@@ -301,6 +301,14 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
   .studio-canvas-scroll { padding: 16px; }
   .studio-recovery { max-height: 30dvh; overflow: auto; }
 }
+/* Motion: short, calm, and only opacity/transform, so nothing reflows. Off with reduced motion (rule below). */
+.studio-library > *, .studio-inspector > * { animation: studio-fade 0.16s ease-out; }
+.studio-library.studio-assistant-dock { animation: studio-dock-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.studio-shell :is(.studio-icon-btn, .studio-mobilebar button, .studio-mobilebar label, .studio-rail button, .studio-sheet-head button) { transition: background-color 0.12s ease, color 0.12s ease, transform 0.08s ease; }
+.studio-shell :is(.studio-icon-btn, .studio-mobilebar button, .studio-mobilebar label, .studio-rail button):active:not(:disabled) { transform: scale(0.94); }
+.studio-mobilebar :is(button, label):active, .studio-mobilebar button[aria-pressed="true"] { background: var(--studio-focus-bg); }
+/* the small Draw / Rulers links under the canvas keep their look but get a finger-sized touch area */
+@media (pointer: coarse) { [data-rulers] button { position: relative; } [data-rulers] button::after { content: ''; position: absolute; inset: -10px -8px; } }
 @media (prefers-reduced-motion: reduce) {
   .studio-shell *, .studio-startup * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
@@ -367,6 +375,9 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 .studio-format-segs .studio-seg { min-width: 0; padding: 0; }
 @keyframes studio-sheet-up { from { transform: translateY(100%); } }
 @keyframes studio-fade { from { opacity: 0; } }
+@keyframes studio-dock-in { from { opacity: 0; transform: translateX(-12px); } }
+.studio-library.studio-assistant-dock:dir(rtl) { animation-name: studio-dock-in-rtl; }
+@keyframes studio-dock-in-rtl { from { opacity: 0; transform: translateX(12px); } }
 
 @media (max-width: 767px) {
   .studio-workspace-tabs { display: none; }
