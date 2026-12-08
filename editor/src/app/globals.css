@@ -254,9 +254,8 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 .studio-shell button { touch-action: manipulation; }
 .studio-shell [data-slot="scroll-area-viewport"], .studio-scroll { overscroll-behavior: contain; }
 .studio-shell[data-focus="true"] :is(.studio-library, .studio-inspector) { display: none; }
-.studio-workspace:dir(rtl) { flex-direction: row-reverse; }
-.studio-library { border-right: 1px solid var(--studio-border); }
-.studio-inspector > * { border-inline: 0; border-left: 1px solid var(--studio-border); }
+.studio-library { border-inline-end: 1px solid var(--studio-border); } /* Arabic mirrors the workspace: rail and library on the right, settings on the left */
+.studio-inspector > * { border-inline: 0; border-inline-start: 1px solid var(--studio-border); }
 .studio-rail { overflow-y: auto; scrollbar-width: none; }
 .studio-rail-assistant { flex: 0 0 auto; display: grid; place-items: center; gap: 2px; padding-block: 6px; width: 36px; border-radius: 6px; color: var(--qabas-mint); background: #273f54; font-size: 9px; font-weight: 650; }
 .studio-rail-assistant:hover, .studio-rail-assistant[aria-expanded="true"] { background: var(--qabas-mint); color: var(--qabas-ink); }
