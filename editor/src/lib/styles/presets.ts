@@ -64,20 +64,21 @@ const RAW_PRESETS: StylePreset[] = [
     description: 'Paper with two hairlines bracketing a small centered label, classical Naskh verse with tashkeel, poet name flanked by dots, bottom hairline + handle.',
     defaultFormat: 'feed',
     defaultTextureId: 'laid-paper',
-    palette: { paper: '#F2F0EB', ink: '#3A3A3A', accent: '#3A3A3A', muted: '#9A9A9A' },
-    notes: 'No accent color by design; only grays used.',
+    palette: { paper: '#F2F0EB', ink: '#222222', accent: '#8C2F2B', muted: '#9A9A9A' },
+    notes: 'Grays plus one deep oxblood accent on the poet line.',
     buildElements: (_f) => {
-      const ink = '#3A3A3A';
+      const ink = '#222222';
       const muted = '#9A9A9A';
+      const accent = '#8C2F2B';
       return [
         rule({ x: 50, y: 8, width: 70, height: 0.3, color: muted, thickness: 1, zIndex: 1 }),
         rule({ x: 50, y: 11, width: 70, height: 0.3, color: muted, thickness: 1, zIndex: 1 }),
-        label({ x: 50, y: 9.5, height: 3, text: 'POETRY · DIWAN', color: ink, fontSize: 17, zIndex: 2 }),
+        label({ x: 50, y: 9.5, width: 60, height: 3, text: 'مِنْ عُيونِ الشِّعْرِ العَرَبيّ', color: ink, fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 24, zIndex: 2 }),
         // Vertically centered block between hairlines (y=11 → y=92, center y=51.5).
         // Two verses + poet name form a 3-row cluster centered on y=51.5.
-        verse({ x: 50, y: 46, width: 88, height: 40, role: 'quote', text: `${SADR}\n${AJUZ}`, color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 84, lineHeight: 1.85, zIndex: 3 }),
+        verse({ x: 50, y: 46, width: 88, height: 40, role: 'quote', text: 'نَقِّلْ فُؤادَكَ حَيْثُ شِئْتَ مِنَ الهَوى\nما الحُبُّ إِلّا لِلْحَبيبِ الأَوَّلِ', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 70, lineHeight: 1.85, zIndex: 3 }),
         // poet name flanked by dots, two steps under the bayt (84 / 1.2² ≈ 58)
-        paragraph({ x: 50, y: 72, width: 56, height: 6.5, role: 'poet', text: `·  ${POET}  ·`, color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 58, textAlign: 'center', lineHeight: 1.2, zIndex: 4 }),
+        paragraph({ x: 50, y: 72, width: 56, height: 6.5, role: 'poet', text: '·  أَبو تَمّام  ·', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 58, textAlign: 'center', lineHeight: 1.2, zIndex: 4 }),
         rule({ x: 50, y: 90, width: 70, height: 0.3, color: muted, thickness: 1, zIndex: 1 }),
         footer({ x: 50, y: 93.5, height: 3, text: '@QAB.ASA', color: ink, fontSize: 17, zIndex: 2 }),
       ];
@@ -98,15 +99,15 @@ const RAW_PRESETS: StylePreset[] = [
       const ink = '#2B2B2B';
       return [
         logo({ x: 86, y: 7, height: 5, text: BRAND, color: ink, fontFamily: 'OYMandisa', fontSize: 36, zIndex: 2 }),
-        label({ x: 10, y: 7, text: 'REFLECTION', color: ink, textAlign: 'left', fontSize: 17, zIndex: 2 }),
+        label({ x: 14, y: 7, width: 24, text: 'حِكْمَةُ اليَوْم', color: '#8A5F14', textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 26, fontWeight: 700, zIndex: 2 }),
         paragraph({
           x: 50, y: 44, width: 82, height: 50,
-          role: 'quote', text: '« إِنَّ ==الصَّمْتَ== فِي وَقْتِ المِحْنَةِ *خَيْرٌ* مِنْ كَثْرَةِ **القَوْلِ**، وَقَدْ قَالَ [[الحُكَمَاءُ]]: مَنْ سَكَتَ سَلِمَ. »',
-          color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 62, textAlign: 'justify', lineHeight: 1.9, zIndex: 3,
+          role: 'quote', text: '« تَكَلَّموا *تُعْرَفوا*، فَإِنَّ ==المَرْءَ مَخْبوءٌ== تَحْتَ **لِسانِهِ**. »',
+          color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 78, textAlign: 'center', lineHeight: 1.9, zIndex: 3,
         }),
         rule({ x: 50, y: 76, width: 82, height: 0.3, color: '#8A8275', thickness: 1, zIndex: 2 }),
-        footer({ x: 50, y: 81, width: 50, height: 5, role: 'poet', text: ATTR, color: ink, fontFamily: '"thmanyah serif display", serif', letterSpacing: 0, fontSize: 36, zIndex: 3 }),
-        footer({ x: 10, y: 94, text: '© QABAS 2026', color: ink, textAlign: 'left', fontSize: 15, zIndex: 2 }),
+        footer({ x: 50, y: 81, width: 70, height: 5, role: 'poet', text: '— عَلِيُّ بْنُ أَبي طالِب · نَهْجُ البَلاغَة', color: ink, fontFamily: '"thmanyah serif display", serif', letterSpacing: 0, fontSize: 36, zIndex: 3 }),
+        footer({ x: 22, y: 94, width: 40, text: 'احْفَظْها لِتَعودَ إِلَيْها', color: '#8A5F14', textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 24, fontWeight: 700, zIndex: 2 }),
       ];
     },
   },
@@ -120,20 +121,20 @@ const RAW_PRESETS: StylePreset[] = [
     description: 'Cream paper, coral accent. Two-line Latin label top-left, logo right. Arabic lines right-aligned: accent term + definition, accent subheading, verses in black, accent closing line. Footer with copyright + carousel dots.',
     defaultFormat: 'feed',
     defaultTextureId: 'cotton-paper',
-    palette: { paper: '#FAF3E8', ink: '#1A1A1A', accent: '#C8643C', muted: '#9A8E78' },
+    palette: { paper: '#FAF3E8', ink: '#1A1A1A', accent: '#B4502A', muted: '#9A8E78' },
     buildElements: (_f) => {
       const ink = '#1A1A1A';
-      const accent = '#C8643C';
+      const accent = '#B4502A';
       return [
-        label({ x: 10, y: 7, role: 'topic-label', text: 'GLOSSARY\nOF LIGHT', color: ink, textAlign: 'left', letterSpacing: 4, fontSize: 16, height: 6, zIndex: 2 }),
+        label({ x: 14, y: 7, width: 24, role: 'topic-label', text: 'مُعْجَمُ المَعاني', color: ink, textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 26, fontWeight: 700, height: 4, zIndex: 2 }),
         logo({ x: 86, y: 7, height: 5, text: BRAND, color: ink, fontFamily: 'OYMandisa', fontSize: 36, zIndex: 2 }),
-        paragraph({ x: 50, y: 19, width: 80, height: 10, role: 'heading', text: '*النُّورُ*:', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 96, textAlign: 'right', fontWeight: 700, lineHeight: 1.3, zIndex: 3 }),
-        paragraph({ x: 50, y: 31, width: 80, height: 13, role: 'body', text: 'ضِيَاءٌ يَتَجَلَّى فِي القُلُوبِ قَبْلَ أَنْ يَتَجَلَّى فِي العُيُونِ.', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 64, textAlign: 'right', lineHeight: 1.7, zIndex: 3 }),
+        paragraph({ x: 50, y: 19, width: 80, height: 10, role: 'heading', text: '*العَزْمُ*:', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 96, textAlign: 'right', fontWeight: 700, lineHeight: 1.3, zIndex: 3 }),
+        paragraph({ x: 50, y: 31, width: 80, height: 13, role: 'body', text: 'عَقْدُ القَلْبِ عَلى إِمْضاءِ الأَمْرِ، وَالثَّباتُ عَلَيْهِ حَتّى يَتِمّ.', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 64, textAlign: 'right', lineHeight: 1.7, zIndex: 3 }),
         rule({ x: 50, y: 40.5, width: 80, height: 0.3, color: '#D8CFC0', thickness: 1, zIndex: 2 }),
-        paragraph({ x: 50, y: 45.5, width: 80, height: 6, text: '*فِي وَصْفِهِ:*', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 53, textAlign: 'right', fontWeight: 700, lineHeight: 1.3, zIndex: 3 }),
+        paragraph({ x: 50, y: 45.5, width: 80, height: 6, text: '*قالَ المُتَنَبِّي:*', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 53, textAlign: 'right', fontWeight: 700, lineHeight: 1.3, zIndex: 3 }),
         verse({ x: 50, y: 63, height: 26, width: 84, role: 'quote', text: `${SADR}\n${AJUZ}`, color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 64, textAlign: 'center', lineHeight: 1.75, baytLayout: 'stacked', zIndex: 3 }),
-        paragraph({ x: 50, y: 82, width: 80, height: 5.5, role: 'poet', text: '— وَمِنْهُ يَنْشَرُ الخَيْرُ.', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 44, textAlign: 'right', lineHeight: 1.3, zIndex: 3 }),
-        footer({ x: 10, y: 94, text: '© QABAS 2026', color: ink, textAlign: 'left', letterSpacing: 3, fontSize: 15, zIndex: 2 }),
+        paragraph({ x: 50, y: 82, width: 80, height: 5.5, role: 'poet', text: '— احْفَظْ هذا البَيْتَ لِيَوْمٍ تَحْتاجُه.', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 44, textAlign: 'right', lineHeight: 1.3, zIndex: 3 }),
+        footer({ x: 20, y: 94, width: 30, text: 'تابِعْ لِلْمَزيد', color: ink, textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 22, fontWeight: 700, zIndex: 2 }),
         dots({ x: 80, y: 94, count: 8, activeIndex: 2, color: '#D8CFC0', activeColor: accent, width: 24, zIndex: 2 }),
       ];
     },
@@ -152,13 +153,13 @@ const RAW_PRESETS: StylePreset[] = [
     buildElements: (_f) => {
       const maroon = '#7B1E1E';
       return [
-        label({ x: 10, y: 7, role: 'topic-label', text: 'WISDOM\nOF DAWN', color: maroon, textAlign: 'left', letterSpacing: 4, fontSize: 16, height: 6, zIndex: 2 }),
+        label({ x: 14, y: 7, width: 24, role: 'topic-label', text: 'بَيْتٌ لِلْيَوْم', color: maroon, textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 26, fontWeight: 700, height: 4, zIndex: 2 }),
         logo({ x: 86, y: 7, height: 5, text: BRAND, color: maroon, fontFamily: 'OYMandisa', fontSize: 36, zIndex: 2 }),
-        headline({ x: 50, y: 33, width: 86, height: 26, role: 'quote', text: 'الصَّبَاحُ', color: maroon, fontFamily: '"Aref Ruqaa", serif', fontSize: 220, fontWeight: 700, lineHeight: 1.25, zIndex: 3 }),
-        paragraph({ x: 50, y: 60, width: 66, height: 22, role: 'body', text: 'إِذَا أَقْبَلَ الصَّبَاحُ بَعْدَ لَيْلٍ طَوِيلٍ، عَادَتِ الرُّوحُ إِلَى أُنْسِهَا، وَاطْمَأَنَّ القَلْبُ إِلَى سَكِينَتِهِ.', color: maroon, fontFamily: '"thmanyah serif display", serif', fontSize: 54, textAlign: 'center', lineHeight: 1.8, zIndex: 3 }),
+        headline({ x: 50, y: 33, width: 86, height: 26, role: 'quote', text: 'الأَمَلُ', color: maroon, fontFamily: '"Aref Ruqaa", serif', fontSize: 220, fontWeight: 700, lineHeight: 1.25, zIndex: 3 }),
+        paragraph({ x: 50, y: 60, width: 88, height: 18, role: 'body', text: 'أُعَلِّلُ النَّفْسَ بِالآمالِ أَرْقُبُها\nما أَضْيَقَ العَيْشَ لَوْلا فُسْحَةُ الأَمَلِ', color: '#3A1414', fontFamily: '"NT Panorama Naskh", serif', fontSize: 68, textAlign: 'center', lineHeight: 1.8, zIndex: 3 }),
         rule({ x: 50, y: 76, width: 40, height: 0.3, color: maroon, thickness: 1, zIndex: 2 }),
-        footer({ x: 50, y: 81, width: 50, height: 5, role: 'poet', text: ATTR, color: maroon, fontFamily: '"thmanyah serif display", serif', letterSpacing: 0, fontSize: 40, zIndex: 3 }),
-        footer({ x: 10, y: 94, text: '© QABAS 2026', color: maroon, textAlign: 'left', letterSpacing: 3, fontSize: 15, zIndex: 2 }),
+        footer({ x: 50, y: 81, width: 70, height: 5, role: 'poet', text: '— الطُّغْرائيّ · لامِيَّةُ العَجَم', color: maroon, fontFamily: '"thmanyah serif display", serif', letterSpacing: 0, fontSize: 40, zIndex: 3 }),
+        footer({ x: 20, y: 94, width: 30, text: 'احْفَظِ المَنْشور', color: maroon, textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 22, fontWeight: 700, zIndex: 2 }),
       ];
     },
   },
@@ -178,9 +179,10 @@ const RAW_PRESETS: StylePreset[] = [
       const accent = '#C4562C';
       return [
         rule({ x: 50, y: 5, width: 100, height: 1.2, color: ink, thickness: 8, zIndex: 1 }),
-        label({ x: 92, y: 9.5, width: 40, text: 'COVER · 01', color: ink, textAlign: 'right', letterSpacing: 5, fontSize: 18, fontWeight: 600, zIndex: 2 }),
-        headline({ x: 50, y: 38, width: 94, height: 26, text: 'كَلِمَةُ *الصَّبَاحِ*', color: ink, fontFamily: '"Reem Kufi", sans-serif', fontSize: 200, fontWeight: 700, lineHeight: 1.1, hideTashkeel: true, zIndex: 3 }),
-        paragraph({ x: 50, y: 60, width: 82, height: 15, text: 'مَا أَجْمَلَ أَنْ نَبْدَأَ يَوْمَنَا بِذِكْرٍ يُنِيرُ القَلْبَ.', color: ink, fontFamily: '"thmanyah sans", sans-serif', fontSize: 66, textAlign: 'center', fontWeight: 700, lineHeight: 1.45, zIndex: 3 }),
+        label({ x: 82, y: 9.5, width: 30, text: 'مِنَ المُعَلَّقات · ٠١', color: ink, textAlign: 'right', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 26, fontWeight: 700, zIndex: 2 }),
+        headline({ x: 50, y: 33, width: 94, height: 26, text: 'ما تُخْفيهِ *سَيُعْرَف*', color: ink, fontFamily: '"Reem Kufi", sans-serif', fontSize: 200, fontWeight: 700, lineHeight: 1.1, hideTashkeel: true, zIndex: 3 }),
+        paragraph({ x: 50, y: 56, width: 86, height: 15, text: 'وَمَهْما تَكُنْ عِنْدَ امْرِئٍ مِنْ خَليقَةٍ\nوَإِنْ خالَها تَخْفى عَلى النّاسِ تُعْلَمِ', color: ink, fontFamily: '"thmanyah sans", sans-serif', fontSize: 60, textAlign: 'center', fontWeight: 700, lineHeight: 1.6, zIndex: 3 }),
+        paragraph({ x: 50, y: 68, width: 70, height: 4, role: 'poet', text: 'زُهَيْرُ بْنُ أَبي سُلْمى · مُعَلَّقَتُه', color: accent, fontFamily: '"thmanyah sans", sans-serif', fontSize: 34, textAlign: 'center', fontWeight: 700, lineHeight: 1.3, zIndex: 3 }),
         // two stacked decorative bars bottom-left, both starting on the left margin
         rule({ x: 20, y: 81, width: 24, height: 1, color: accent, thickness: 10, zIndex: 2 }),
         rule({ x: 14, y: 84.5, width: 12, height: 0.6, color: ink, thickness: 5, zIndex: 2 }),
@@ -204,14 +206,14 @@ const RAW_PRESETS: StylePreset[] = [
     buildElements: (_f) => {
       const ink = '#2A1E1A';
       return [
-        label({ x: 8, y: 7.5, width: 24, text: 'PROVERB\nNO. 01', color: ink, textAlign: 'left', letterSpacing: 5, fontSize: 18, fontWeight: 600, height: 6, zIndex: 2 }),
+        label({ x: 18, y: 7.5, width: 28, text: 'أَمْثالُ العَرَب', color: ink, textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 28, fontWeight: 700, height: 4, zIndex: 2 }),
         // number badge top-right (inverted tag)
         paragraph({ x: 86, y: 7.5, width: 12, height: 7.5, text: '01', color: '#F7EEDD', fontFamily: '"Inter", sans-serif', fontSize: 40, textAlign: 'center', fontWeight: 700, lineHeight: 1.2, boxed: true, boxBg: ink, boxColor: '#F7EEDD', zIndex: 3 }),
-        headline({ x: 50, y: 41, width: 92, height: 28, text: 'الصَّمْتُ زَيْنٌ »', color: ink, fontFamily: '"Aref Ruqaa", serif', fontSize: 210, fontWeight: 700, lineHeight: 1.2, zIndex: 3 }),
-        paragraph({ x: 50, y: 61, width: 84, height: 12, text: 'مَا نَالَ شَرَفَ المَرْءِ مِثْلَ صَمْتِهِ عِنْدَ الفِتَنِ.', color: ink, fontFamily: '"Markazi Text", serif', fontSize: 58, textAlign: 'center', lineHeight: 1.6, zIndex: 3 }),
+        headline({ x: 50, y: 41, width: 92, height: 28, text: 'مَنْ جَدَّ وَجَدَ »', color: ink, fontFamily: '"Aref Ruqaa", serif', fontSize: 210, fontWeight: 700, lineHeight: 1.2, zIndex: 3 }),
+        paragraph({ x: 50, y: 61, width: 84, height: 12, text: 'يُضْرَبُ لِمَنْ يَطْلُبُ الغايَةَ بِلا تَعَب:\nلا يَنالُ المَرْءُ إِلّا عَلى قَدْرِ سَعْيِه.', color: ink, fontFamily: '"Markazi Text", serif', fontSize: 58, textAlign: 'center', lineHeight: 1.6, zIndex: 3 }),
         // attribution as inverted tag
-        paragraph({ x: 50, y: 77, width: 32, height: 7.5, text: POET, color: '#F7EEDD', fontFamily: '"Reem Kufi", sans-serif', fontSize: 48, textAlign: 'center', fontWeight: 600, lineHeight: 1.3, boxed: true, boxBg: ink, boxColor: '#F7EEDD', zIndex: 3 }),
-        footer({ x: 8, y: 94.5, width: 40, text: '© QABAS 2026', color: ink, textAlign: 'left', letterSpacing: 3, fontSize: 17, fontWeight: 500, zIndex: 2 }),
+        paragraph({ x: 50, y: 77, width: 32, height: 7.5, text: 'مَثَلٌ عَرَبيّ', color: '#F7EEDD', fontFamily: '"Reem Kufi", sans-serif', fontSize: 48, textAlign: 'center', fontWeight: 600, lineHeight: 1.3, boxed: true, boxBg: ink, boxColor: '#F7EEDD', zIndex: 3 }),
+        footer({ x: 22, y: 94.5, width: 36, text: 'احْفَظْهُ وَأَرْسِلْهُ لِصَديق', color: ink, textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 24, fontWeight: 700, zIndex: 2 }),
         dots({ x: 78, y: 94.5, height: 3, count: 11, activeIndex: 0, color: '#CFC3A8', activeColor: ink, width: 28, zIndex: 2 }),
       ];
     },
@@ -230,15 +232,15 @@ const RAW_PRESETS: StylePreset[] = [
     buildElements: (_f) => {
       const ink = '#2A1E1A';
       return [
-        label({ x: 8, y: 7.5, width: 24, text: 'EXPLAINER\n02', color: ink, textAlign: 'left', letterSpacing: 5, fontSize: 18, fontWeight: 600, height: 6, zIndex: 2 }),
+        label({ x: 18, y: 7.5, width: 28, text: 'قِصَّةُ بَيْت', color: ink, textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 28, fontWeight: 700, height: 4, zIndex: 2 }),
         logo({ x: 86, y: 7.5, width: 14, height: 5, text: BRAND, color: ink, fontFamily: 'OYMandisa', fontSize: 34, zIndex: 2 }),
-        headline({ x: 50, y: 20, width: 88, height: 13, role: 'heading', text: 'فِي مَعْنَى الصَّبَاحِ', color: ink, fontFamily: '"Aref Ruqaa", serif', fontSize: 104, fontWeight: 700, lineHeight: 1.2, zIndex: 3 }),
-        paragraph({ x: 50, y: 39, width: 84, height: 21, role: 'body', text: 'الصَّبَاحُ فِي لُغَةِ العَرَبِ **أَوَّلُ** النَّهَارِ، وَفِيهِ مِنْ ==الاسْتِبْشَارِ== مَا فِيهِ مِنْ *الرَّجَاءِ*. قَالَ [[الشُّعَرَاءُ]] فِيهِ أَبْيَاتًا كَثِيرَةً.', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 44, textAlign: 'center', lineHeight: 1.8, zIndex: 3 }),
+        headline({ x: 50, y: 20, width: 88, height: 13, role: 'heading', text: 'السَّيْفُ أَصْدَقُ أَنْباءً', color: ink, fontFamily: '"Aref Ruqaa", serif', fontSize: 104, fontWeight: 700, lineHeight: 1.2, zIndex: 3 }),
+        paragraph({ x: 50, y: 39, width: 84, height: 21, role: 'body', text: 'قالَهُ **أَبو تَمّام** في ==فَتْحِ عَمّورِيَّةَ== سَنَةَ ٢٢٣ هـ، رَدًّا عَلى *المُنَجِّمينَ* الَّذينَ قالوا إِنَّها لا تُفْتَحُ في ذلِكَ الوَقْت، فَفَتَحَها [[المُعْتَصِمُ]].', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 44, textAlign: 'center', lineHeight: 1.8, zIndex: 3 }),
         // side-by-side diwan bayt: sadr right, ajuz left, both on one line
-        verse({ x: 50, y: 62, width: 92, height: 10, role: 'quote', text: `${SADR}\n${AJUZ}`, color: ink, fontFamily: '"NT Panorama Naskh", serif', fontSize: 50, textAlign: 'center', lineHeight: 1.8, baytLayout: 'side-by-side', zIndex: 3 }),
+        verse({ x: 50, y: 62, width: 92, height: 10, role: 'quote', text: 'السَّيْفُ أَصْدَقُ أَنْباءً مِنَ الكُتُبِ\nفي حَدِّهِ الحَدُّ بَيْنَ الجِدِّ وَاللَّعِبِ', color: ink, fontFamily: '"NT Panorama Naskh", serif', fontSize: 50, textAlign: 'center', lineHeight: 1.8, baytLayout: 'side-by-side', zIndex: 3 }),
         rule({ x: 50, y: 72, width: 40, height: 0.3, color: ink, thickness: 1.5, zIndex: 2 }),
-        footer({ x: 50, y: 77, width: 50, height: 5, role: 'poet', text: ATTR, color: ink, fontFamily: '"thmanyah serif display", serif', letterSpacing: 0, fontSize: 36, zIndex: 3 }),
-        footer({ x: 8, y: 94.5, width: 40, text: '© QABAS 2026', color: ink, textAlign: 'left', letterSpacing: 3, fontSize: 17, fontWeight: 500, zIndex: 2 }),
+        footer({ x: 50, y: 77, width: 60, height: 5, role: 'poet', text: '— أَبو تَمّام · ت ٢٣١ هـ', color: ink, fontFamily: '"thmanyah serif display", serif', letterSpacing: 0, fontSize: 36, zIndex: 3 }),
+        footer({ x: 22, y: 94.5, width: 36, text: 'احْفَظْ لِتَعودَ إِلَيْه', color: ink, textAlign: 'left', fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 24, fontWeight: 700, zIndex: 2 }),
         dots({ x: 78, y: 94.5, height: 3, count: 8, activeIndex: 1, color: '#CFC3A8', activeColor: ink, width: 28, zIndex: 2 }),
       ];
     },
@@ -261,8 +263,8 @@ const RAW_PRESETS: StylePreset[] = [
         // top: brand mark on the right, its hairline running left to the margin
         rule({ x: 43, y: 7, width: 70, height: 0.2, color: muted, thickness: 1.5, zIndex: 1 }),
         logo({ x: 86, y: 7, width: 12, height: 5, text: BRAND, color: navy, fontFamily: 'OYMandisa', fontSize: 36, zIndex: 2 }),
-        headline({ x: 50, y: 46, width: 86, height: 64, text: 'النُّورُ\nيُشْرِقُ\nفِي\nالظُّلُمَاتِ', color: navy, fontFamily: '"Aref Ruqaa", serif', fontSize: 160, fontWeight: 700, lineHeight: 1.12, zIndex: 3 }),
-        paragraph({ x: 50, y: 83, width: 44, height: 5, text: '— تَوْقِيعٌ', color: navy, fontFamily: '"thmanyah serif display", serif', fontSize: 36, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+        headline({ x: 50, y: 46, width: 86, height: 64, text: 'قِيمَةُ\nكُلِّ امْرِئٍ\nما يُحْسِنُهُ', color: navy, fontFamily: '"Aref Ruqaa", serif', fontSize: 180, fontWeight: 700, lineHeight: 1.12, zIndex: 3 }),
+        paragraph({ x: 50, y: 83, width: 60, height: 5, text: '— عَلِيُّ بْنُ أَبي طالِب', color: navy, fontFamily: '"thmanyah serif display", serif', fontSize: 36, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
         // bottom: handle on the left, its hairline running right to the margin
         rule({ x: 57, y: 93, width: 70, height: 0.2, color: muted, thickness: 1.5, zIndex: 1 }),
         footer({ x: 8, y: 93, width: 40, text: '@QAB.ASA', color: navy, textAlign: 'left', letterSpacing: 3, fontSize: 17, fontWeight: 500, zIndex: 2 }),
@@ -287,11 +289,11 @@ const RAW_PRESETS: StylePreset[] = [
       const brown = '#76583D'; // deep enough to read on the cream paper
       const k = DIMS[f].w / DIMS[f].h; // keeps the round seal round on every format
       return [
-        verse({ x: 50, y: 29, width: 88, height: 12, role: 'quote', text: SADR, color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 80, textAlign: 'center', lineHeight: 1.7, baytLayout: 'stacked', zIndex: 3 }),
+        verse({ x: 50, y: 29, width: 88, height: 12, role: 'quote', text: 'قِفا نَبْكِ مِنْ ذِكْرى حَبيبٍ وَمَنْزِلِ', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 80, textAlign: 'center', lineHeight: 1.7, baytLayout: 'stacked', zIndex: 3 }),
         paragraph({ x: 50, y: 40, width: 12, height: 4, role: 'ornament', text: '· ·', color: brown, fontFamily: '"thmanyah serif display", serif', fontSize: 56, textAlign: 'center', lineHeight: 1, zIndex: 3 }),
-        verse({ x: 50, y: 51, width: 88, height: 12, role: 'ajuz', text: AJUZ, color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 80, textAlign: 'center', lineHeight: 1.7, baytLayout: 'stacked', zIndex: 3 }),
-        paragraph({ x: 50, y: 68, width: 80, height: 8, role: 'body', text: 'فِي كُلِّ **صَبَاحٍ** رِسَالَةٌ، وَفِي كُلِّ مَسَاءٍ *شُكْرٌ*.', color: brown, fontFamily: '"Markazi Text", serif', fontSize: 46, textAlign: 'center', lineHeight: 1.6, zIndex: 3 }),
-        paragraph({ x: 50, y: 77, width: 40, height: 5, role: 'poet', text: `* ${POET}`, color: brown, fontFamily: '"thmanyah serif display", serif', fontSize: 36, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+        verse({ x: 50, y: 51, width: 88, height: 12, role: 'ajuz', text: 'بِسِقْطِ اللِّوى بَيْنَ الدَّخولِ فَحَوْمَلِ', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 80, textAlign: 'center', lineHeight: 1.7, baytLayout: 'stacked', zIndex: 3 }),
+        paragraph({ x: 50, y: 68, width: 84, height: 8, role: 'body', text: 'مَطْلَعُ أَشْهَرِ قَصيدَةٍ في **الشِّعْرِ العَرَبيّ**، وَأَوَّلُ *المُعَلَّقات*.', color: brown, fontFamily: '"Markazi Text", serif', fontSize: 46, textAlign: 'center', lineHeight: 1.6, zIndex: 3 }),
+        paragraph({ x: 50, y: 77, width: 50, height: 5, role: 'poet', text: '* امْرُؤُ القَيْس', color: brown, fontFamily: '"thmanyah serif display", serif', fontSize: 36, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
         seal({ x: 13, y: 91, width: 10, height: 10 * k, text: BRAND, color: ink, ringColor: ink, background: 'transparent', fontFamily: 'OYMandisa', fontSize: 30, zIndex: 3 }),
         footer({ x: 20, y: 91, width: 40, text: '@QAB.ASA', color: ink, textAlign: 'left', letterSpacing: 3, fontSize: 17, fontWeight: 500, zIndex: 2 }),
       ];
@@ -313,13 +315,16 @@ const RAW_PRESETS: StylePreset[] = [
       const ink = '#1A1A1A';
       const red = '#9E2A1F';
       return [
+        // topic label: the hook names the subject before the reader meets the giant word
+        paragraph({ x: 50, y: 8, width: 60, height: 3.6, role: 'topic-label', text: 'حِكْمَةٌ عَرَبِيَّةٌ', color: red, fontFamily: '"thmanyah sans", sans-serif', fontSize: 28, fontWeight: 700, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
         // giant display word: role 'ornament' so the type scale keeps it at full size
-        headline({ x: 50, y: 28, width: 88, height: 32, role: 'ornament', text: 'فَجْرٌ', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 330, fontWeight: 700, lineHeight: 1.1, textAlign: 'center', zIndex: 3 }),
-        paragraph({ x: 50, y: 49, width: 74, height: 8, role: 'quote', text: 'آيَةٌ مِنَ النُّورِ', color: red, fontFamily: '"Aref Ruqaa", serif', fontSize: 64, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
+        headline({ x: 50, y: 26, width: 88, height: 28, role: 'ornament', text: 'الوَقْتُ', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 300, fontWeight: 700, lineHeight: 1.1, textAlign: 'center', hideTashkeel: true, zIndex: 3 }),
+        paragraph({ x: 50, y: 46, width: 84, height: 10, role: 'quote', text: 'كَالسَّيْفِ؛ إِنْ لَمْ تَقْطَعْهُ قَطَعَكَ', color: red, fontFamily: '"Aref Ruqaa", serif', fontSize: 72, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
+        paragraph({ x: 50, y: 54.5, width: 60, height: 4, role: 'poet', text: '— مَثَلٌ عَرَبِيٌّ سَائِرٌ', color: ink, opacity: 0.7, fontFamily: '"thmanyah serif display", serif', fontSize: 34, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
         // image slot in bottom third with fade mask
-        imageSlot({ x: 50, y: 80, width: 100, height: 40, src: '', fit: 'cover', objectPosition: 'center', fadeMask: true, zIndex: 2 }),
-        footer({ x: 16, y: 95, width: 28, text: '© QABAS', color: ink, textAlign: 'left', letterSpacing: 4, fontSize: 18, zIndex: 4 }),
-        logo({ x: 86, y: 95, width: 16, height: 5, text: BRAND, color: ink, fontFamily: 'OYMandisa', fontSize: 34, textAlign: 'right', zIndex: 4 }),
+        imageSlot({ x: 50, y: 80, width: 100, height: 40, src: '/api/photos/file/qabas-dunes', fit: 'cover', objectPosition: 'center', fadeMask: true, zIndex: 2 }),
+        footer({ x: 22, y: 95, width: 40, height: 3.6, text: 'احْفَظْهَا لِتَذْكُرَهَا', color: ink, fontFamily: '"thmanyah sans", sans-serif', textAlign: 'left', letterSpacing: 0, fontSize: 26, fontWeight: 500, zIndex: 4 }),
+        logo({ x: 86, y: 95, width: 16, height: 5, text: BRAND, color: red, fontFamily: 'OYMandisa', fontSize: 38, textAlign: 'right', zIndex: 4 }),
       ];
     },
   },
@@ -333,7 +338,7 @@ const RAW_PRESETS: StylePreset[] = [
     description: 'Light frosted texture background, centered dark slate panel with white justified text, small diamond markers on panel corners, dots inside panel bottom. Outside: page counter left, name right.',
     defaultFormat: 'feed',
     defaultTextureId: 'frosted-snow',
-    palette: { paper: '#E8EDF0', ink: '#2E3944', accent: '#A9B4C0', muted: '#9AA5B0', panel: '#2E3944' },
+    palette: { paper: '#E8EDF0', ink: '#2E3944', accent: '#E2C58F', muted: '#9AA5B0', panel: '#2E3944' },
     buildElements: (f) => {
       const panel = '#2E3944';
       const white = '#F5F7FA';
@@ -342,15 +347,15 @@ const RAW_PRESETS: StylePreset[] = [
       const pTop = tall ? 14 : 11, pBot = tall ? 76 : 85;
       // four diamond markers on panel corners
       const diamond = (x: number, y: number) =>
-        paragraph({ x, y, width: 2, height: 2, role: 'ornament', text: '◆', color: '#A9B4C0', fontFamily: '"Inter", sans-serif', fontSize: 14, textAlign: 'center', lineHeight: 1, zIndex: 4 });
+        paragraph({ x, y, width: 2, height: 2, role: 'ornament', text: '◆', color: '#E2C58F', fontFamily: '"Inter", sans-serif', fontSize: 14, textAlign: 'center', lineHeight: 1, zIndex: 4 });
       return [
         // dark panel as an image-less box rendered via paragraph with boxed bg
         paragraph({ x: 50, y: (pTop + pBot) / 2, width: 82, height: pBot - pTop, text: '', color: white, boxed: true, boxBg: panel, boxColor: white, fontFamily: '"Inter", sans-serif', fontSize: 1, textAlign: 'center', zIndex: 2 }),
         diamond(11.5, pTop + 2.5), diamond(88.5, pTop + 2.5), diamond(11.5, pBot - 2.5), diamond(88.5, pBot - 2.5),
-        paragraph({ x: 50, y: 22, width: 60, height: 4, role: 'topic-label', text: 'ON SOLITUDE', color: '#A9B4C0', fontFamily: '"Inter", sans-serif', fontSize: 22, textAlign: 'center', letterSpacing: 8, fontWeight: 600, zIndex: 4 }),
-        paragraph({ x: 50, y: tall ? 43 : 46, width: 70, height: tall ? 28 : 36, role: 'quote', text: 'الوَحْدَةُ مَدْرَسَةُ الرُّوحِ؛ فِيهَا يَتَعَلَّمُ المَرْءُ مَتَى يَنْطَقُ وَمَتَى يَصْمُتُ، وَكَيْفَ يَرَى نَفْسَهُ كَمَا هِيَ.', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 62, textAlign: 'center', lineHeight: 1.75, zIndex: 4 }),
-        paragraph({ x: 50, y: tall ? 63 : 69, width: 50, height: 5, role: 'poet', text: ATTR, color: white, opacity: 0.75, fontFamily: '"thmanyah serif display", serif', fontSize: 34, textAlign: 'center', lineHeight: 1.3, zIndex: 4 }),
-        dots({ x: 50, y: tall ? 70 : 77, count: 7, activeIndex: 2, color: '#5A6573', activeColor: white, width: 26, zIndex: 4 }),
+        paragraph({ x: 50, y: tall ? 22 : 20, width: 60, height: 4, role: 'topic-label', text: 'تَأَمُّلٌ فِي العُمُرِ', color: '#E2C58F', fontFamily: '"thmanyah sans", sans-serif', fontSize: 30, textAlign: 'center', letterSpacing: 0, fontWeight: 700, zIndex: 4 }),
+        paragraph({ x: 50, y: tall ? 43 : 44, width: 70, height: tall ? 28 : 34, role: 'quote', text: 'يَا ابْنَ آدَمَ، إِنَّمَا أَنْتَ أَيَّامٌ، كُلَّمَا ذَهَبَ يَوْمٌ ذَهَبَ بَعْضُكَ.', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 72, textAlign: 'center', lineHeight: 1.7, zIndex: 4 }),
+        paragraph({ x: 50, y: tall ? 63 : 66, width: 56, height: 5, role: 'poet', text: '— الحَسَنُ البَصْرِيُّ', color: white, opacity: 0.75, fontFamily: '"thmanyah serif display", serif', fontSize: 38, textAlign: 'center', lineHeight: 1.3, zIndex: 4 }),
+        dots({ x: 50, y: tall ? 70 : 77, count: 7, activeIndex: 2, color: '#5A6573', activeColor: '#E2C58F', width: 26, zIndex: 4 }),
         counter({ x: 15, y: 93, width: 20, role: 'slide-counter', text: '02 / 07', color: panel, textAlign: 'left', letterSpacing: 4, fontSize: 20, fontWeight: 600, zIndex: 2 }),
         footer({ x: 85, y: 93, width: 20, height: 5, text: BRAND, color: panel, fontFamily: 'OYMandisa', textAlign: 'right', letterSpacing: 0, fontSize: 34, zIndex: 2 }),
       ];
@@ -366,18 +371,20 @@ const RAW_PRESETS: StylePreset[] = [
     description: 'Deep green with low-contrast geometric tessellation. Label in frosted rounded pill with decorative diamonds. Question in white centered. Small footnote with icon at bottom.',
     defaultFormat: 'story',
     defaultTextureId: 'geometric-tessellation',
-    palette: { paper: '#10261D', ink: '#FFFFFF', accent: '#A8C8B8', muted: '#5A7A6A', panel: '#1A3A2D' },
+    palette: { paper: '#10261D', ink: '#FFFFFF', accent: '#E2C58F', muted: '#A8C8B8', panel: '#1A3A2D' },
     buildElements: (_f) => {
       const green = '#10261D';
       const white = '#FFFFFF';
       const accent = '#A8C8B8';
+      const gold = '#E2C58F'; // the one warm accent on the green
       return [
         // frosted rounded pill label
-        paragraph({ x: 50, y: 17, width: 44, height: 5.5, text: '◆  QUESTION  ◆', color: accent, fontFamily: '"Inter", sans-serif', fontSize: 22, textAlign: 'center', letterSpacing: 7, fontWeight: 600, boxed: true, boxBg: '#1A3A2D', boxColor: accent, zIndex: 3 }),
-        headline({ x: 50, y: 41, width: 86, height: 30, role: 'quote', text: 'مَتَى آخِرَ مَرَّةٍ سَكَنْتَ إِلَى صَمْتِكَ؟', color: white, fontFamily: '"Aref Ruqaa", serif', fontSize: 120, fontWeight: 700, lineHeight: 1.45, zIndex: 3 }),
-        rule({ x: 50, y: 60, width: 10, height: 0.3, color: accent, thickness: 3, zIndex: 2 }),
-        paragraph({ x: 50, y: 70, width: 76, height: 9, role: 'body', text: 'فَكِّرْ لِلَحْظَةٍ، ثُمَّ اكْتُبْ جَوَابَكَ.', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 50, textAlign: 'center', lineHeight: 1.6, zIndex: 3 }),
-        paragraph({ x: 50, y: 84, width: 70, height: 6, role: 'poet', text: 'ضَعْ إِجَابَتَكَ فِي التَّعْلِيقَاتِ', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 32, textAlign: 'center', lineHeight: 1.4, zIndex: 2 }),
+        paragraph({ x: 50, y: 17, width: 44, height: 5.5, text: 'سُؤَالُ اليَوْمِ', color: gold, fontFamily: '"thmanyah sans", sans-serif', fontSize: 30, textAlign: 'center', letterSpacing: 0, fontWeight: 700, boxed: true, boxBg: '#1A3A2D', boxColor: gold, zIndex: 3 }),
+        headline({ x: 50, y: 40, width: 86, height: 30, role: 'quote', text: 'مَا الَّذِي يَسْرِقُ وَقْتَكَ كُلَّ يَوْمٍ؟', color: white, fontFamily: '"Aref Ruqaa", serif', fontSize: 120, fontWeight: 700, lineHeight: 1.45, zIndex: 3 }),
+        rule({ x: 50, y: 58, width: 10, height: 0.3, color: gold, thickness: 3, zIndex: 2 }),
+        paragraph({ x: 50, y: 67, width: 80, height: 12, role: 'body', text: '«إِضَاعَةُ الوَقْتِ أَشَدُّ مِنَ المَوْتِ؛ لِأَنَّ إِضَاعَةَ الوَقْتِ تَقْطَعُكَ عَنِ اللهِ وَالدَّارِ الآخِرَةِ»', color: accent, fontFamily: '"thmanyah serif display", serif', fontSize: 50, textAlign: 'center', lineHeight: 1.6, zIndex: 3 }),
+        paragraph({ x: 50, y: 75.5, width: 60, height: 4, role: 'poet', text: '— ابْنُ القَيِّمِ، الفَوَائِدُ', color: gold, fontFamily: '"thmanyah serif display", serif', fontSize: 34, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+        paragraph({ x: 50, y: 85, width: 76, height: 5, role: 'meta', text: 'اكْتُبْ جَوَابَكَ فِي التَّعْلِيقَاتِ، وَاحْفَظِ المَنْشُورَ', color: white, opacity: 0.8, fontFamily: '"thmanyah sans", sans-serif', fontSize: 30, fontWeight: 500, textAlign: 'center', lineHeight: 1.4, zIndex: 2 }),
       ];
     },
   },
@@ -397,15 +404,15 @@ const RAW_PRESETS: StylePreset[] = [
       const ink = '#1A1A1A';
       const red = '#C0392B';
       return [
-        label({ x: 50, y: 5, width: 70, height: 3.5, text: 'MIRACLES OF CREATION · 03', color: red, letterSpacing: 6, fontSize: 20, fontWeight: 600, zIndex: 2 }),
+        label({ x: 50, y: 5, width: 70, height: 3.5, text: 'آيَاتٌ فِي الخَلْقِ · ٣', color: red, fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 28, fontWeight: 700, zIndex: 2 }),
         verse({ x: 50, y: 16, width: 90, height: 16, role: 'quote', text: 'وَفِي السَّمَاءِ رِزْقُكُمْ وَمَا تُوعَدُونَ', color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 80, textAlign: 'center', lineHeight: 1.6, baytLayout: 'stacked', zIndex: 3 }),
-        paragraph({ x: 50, y: 26.5, width: 44, height: 4.5, role: 'poet', text: '[ الذَّارِيَات : ٢٢ ]', color: '#6E6E6E', fontFamily: '"thmanyah serif display", serif', fontSize: 32, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+        paragraph({ x: 50, y: 26.5, width: 70, height: 4.5, role: 'poet', text: '[ الذَّارِيَات : ٢٢ ] · قَالَ ابْنُ كَثِيرٍ: يَعْنِي المَطَرَ', color: '#5E5E5E', fontFamily: '"thmanyah serif display", serif', fontSize: 32, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
         // large image slot bleeding to edges
-        imageSlot({ x: 50, y: 61, width: 100, height: 54, src: '', fit: 'cover', objectPosition: 'center', fadeMask: false, borderRadius: 0, zIndex: 2 }),
+        imageSlot({ x: 50, y: 61, width: 100, height: 54, src: '/api/photos/file/qabas-dunes', fit: 'cover', objectPosition: 'top', fadeMask: false, borderRadius: 0, zIndex: 2 }),
         // red annotation marker pinned on the illustration
-        paragraph({ x: 24, y: 61, width: 8, height: 6, role: 'ornament', text: '↖', color: red, fontFamily: '"Inter", sans-serif', fontSize: 56, textAlign: 'center', fontWeight: 700, lineHeight: 1, zIndex: 4 }),
-        paragraph({ x: 35, y: 65.5, width: 18, height: 6, role: 'ornament', text: 'تَأَمَّلْ', color: red, fontFamily: '"thmanyah serif display", serif', fontSize: 44, textAlign: 'center', fontWeight: 700, lineHeight: 1.3, zIndex: 4 }),
-        footer({ x: 16, y: 94, width: 28, text: '© QABAS', color: ink, textAlign: 'left', letterSpacing: 4, fontSize: 18, zIndex: 2 }),
+        paragraph({ x: 24, y: 47, width: 8, height: 6, role: 'ornament', text: '↖', color: '#FFFFFF', fontFamily: '"Inter", sans-serif', fontSize: 56, textAlign: 'center', fontWeight: 700, lineHeight: 1, zIndex: 4 }),
+        paragraph({ x: 38, y: 51.5, width: 26, height: 6, role: 'ornament', text: 'مِنْهَا يَنْزِلُ المَطَرُ', color: '#FFFFFF', fontFamily: '"thmanyah serif display", serif', fontSize: 40, textAlign: 'center', fontWeight: 700, lineHeight: 1.3, zIndex: 4 }),
+        logo({ x: 14, y: 94, width: 16, height: 5, text: BRAND, color: ink, fontFamily: 'OYMandisa', fontSize: 36, textAlign: 'left', zIndex: 2 }),
         dots({ x: 82, y: 94, count: 7, activeIndex: 2, color: '#C8C8C8', activeColor: ink, width: 26, zIndex: 2 }),
       ];
     },
@@ -427,13 +434,14 @@ const RAW_PRESETS: StylePreset[] = [
       const gold = '#E0C56E';
       return [
         // full-bleed image
-        imageSlot({ x: 50, y: 50, width: 100, height: 100, src: '', fit: 'cover', objectPosition: 'center', fadeMask: true, borderRadius: 0, zIndex: 1 }),
+        imageSlot({ x: 50, y: 50, width: 100, height: 100, src: '/api/photos/file/qabas-dunes', fit: 'cover', objectPosition: 'center', fadeMask: false, borderRadius: 0, zIndex: 1 }),
         // top dark gradient (a tall rectangle as paragraph-boxed with transparent->black gradient via CSS later)
         paragraph({ x: 50, y: 24, width: 100, height: 48, text: '', color: white, boxed: true, boxBg: 'linear-gradient(to bottom, rgba(0,0,0,0.88), rgba(0,0,0,0.55) 55%, rgba(0,0,0,0))', boxColor: white, fontFamily: '"Inter", sans-serif', fontSize: 1, zIndex: 2 }),
-        verse({ x: 50, y: 22, width: 82, height: 18, role: 'quote', text: SADR, color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 88, textAlign: 'center', lineHeight: 1.6, baytLayout: 'stacked', zIndex: 3 }),
-        label({ x: 18, y: 6, width: 30, height: 3.5, text: 'CINEMATIC · 04', color: gold, textAlign: 'left', letterSpacing: 5, fontSize: 18, fontWeight: 600, zIndex: 4 }),
-        label({ x: 82, y: 6, width: 30, height: 3.5, text: 'DIWAN', color: white, textAlign: 'right', letterSpacing: 5, fontSize: 18, fontWeight: 600, zIndex: 4 }),
-        paragraph({ x: 50, y: 37, width: 60, height: 9, role: 'poet', text: '• الشَّاعِرُ: المُتَنَبِّي\n• المَصْدَرُ: الدِّيوَانُ', color: gold, fontFamily: '"thmanyah serif display", serif', fontSize: 34, textAlign: 'center', lineHeight: 1.6, zIndex: 4 }),
+        verse({ x: 50, y: 24, width: 84, height: 24, role: 'quote', text: 'إِذَا غَامَرْتَ فِي شَرَفٍ مَرُومِ\nفَلا تَقْنَعْ بِمَا دُونَ النُّجُومِ', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 88, textAlign: 'center', lineHeight: 1.6, baytLayout: 'stacked', zIndex: 3 }),
+        label({ x: 18, y: 6, width: 30, height: 3.5, text: 'بَيْتٌ وَمَعْنًى', color: gold, fontFamily: '"thmanyah sans", sans-serif', textAlign: 'left', letterSpacing: 0, fontSize: 26, fontWeight: 700, zIndex: 4 }),
+        label({ x: 82, y: 6, width: 30, height: 3.5, text: 'مِنْ دِيوَانِ العَرَبِ', color: white, fontFamily: '"thmanyah sans", sans-serif', textAlign: 'right', letterSpacing: 0, fontSize: 26, fontWeight: 500, zIndex: 4 }),
+        paragraph({ x: 50, y: 41, width: 70, height: 4.5, role: 'poet', text: '— أَبُو الطَّيِّبِ المُتَنَبِّي', color: gold, fontFamily: '"thmanyah serif display", serif', fontSize: 40, textAlign: 'center', lineHeight: 1.4, zIndex: 4 }),
+        paragraph({ x: 50, y: 88, width: 80, height: 4, role: 'meta', text: 'لا تَرْضَ بِالقَلِيلِ وَأَنْتَ قَادِرٌ عَلَى الكَثِيرِ', color: white, opacity: 0.85, fontFamily: '"thmanyah sans", sans-serif', fontSize: 30, fontWeight: 500, textAlign: 'center', lineHeight: 1.4, zIndex: 4 }),
         logo({ x: 15, y: 94, width: 18, height: 5, text: BRAND, color: white, fontFamily: 'OYMandisa', fontSize: 36, textAlign: 'left', zIndex: 4 }),
       ];
     },
@@ -460,17 +468,17 @@ const RAW_PRESETS: StylePreset[] = [
       const yA = tall ? 24 : 25; // first speaker row centre
       const yB = tall ? 62 : 66; // second speaker row centre
       return [
-        label({ x: 50, y: tall ? 6 : 6.5, text: 'DIALOGUE · 01', color: gold, letterSpacing: 6, fontSize: 18, zIndex: 2 }),
+        label({ x: 50, y: tall ? 6 : 6.5, width: 70, height: 3.6, text: 'سُؤَالٌ وَجَوَابٌ', color: gold, fontFamily: '"thmanyah sans", sans-serif', letterSpacing: 0, fontSize: 30, fontWeight: 700, zIndex: 2 }),
         rule({ x: 50, y: (yA + yB) / 2, width: 64, height: 0.2, color: 'rgba(224,197,110,0.35)', thickness: 1, zIndex: 2 }),
         // first speaker: portrait on the right, words beside it
-        imageSlot({ x: 80, y: yA - 2, width: disc, height: disc / ar, src: '', fit: 'cover', objectPosition: 'top', fadeMask: false, borderRadius: 50, zIndex: 2 }),
-        paragraph({ x: 80, y: yA - 2 + disc / ar / 2 + 3.5, width: 30, height: 4, text: 'السَّائِلُ', color: gold, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 30, textAlign: 'center', zIndex: 3 }),
-        paragraph({ x: 36, y: yA, width: 60, height: 16, text: 'مَا أَجْمَلُ شَيْءٍ فِي هَذَا العَالَمِ؟', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 54, textAlign: 'right', lineHeight: 1.6, zIndex: 3 }),
+        imageSlot({ x: 80, y: yA - 2, width: disc, height: disc / ar, src: '/api/photos/file/qabas-dunes', fit: 'cover', objectPosition: 'center', fadeMask: false, borderRadius: 50, zIndex: 2 }),
+        paragraph({ x: 80, y: yA - 2 + disc / ar / 2 + 3.5, width: 30, height: 4, text: 'سَائِلٌ', color: gold, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 34, textAlign: 'center', zIndex: 3 }),
+        paragraph({ x: 36, y: yA, width: 60, height: 16, role: 'body', text: 'مَتَى يَجِدُ العَبْدُ طَعْمَ الرَّاحَةِ؟', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 62, textAlign: 'right', lineHeight: 1.6, zIndex: 3 }),
         // second speaker: portrait on the left, the answer beside it
-        imageSlot({ x: 20, y: yB - 2, width: disc, height: disc / ar, src: '', fit: 'cover', objectPosition: 'top', fadeMask: false, borderRadius: 50, zIndex: 2 }),
-        paragraph({ x: 20, y: yB - 2 + disc / ar / 2 + 3.5, width: 30, height: 4, text: 'الحَكِيمُ', color: gold, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 30, textAlign: 'center', zIndex: 3 }),
+        imageSlot({ x: 20, y: yB - 2, width: disc, height: disc / ar, src: '/api/photos/file/qabas-arches', fit: 'cover', objectPosition: 'center', fadeMask: false, borderRadius: 50, zIndex: 2 }),
+        paragraph({ x: 20, y: yB - 2 + disc / ar / 2 + 3.5, width: 30, height: 4, text: 'الإِمَامُ أَحْمَدُ', color: gold, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 34, textAlign: 'center', zIndex: 3 }),
         // right-aligned text with x > 60 is placed by its right edge (normalizeLayout): box 34–94 %
-        paragraph({ x: 94, y: yB, width: 60, height: 22, text: 'الصَّمْتُ حِينَ يَحِنُّ القَلْبُ، وَالكَلِمَةُ حِينَ يَبْحَثُ عَنْ أُنْسٍ.', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 54, textAlign: 'right', lineHeight: 1.6, zIndex: 3 }),
+        paragraph({ x: 94, y: yB, width: 60, height: 22, role: 'quote', text: 'عِنْدَ أَوَّلِ قَدَمٍ يَضَعُهَا فِي الجَنَّةِ.', color: white, fontFamily: '"thmanyah serif display", serif', fontSize: 72, textAlign: 'right', lineHeight: 1.6, zIndex: 3 }),
         logo({ x: 50, y: tall ? 94 : 93, text: BRAND, color: gold, fontFamily: 'OYMandisa', fontSize: 34, zIndex: 2 }),
       ];
     },
@@ -518,15 +526,15 @@ const RAW_PRESETS: StylePreset[] = [
         }),
         paragraph({
           x: 7, y: hdr + 9.2 * k + 0.5, width: 46, height: 3 * k,
-          role: 'archive', text: 'TAREFE ARCHIVE • دُرَرُ الطَّرِيفِي', color: '#8A827A',
-          fontFamily: '"thmanyah serif text", serif', fontSize: 15, textAlign: 'left', zIndex: 3,
+          role: 'archive', text: 'سِلْسِلَةُ دُرَرِ الطَّرِيفِيِّ • احْفَظْهَا', color: '#736E69',
+          fontFamily: '"thmanyah serif text", serif', fontSize: 18, textAlign: 'left', zIndex: 3,
         }),
         // Hairline divider across top
         rule({ x: 50, y: hdr + 12.5 * k + 0.5, width: 86, height: 0.2, color: '#E1DACD', thickness: 1, zIndex: 2 }),
         // Top Right Category Pill
         paragraph({
           x: 78, y: hdr + 7.2 * k + 0.5, width: 28, height: 5.5 * k,
-          role: 'category', text: 'الحق والباطل •', boxed: true, boxBg: '#FFFFFF',
+          role: 'category', text: 'الحَقُّ وَالبَاطِلُ', boxed: true, boxBg: '#FFFFFF',
           boxBorder: '1px solid #D4AF73', boxColor: '#8E1B1B', boxRadius: 14,
           fontFamily: '"thmanyah serif text", serif', fontSize: 22, textAlign: 'center', zIndex: 3,
         }),
@@ -537,11 +545,11 @@ const RAW_PRESETS: StylePreset[] = [
           color: '#1A1817', fontFamily: '"NT Panorama Naskh", serif',
           fontSize: 48, lineHeight: 1.5, textAlign: 'center', highlightColor: '#FFF38C', zIndex: 4,
         }),
-        // English Translation (Georgia Italic)
+        // Takeaway line in Arabic (the slot the English translation used to fill)
         paragraph({
-          x: 50, y: L.transY, width: 84, height: 7 * k,
-          role: 'translation', text: 'Whoever recognizes the truth must adhere to it even if he stands alone. On the Day of Resurrection, he will be questioned about the truth, not about the people who were with him.',
-          color: '#665F58', fontFamily: '"Georgia", serif', fontStyle: 'italic', fontSize: 19, textAlign: 'center', lineHeight: 1.4, zIndex: 4,
+          x: 50, y: L.transY, width: 84, height: 5 * k,
+          role: 'translation', text: 'الخُلَاصَةُ: الحَقُّ لا يُوزَنُ بِكَثْرَةِ مَنْ مَعَهُ.',
+          color: '#8E1B1B', fontFamily: '"thmanyah sans", sans-serif', fontWeight: 700, fontSize: 28, textAlign: 'center', lineHeight: 1.4, zIndex: 4,
         }),
         // Scholar Signature
         paragraph({
@@ -589,11 +597,11 @@ const RAW_PRESETS: StylePreset[] = [
           role: 'quote', text: '«لسنا أمة (اقرأ) مجردة، بل نحن أمة: ﴿اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ﴾ فالقراءةُ بلا قيدٍ إيمانيّ قد تصنعُ ==مستبداً أو مفسداً==»',
           color: '#1A1918', fontFamily: '"thmanyah serif display", serif', fontSize: 44, lineHeight: 1.6, textAlign: 'right', highlightColor: '#FFF38C', zIndex: 3,
         }),
-        // Left Column: Translation
+        // Left Column: takeaway line in Arabic (the slot the English translation used to fill)
         paragraph({
-          x: 28, y: 47.5, width: 46, height: 9,
-          role: 'translation', text: '"We are not merely the nation of \'Read\'—we are the nation of: \'Read in the name of your Lord who created.\'"',
-          color: '#54504D', fontFamily: '"Georgia", serif', fontStyle: 'italic', fontSize: 20, textAlign: 'right', lineHeight: 1.4, zIndex: 3,
+          x: 28, y: 47.5, width: 46, height: 7,
+          role: 'translation', text: 'الخُلَاصَةُ: القِرَاءَةُ وَسِيلَةٌ، وَالإِيمَانُ بُوصَلَتُهَا.',
+          color: '#8E1B1B', fontFamily: '"thmanyah sans", sans-serif', fontWeight: 700, fontSize: 28, textAlign: 'right', lineHeight: 1.45, zIndex: 3,
         }),
         // Scholar Attribution
         paragraph({
@@ -603,14 +611,14 @@ const RAW_PRESETS: StylePreset[] = [
         }),
         paragraph({
           x: 28, y: 63.5, width: 46, height: 3.5,
-          role: 'scholar-latin', text: 'Dr. Nayef Bin Nahar · Director of Ibn Khaldon Center',
-          color: '#54504D', fontFamily: '"Inter", sans-serif', fontSize: 15, textAlign: 'right', zIndex: 3,
+          role: 'scholar-latin', text: 'مُدِيرُ مَرْكَزِ ابْنِ خَلْدُونَ لِلْعُلُومِ الإِنْسَانِيَّةِ',
+          color: '#54504D', fontFamily: '"thmanyah sans", sans-serif', fontSize: 22, textAlign: 'right', zIndex: 3,
         }),
-        // Stamp Footer
+        // Stamp Footer: the brand mark and a save prompt on the sand band
+        logo({ x: 10, y: 91, width: 14, height: 5, text: BRAND, color: '#8E1B1B', fontFamily: 'OYMandisa', fontSize: 40, textAlign: 'left', zIndex: 2 }),
         paragraph({
-          // left-aligned text with x < 40 is placed by its left edge (normalizeLayout): box 5–51 %
-          x: 5, y: 92, width: 46, height: 3,
-          text: 'CRAFTED BY QABAS 2026', color: '#9E2A2B', fontFamily: '"Inter", sans-serif', fontSize: 15, letterSpacing: 3, textAlign: 'left', zIndex: 2,
+          x: 34, y: 91, width: 30, height: 4,
+          text: 'احْفَظْ لِتَعُودَ إِلَيْهِ', color: '#54504D', fontFamily: '"thmanyah sans", sans-serif', fontSize: 24, fontWeight: 500, textAlign: 'center', zIndex: 2,
         }),
         // Right Scholar Portrait: a tall window that stands on the sand band, fully inside the canvas
         imageSlot({
@@ -644,8 +652,8 @@ const RAW_PRESETS: StylePreset[] = [
         // Category / Podcast Badge
         paragraph({
           x: 50, y: 5.5, width: 80, height: 4,
-          role: 'category', text: 'حِوَارَاتٌ فِكْرِيَّةٌ • بَوْدْكَاسْت', color: '#8E1B1B',
-          fontFamily: '"thmanyah serif text", serif', fontSize: 24, textAlign: 'center', zIndex: 3,
+          role: 'category', text: 'مِنَ الحَلْقَةِ • حِوَارَاتٌ فِكْرِيَّةٌ', color: '#8E1B1B',
+          fontFamily: '"thmanyah sans", sans-serif', fontWeight: 700, fontSize: 28, textAlign: 'center', zIndex: 3,
         }),
         // Top Quote
         paragraph({
@@ -656,8 +664,8 @@ const RAW_PRESETS: StylePreset[] = [
         // Translation
         paragraph({
           x: 50, y: ar > 1 ? 30 : 32, width: 80, height: ar > 1 ? 6 : 7,
-          role: 'translation', text: '"Freedom is not an end in itself; rather it is a means to achieve justice and cultivate the earth in truth."',
-          color: '#54504D', fontFamily: '"Georgia", serif', fontStyle: 'italic', fontSize: 21, textAlign: 'center', lineHeight: 1.4, zIndex: 3,
+          role: 'translation', text: 'الخُلَاصَةُ: الحُرِّيَّةُ طَرِيقٌ إِلَى العَدْلِ، لا نِهَايَةُ الطَّرِيقِ.',
+          color: '#8E1B1B', fontFamily: '"thmanyah sans", sans-serif', fontWeight: 700, fontSize: 28, textAlign: 'center', lineHeight: 1.4, zIndex: 3,
         }),
         // Scholar Name
         paragraph({
@@ -718,8 +726,8 @@ const RAW_PRESETS: StylePreset[] = [
         }),
         paragraph({
           x: 50, y: nameY + 5 * k, width: 76, height: 3.5 * k,
-          role: 'scholar-latin', text: 'SHEIKH ABDULAZIZ AL-TAREFE', color: '#7D756C',
-          fontFamily: '"Inter", sans-serif', fontSize: 16, letterSpacing: 4, textAlign: 'center', zIndex: 3,
+          role: 'scholar-latin', text: 'مِنْ دُرَرِ الشَّيْخِ • فِي إِصْلَاحِ القُلُوبِ', color: '#7D756C',
+          fontFamily: '"thmanyah sans", sans-serif', fontSize: 22, letterSpacing: 0, textAlign: 'center', zIndex: 3,
         }),
         // Diamond Hairline
         paragraph({
@@ -736,8 +744,8 @@ const RAW_PRESETS: StylePreset[] = [
         // Translation
         paragraph({
           x: 50, y: ar > 1.5 ? 71 : ar > 1 ? 74 : 79, width: 80, height: 8 * k,
-          role: 'translation', text: '"Goodness is like water; it must be repeated even if known. Hearts are influenced by repeated evil, and the reminder of good cleanses their malice."',
-          color: '#6B645C', fontFamily: '"Georgia", serif', fontStyle: 'italic', fontSize: 22, textAlign: 'center', lineHeight: 1.4, zIndex: 3,
+          role: 'translation', text: 'الخُلَاصَةُ: لا تَمَلَّ مِنْ تَكْرَارِ الخَيْرِ، فَالقُلُوبُ تَنْسَى.',
+          color: '#8E1B1B', fontFamily: '"thmanyah sans", sans-serif', fontWeight: 700, fontSize: 28, textAlign: 'center', lineHeight: 1.4, zIndex: 3,
         }),
         // Source
         paragraph({
@@ -778,26 +786,31 @@ const RAW_PRESETS: StylePreset[] = [
         // Topic header
         paragraph({
           x: 50, y: 27, width: 70, height: 5.5,
-          role: 'theme', text: 'رِثَـاءُ ابْنِهِ مُحَمَّد', color: gold, fontFamily: '"thmanyah serif display", serif', fontSize: 44, lineHeight: 1.4, textAlign: 'center', zIndex: 3,
+          role: 'theme', text: 'أَشْهَرُ لَيْلٍ فِي الشِّعْرِ العَرَبِيِّ', color: gold, fontFamily: '"thmanyah serif display", serif', fontSize: 44, lineHeight: 1.4, textAlign: 'center', zIndex: 3,
         }),
         // Gold hairline divider
         rule({ x: 50, y: 32, width: 18, height: 0.2, color: gold, thickness: 1.5, zIndex: 2 }),
         // Main verse in pure white calligraphy
         verse({
           x: 50, y: 50, width: 90, height: 30,
-          role: 'quote', text: `${SADR}\n${AJUZ}`, color: '#FFFFFF', fontFamily: '"NT Panorama Naskh", serif', fontSize: 92, lineHeight: 1.8, zIndex: 4,
+          role: 'quote', text: 'وَلَيْلٍ كَمَوْجِ البَحْرِ أَرْخَى سُدُولَهُ\nعَلَيَّ بِأَنْوَاعِ الهُمُومِ لِيَبْتَلِي', color: '#FFFFFF', fontFamily: '"NT Panorama Naskh", serif', fontSize: 92, lineHeight: 1.8, zIndex: 4,
           shadow: true,
         }),
         // Poet attribution
         paragraph({
           x: 50, y: 70, width: 60, height: 5.5,
-          role: 'poet', text: '— ابْنُ الرُّومِيّ —', color: gold, fontFamily: '"thmanyah serif display", serif', fontSize: 44, lineHeight: 1.4, textAlign: 'center', zIndex: 3,
+          role: 'poet', text: '— امْرُؤُ القَيْسِ —', color: gold, fontFamily: '"thmanyah serif display", serif', fontSize: 44, lineHeight: 1.4, textAlign: 'center', zIndex: 3,
+        }),
+        // Context line: where the bayt comes from
+        paragraph({
+          x: 50, y: 76, width: 80, height: 4,
+          role: 'meta', text: 'مِنَ المُعَلَّقَةِ • سُدُولُهُ: سُتُورُهُ', color: '#A0A5B0', fontFamily: '"thmanyah sans", sans-serif', fontSize: 28, fontWeight: 500, lineHeight: 1.4, textAlign: 'center', zIndex: 3,
         }),
         // Bottom hairline above the footer
         rule({ x: 50, y: 89, width: 84, height: 0.2, color: '#2A2E38', thickness: 1, zIndex: 2 }),
         // Bottom identity footer
         footer({
-          x: 50, y: 93.5, width: 80, height: 4.5, text: 'دِيوَانُ قَبَس • أَدَبٌ وَشِعْرٌ عَرَبِيّ', color: '#A0A5B0', fontFamily: '"thmanyah serif display", serif', fontSize: 24, letterSpacing: 0, zIndex: 2,
+          x: 50, y: 93.5, width: 80, height: 4.5, text: 'احْفَظِ البَيْتَ • وَشَارِكْهُ مَنْ يَسْهَرُ', color: '#A0A5B0', fontFamily: '"thmanyah serif display", serif', fontSize: 24, letterSpacing: 0, zIndex: 2,
         }),
       ];
     },
@@ -836,12 +849,12 @@ const RAW_PRESETS: StylePreset[] = [
         // Topic badge
         paragraph({
           x: 50, y: 24, width: 84, height: 5.5,
-          role: 'theme', text: 'فِي تَشْرِيحِ الفَقْدِ وَأَلَمِ الرَّحِيل', color: terracotta, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 40, lineHeight: 1.4, textAlign: 'center', zIndex: 3,
+          role: 'theme', text: 'دُمُوعٌ تَشْفِي.. وَلا تُعِيدُ', color: terracotta, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 44, lineHeight: 1.4, textAlign: 'center', zIndex: 3,
         }),
         // Main verse in thmanyah serif display (editorial serif, lighter than the old heavy display face)
         verse({
           x: 50, y: 46, width: 90, height: 30,
-          role: 'quote', text: `${SADR}\n${AJUZ}`, color: '#1A1817', fontFamily: '"thmanyah serif display", serif', fontSize: 88, lineHeight: 1.8, zIndex: 3,
+          role: 'quote', text: 'بُكَاؤُكُمَا يَشْفِي وَإِنْ كَانَ لا يُجْدِي\nفَجُودَا فَقَدْ أَوْدَى نَظِيرُكُمَا عِنْدِي', color: '#1A1817', fontFamily: '"thmanyah serif display", serif', fontSize: 88, lineHeight: 1.8, zIndex: 3,
         }),
         // Diamond divider
         paragraph({
@@ -856,7 +869,7 @@ const RAW_PRESETS: StylePreset[] = [
         // Lower zone: context line
         paragraph({
           x: 50, y: 94, width: 84, height: 4.5,
-          role: 'meta', text: 'رِثَاءُ ابْنِهِ مُحَمَّد • بَغْدَاد، ٢٨٣ هـ', color: '#6E695F', fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 26, lineHeight: 1.4, textAlign: 'center', zIndex: 3,
+          role: 'meta', text: 'مَطْلَعُ دَالِيَّتِهِ فِي رِثَاءِ ابْنِهِ مُحَمَّدٍ • يُخَاطِبُ عَيْنَيْهِ', color: '#6E695F', fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 26, lineHeight: 1.4, textAlign: 'center', zIndex: 3,
         }),
       ];
     },
@@ -882,25 +895,25 @@ const RAW_PRESETS: StylePreset[] = [
         // Chapter Monospace Index
         paragraph({
           x: 50, y: 7.5, width: 88, height: 3.5,
-          role: 'counter-label', text: '[ 01 / 10 ]  •  BIOCOMPUTING & CREATION', color: gold,
-          fontFamily: '"DejaVu Sans Mono", monospace', fontSize: 20, lineHeight: 1.3, letterSpacing: 2, textAlign: 'center', zIndex: 2,
+          role: 'counter-label', text: '١ / ٥  •  سِلْسِلَةُ طَالِبِ العِلْمِ', color: gold,
+          fontFamily: '"thmanyah sans", sans-serif', fontSize: 28, fontWeight: 700, lineHeight: 1.3, letterSpacing: 0, textAlign: 'center', zIndex: 2,
         }),
         // Hero visual image frame
         imageSlot({
           x: 50, y: 33, width: 84, height: 36,
-          src: '/api/photos/file/al-tarefe-default', fit: 'cover', borderRadius: 4, boxRadius: 4, zIndex: 2,
+          src: '/api/photos/file/qabas-manuscript', fit: 'cover', borderRadius: 4, boxRadius: 4, zIndex: 2,
           fadeMask: false, boxBorder: '1px solid #414652',
         }),
         // Main Headline
         headline({
           x: 50, y: 60.5, width: 90, height: 9,
-          role: 'heading', text: 'حَاسُوبٌ مِنْ خَلَايَا بَشَرِيَّةٍ حَيَّة!', color: ink,
-          fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 72, lineHeight: 1.3, textAlign: 'center', zIndex: 3,
+          role: 'heading', text: 'سِرُّ الحِفْظِ عِنْدَ الشَّافِعِيِّ', color: ink,
+          fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 76, lineHeight: 1.3, textAlign: 'center', zIndex: 3,
         }),
         // Subtitle
         paragraph({
           x: 50, y: 70.5, width: 86, height: 6,
-          role: 'body', text: 'بَيْنَ إِعْجَازِ الخَلْقِ.. وَأَوْهَامِ الوَعْيِ الآلِيّ', color: '#C9C3B8',
+          role: 'body', text: 'شَكْوَى إِلَى شَيْخِهِ وَكِيعٍ.. وَجَوَابٌ فِي بَيْتَيْنِ', color: '#C9C3B8',
           fontFamily: '"NT Panorama Naskh", serif', fontSize: 44, lineHeight: 1.5, textAlign: 'center', zIndex: 3,
         }),
         // Gold hairline between title block and metadata
@@ -908,8 +921,8 @@ const RAW_PRESETS: StylePreset[] = [
         // Coordinates and metadata
         paragraph({
           x: 50, y: 82.5, width: 88, height: 3.5,
-          role: 'location-label', text: '[ 1448 AH — MELBOURNE ]   37.8136° S, 144.9631° E', color: '#A29C91',
-          fontFamily: '"DejaVu Sans Mono", monospace', fontSize: 17, lineHeight: 1.3, textAlign: 'center', zIndex: 2,
+          role: 'location-label', text: 'اسْحَبْ لِتَعْرِفَ الجَوَابَ', color: '#A29C91',
+          fontFamily: '"thmanyah sans", "DejaVu Sans", sans-serif', fontSize: 26, fontWeight: 500, lineHeight: 1.3, textAlign: 'center', zIndex: 2,
         }),
         // Debossed gold monogram seal (square in px: 10% of 1080 = 8% of 1350)
         seal({ x: 50, y: 90.5, width: 10, height: 8, fontSize: 40, text: 'ق', color: gold, ringColor: '#5A5F6B', zIndex: 3 }),
@@ -961,8 +974,14 @@ const RAW_PRESETS: StylePreset[] = [
         // Quran reader illustration card at bottom right
         imageSlot({
           x: 64, y: 79.5, width: 60, height: 29,
-          src: '/api/photos/file/al-tarefe-default', fit: 'cover', borderRadius: 5, zIndex: 2,
+          src: '/api/photos/file/qabas-manuscript', fit: 'cover', borderRadius: 5, zIndex: 2,
           fadeMask: false, shadow: true,
+        }),
+        // Share prompt beside the card, in the free column on the left
+        paragraph({
+          x: 18, y: 79.5, width: 24, height: 12,
+          text: 'أَرْسِلْهُ\nلِأَهْلِ بَيْتِكَ', color: crimson,
+          fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 38, lineHeight: 1.5, textAlign: 'center', zIndex: 3,
         }),
       ];
     },
@@ -996,11 +1015,11 @@ const RAW_PRESETS: StylePreset[] = [
           text: 'ما أَسفَلَ مِنَ الكَعبَينِ مِنَ الإِزارِ ==ففي النَّارِ==.',
           color: ink, fontFamily: '"Asal Arabic ITF", sans-serif', fontSize: 72, lineHeight: 1.6, textAlign: 'center', zIndex: 3,
         }),
-        // English Translation
+        // Short explanation line in Arabic (the slot the English translation used to fill)
         paragraph({
-          x: 50, y: 29.5, width: 86, height: 7,
-          text: 'The Prophet (pbuh) said, "The part of an Izar which hangs below the ankles is in the Fire."',
-          color: '#4F4943', fontFamily: '"Georgia", serif', fontSize: 28, lineHeight: 1.45, textAlign: 'center', zIndex: 3,
+          x: 50, y: 29.5, width: 86, height: 6,
+          text: 'الإِزَارُ: مَا يُلْبَسُ أَسْفَلَ البَدَنِ، وَالكَعْبَانِ: العَظْمَتَانِ البَارِزَتَانِ عِنْدَ مَفْصِلِ القَدَمِ.',
+          color: '#4F4943', fontFamily: '"thmanyah sans", sans-serif', fontWeight: 500, fontSize: 28, lineHeight: 1.45, textAlign: 'center', zIndex: 3,
         }),
         // Multi-diamond metadata strip
         paragraph({
@@ -1013,7 +1032,7 @@ const RAW_PRESETS: StylePreset[] = [
         // Center illustration frame
         imageSlot({
           x: 50, y: 67, width: 84, height: 46,
-          src: '/api/photos/file/al-tarefe-default', fit: 'cover', borderRadius: 5, zIndex: 2,
+          src: '/api/photos/file/qabas-manuscript', fit: 'cover', borderRadius: 5, zIndex: 2,
           fadeMask: false, shadow: true,
         }),
         // Page counter
@@ -1055,8 +1074,8 @@ const RAW_PRESETS: StylePreset[] = [
         // Social handle
         label({
           x: 50, y: 42.4, width: 40, height: 2.4, role: 'ornament',
-          text: 'EQTIBASCLUB', color: navy, opacity: 0.75,
-          fontFamily: '"Inter", sans-serif', fontSize: 20, letterSpacing: 6, fontWeight: 600, textAlign: 'center', zIndex: 3,
+          text: 'احْفَظْهَا قَبْلَ أَنْ تُخَاصِمَ', color: navy, opacity: 0.8,
+          fontFamily: '"thmanyah sans", sans-serif', fontSize: 26, letterSpacing: 0, fontWeight: 700, textAlign: 'center', zIndex: 3,
         }),
         // Scholar cutout, standing on the bottom edge, right of centre
         imageSlot({
@@ -1154,19 +1173,19 @@ const RAW_PRESETS: StylePreset[] = [
         // Postcard caption along the top edge of the card
         label({
           x: 21, y: 16.2, width: 24, height: 2.2, role: 'ornament',
-          text: 'CARTE POSTALE', color: '#9C8F7F',
-          fontFamily: '"Inter", sans-serif', fontSize: 16, letterSpacing: 5, fontWeight: 600, textAlign: 'center', zIndex: 2,
+          text: 'بِطَاقَةٌ مِنَ الدِّيوَانِ', color: '#9C8F7F',
+          fontFamily: '"thmanyah sans", sans-serif', fontSize: 22, letterSpacing: 0, fontWeight: 700, textAlign: 'center', zIndex: 2,
         }),
         // Author portrait in center with warm amber halo
         imageSlot({
           x: 50, y: 34, width: 50, height: 30, objectPosition: 'bottom',
-          src: '/api/photos/file/al-tarefe-default', fit: 'contain', zIndex: 2,
+          src: '/api/photos/file/qabas-manuscript', fit: 'cover', maskShape: 'arch', zIndex: 2,
           fadeMask: false, halo: true, haloColor: '#F2A33A', haloSize: 150, shadow: true,
         }),
         // Author pinned name pill, straddling the postcard's bottom edge
         paragraph({
           x: 50, y: 54.4, width: 40, height: 5.2, role: 'poet',
-          text: 'محمود درويش', color: '#5C381E', boxed: true, boxBg: '#FAF7F2', boxBorder: '#D9CDB8', boxRadius: 4,
+          text: 'أَبُو الطَّيِّبِ المُتَنَبِّي', color: '#5C381E', boxed: true, boxBg: '#FAF7F2', boxBorder: '#D9CDB8', boxRadius: 4,
           fontFamily: '"thmanyah serif display", serif', fontSize: 38, fontWeight: 700, textAlign: 'center', zIndex: 4,
         }),
         // 3D Quotation Glyph, tucked on the note card's top corner
@@ -1177,7 +1196,7 @@ const RAW_PRESETS: StylePreset[] = [
         // Pinned Note Card with Dark Bold Quote (the main text)
         paragraph({
           x: 50, y: 77.5, width: 86, height: 27, role: 'quote',
-          text: 'هناك من يرى الحب حياة، وهناك من يراه كذبة، كلاهما صادق فالأول التقى بروحه، والثاني فقدها.',
+          text: 'أَعَزُّ مَكَانٍ فِي الدُّنَى سَرْجُ سَابِحٍ\nوَخَيْرُ جَلِيسٍ فِي الزَّمَانِ كِتَابُ',
           color: ink, boxed: true, boxBg: '#FAF8F5', boxBorder: '#D9CFBE', boxRadius: 6,
           fontFamily: '"thmanyah serif display", serif', fontSize: 56, fontWeight: 700, lineHeight: 1.6, textAlign: 'center', zIndex: 3,
         }),
@@ -1201,8 +1220,8 @@ const RAW_PRESETS: StylePreset[] = [
       return [
         // Monochrome portrait on left side, standing on the bottom edge
         imageSlot({
-          x: 27, y: 62, width: 46, height: 66, objectPosition: 'bottom',
-          src: '/api/photos/file/al-tarefe-default', fit: 'contain', zIndex: 2,
+          x: 27, y: 62, width: 46, height: 66, objectPosition: 'center',
+          src: '/api/photos/file/qabas-arches', fit: 'cover', maskShape: 'arch', zIndex: 2,
           fadeMask: false, shadow: true,
         }),
         // Notebook paper card on right side
@@ -1218,7 +1237,7 @@ const RAW_PRESETS: StylePreset[] = [
         // Display Quote with solid mustard highlight boxes (the main text)
         paragraph({
           x: 70, y: 44, width: 42, height: 46, role: 'quote',
-          text: '==العزلة زاوية==\nصغيرة يقف\n==فيها المرء==\n==أمام عقله.==',
+          text: '==مَنْ أَرَادَ==\n==الإِنْصَافَ==\nفَلْيَتَوَهَّمْ نَفْسَهُ\n==مَكَانَ خَصْمِهِ.==',
           color: ink, fontFamily: '"thmanyah serif display", serif', fontSize: 76, fontWeight: 700, lineHeight: 1.5, textAlign: 'center', zIndex: 3,
         }),
         // Mustard quote glyph at the bottom of the card
@@ -1229,7 +1248,7 @@ const RAW_PRESETS: StylePreset[] = [
         // Author attribution under the card
         paragraph({
           x: 72, y: 83, width: 40, height: 5, role: 'poet',
-          text: '— دستويفسكي', color: ink,
+          text: '— ابْنُ حَزْمٍ', color: ink,
           fontFamily: '"thmanyah serif display", serif', fontSize: 44, fontWeight: 700, textAlign: 'center', zIndex: 2,
         }),
       ];
@@ -1275,7 +1294,7 @@ const RAW_PRESETS: StylePreset[] = [
           text: 'طَوَاهُ الرَّدَى عَنِّي فَأَضْحَى مَزَارُهُ\nبَعِيداً عَلَى قُرْبٍ قَرِيباً عَلَى بُعْدِ',
           color: ink, fontFamily: '"NT Panorama Naskh", serif', fontSize: 84, lineHeight: 2.0, shadow: true, zIndex: 4,
         }),
-        paragraph({ x: 50, y: 61, width: 82, height: 4, role: 'theme', text: 'رِثَاءُ ابْنِهِ مُحَمَّدٍ • تَشْرِيحُ الفَقْدِ وَأَلَمُ الفِرَاق', color: '#B3AEA3', fontFamily: '"thmanyah sans", sans-serif', fontSize: 30, fontWeight: 500, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
+        paragraph({ x: 50, y: 61, width: 82, height: 4, role: 'theme', text: 'بَيْتٌ يَخْتَصِرُ الفَقْدَ • مِنْ رِثَائِهِ لِابْنِهِ مُحَمَّدٍ', color: '#B3AEA3', fontFamily: '"thmanyah sans", sans-serif', fontSize: 30, fontWeight: 500, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
         seal({ x: 50, y: 67.6, width: 7.6, height: 6.08, text: 'ق', fontFamily: '"thmanyah serif display", serif', fontSize: 50, color: gold, ringColor: '#3A3F4C', background: '#101218', zIndex: 3 }),
         label({ x: 50, y: 72.4, width: 44, height: 2, role: 'seal-caption', text: 'AUTHENTIC ARABIC LITERATURE', color: muted, fontFamily: mono, fontSize: 15, letterSpacing: 0, fontWeight: 400, opacity: 0.8, zIndex: 3 }),
         rule({ x: 50, y: 91.11, width: 86.67, height: 0.3, color: subtle, thickness: 1, opacity: 0.63, zIndex: 2 }),
@@ -1325,7 +1344,7 @@ const RAW_PRESETS: StylePreset[] = [
         label({ x: QR, y: 37.1, width: 6, height: 5, role: 'ornament', text: '\u00AB', color: red, fontFamily: '"thmanyah serif display", serif', fontSize: 84, letterSpacing: 0, fontWeight: 400, zIndex: 4 }),
         label({ x: QL, y: 49.5, width: 6, height: 5, role: 'ornament', text: '\u00BB', color: red, fontFamily: '"thmanyah serif display", serif', fontSize: 84, letterSpacing: 0, fontWeight: 400, zIndex: 4 }),
         label({ x: 50, y: 56.4, width: 6, height: 2.2, role: 'ornament', text: '◆', color: red, fontFamily: '"DejaVu Sans", sans-serif', fontSize: 22, letterSpacing: 0, fontWeight: 400, zIndex: 3 }),
-        paragraph({ x: 50, y: 61, width: 82, height: 4, role: 'theme', text: 'رِثَاءُ ابْنِهِ مُحَمَّدٍ • تَشْرِيحُ الفَقْدِ وَأَلَمُ الفِرَاق', color: muted, fontFamily: '"thmanyah sans", sans-serif', fontSize: 30, fontWeight: 500, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
+        paragraph({ x: 50, y: 61, width: 82, height: 4, role: 'theme', text: 'بَيْتٌ يَخْتَصِرُ الفَقْدَ • مِنْ رِثَائِهِ لِابْنِهِ مُحَمَّدٍ', color: muted, fontFamily: '"thmanyah sans", sans-serif', fontSize: 30, fontWeight: 500, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
         seal({ x: 50, y: 67.6, width: 7.6, height: 6.08, text: 'ق', fontFamily: '"thmanyah serif display", serif', fontSize: 50, color: red, ringColor: frame, background: '#F8F3E9', zIndex: 3 }),
         label({ x: 50, y: 72.4, width: 44, height: 2, role: 'seal-caption', text: 'AUTHENTIC ARABIC LITERATURE', color: muted, fontFamily: mono, fontSize: 15, letterSpacing: 0, fontWeight: 400, zIndex: 3 }),
         rule({ x: 50, y: 91.11, width: 86.67, height: 0.3, color: subtle, thickness: 1, zIndex: 2 }),
