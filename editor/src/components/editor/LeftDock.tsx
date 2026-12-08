@@ -186,11 +186,11 @@ export const StylesPanel: React.FC = () => {
 
   return (
     <div className="h-full flex flex-col">
-      <PanelHeader title={t('Styles')} subtitle={`${shown.length} / ${STYLE_PRESETS.length}`}
+      <PanelHeader title={t('Layouts')} subtitle={t('How this post is arranged ({n})', { n: shown.length })}
         action={<button data-testid="styles-mine" onClick={() => setMine((m) => !m)} title={t('Show my text in the previews')}
           className={`h-7 px-2 rounded-md border text-[11px] ${mine ? 'bg-[var(--qabas-ink)] text-white border-[var(--qabas-ink)]' : 'border-[var(--studio-border)]'}`}>{mine ? t('My text') : t('Sample')}</button>} />
       <div className="px-3 pt-2.5 pb-2 space-y-2 border-b border-[var(--studio-border)]">
-        <Input data-testid="styles-search" placeholder={t('Search styles…')} value={q} onChange={(e) => setQ(e.target.value)} className="h-7 text-xs" />
+        <Input data-testid="styles-search" placeholder={t('Search layouts…')} value={q} onChange={(e) => setQ(e.target.value)} className="h-7 text-xs" />
         <div className="flex flex-wrap gap-1">
           {STYLE_CHIPS.map((c) => (
             <button key={c.id} data-testid={`styles-chip-${c.id}`} onClick={() => setChip(c.id)}
@@ -367,7 +367,7 @@ export const PresetsPanel: React.FC = () => {
 
   return (
     <div className="h-full flex flex-col">
-      <PanelHeader title={t('Profile look')} subtitle={t('Palette + fonts + texture for {a} of {b} posts', { a: following, b: posts.length })}
+      <PanelHeader title={t('Colours, fonts & logo')} subtitle={t('Colours, fonts and texture for {a} of {b} posts, plus your logo', { a: following, b: posts.length })}
         action={<Button data-testid="open-profile-grid" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowProfileGrid(true)}><Grid3x3 className="h-3 w-3 me-1" /> {t('Grid')}</Button>} />
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
         <div className="p-3 space-y-2.5">
@@ -571,8 +571,8 @@ export const RenderPanel: React.FC = () => {
 
 // ─────────────────────────────── Shared header ───────────────────────────────
 export const PanelHeader: React.FC<{ title: string; subtitle?: string; action?: React.ReactNode }> = ({ title, subtitle, action }) => (
-  <div className="px-3 py-2.5 border-b border-[var(--studio-border)] flex items-center justify-between">
-    <div>
+  <div className="px-3 py-2.5 border-b border-[var(--studio-border)] flex items-center justify-between gap-2 [&>:last-child:not(:first-child)]:shrink-0 [&>:last-child:not(:first-child)]:whitespace-nowrap">
+    <div className="min-w-0">
       <div className="text-sm font-semibold">{title}</div>
       {subtitle && <div className="text-[10px] text-[var(--studio-muted)]">{subtitle}</div>}
     </div>

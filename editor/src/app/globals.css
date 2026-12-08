@@ -131,6 +131,9 @@
   --studio-rail-bg: var(--qabas-ink);
   --studio-rail-fg: #aab9ce;
   --studio-rail-active: #ffffff;
+  --studio-rail-w: 72px;
+  --studio-mint-ink: #0a6e53; /* mint dark enough for text and marks on the light panels (7:1 on panel) */
+  --studio-mint-wash: #e2f6ee;
   --studio-panel-bg: #faf8f3;
   --studio-canvas-bg: #e9e7e1;
   --studio-border: #dedbd2;
@@ -230,15 +233,24 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 .studio-shell { height: 100dvh; width: 100%; overflow: hidden; }
 .studio-startup { height: 100dvh; display: grid; place-items: center; background: var(--studio-panel-bg); }
 .studio-topbar { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; flex-shrink: 0; border-bottom: 1px solid var(--studio-border); white-space: nowrap; }
-.studio-brand { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; }
-.studio-brand img:first-child { width: 30px; height: 30px; }
-.studio-brand .studio-brand-wordmark { display: none; width: 52px; height: auto; }
-.studio-brand-compact img:first-child { width: 26px; height: 26px; }
+.studio-brand { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+.studio-brand-mark { display: grid; place-items: center; }
+.studio-brand-mark img { width: 32px; height: 32px; }
+.studio-brand .studio-brand-wordmark { display: none; width: 56px; height: auto; }
+.studio-brand-compact .studio-brand-mark img { width: 28px; height: 28px; }
 .studio-startup-brand .studio-brand-wordmark { display: block; width: 76px; }
-.studio-startup-brand .studio-brand img:first-child { width: 44px; height: 44px; }
+.studio-startup-brand .studio-brand-mark img { width: 44px; height: 44px; }
+/* desktop: the mark caps the ink tool rail (same width, flush with the bar's edge), so the studio reads as one ink
+   column with the canvas beside it; the wordmark sits on the light bar right after it */
+@media (min-width: 1100px) {
+  .studio-topbar:has(> .studio-brand-corner) { padding-inline-start: 0; }
+  .studio-brand-corner { align-self: stretch; margin-block: -6px; gap: 12px; }
+  .studio-brand-corner .studio-brand-mark { width: var(--studio-rail-w); align-self: stretch; background: var(--qabas-ink); }
+  .studio-brand-corner .studio-brand-mark img { width: 40px; height: 40px; }
+  .studio-brand-corner .studio-brand-wordmark { display: block; }
+}
 .studio-topbar [data-testid="topbar-export"] { background: var(--qabas-ink); color: var(--qabas-paper); }
 .studio-topbar [data-testid="topbar-export"]:hover { background: #25415c; }
-@media (min-width: 1680px) { .studio-brand .studio-brand-wordmark { display: block; } } /* narrower bars need that room for the tools */
 /* the tools row scrolls sideways when the bar is short of room, instead of sliding under the save / checks / export group */
 .studio-tools { min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 .studio-tools > * { flex-shrink: 0; }
@@ -256,11 +268,38 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 .studio-shell[data-focus="true"] :is(.studio-library, .studio-inspector) { display: none; }
 .studio-library { border-inline-end: 1px solid var(--studio-border); } /* Arabic mirrors the workspace: rail and library on the right, settings on the left */
 .studio-inspector > * { border-inline: 0; border-inline-start: 1px solid var(--studio-border); }
-.studio-rail { overflow-y: auto; scrollbar-width: none; }
-.studio-rail-assistant { flex: 0 0 auto; display: grid; place-items: center; gap: 2px; padding-block: 6px; width: 36px; border-radius: 6px; color: var(--qabas-mint); background: #273f54; font-size: 9px; font-weight: 650; }
+.studio-rail { width: var(--studio-rail-w); padding: 8px 0 10px; gap: 2px; overflow-y: auto; scrollbar-width: none; }
+/* the tools: icon over a short name, so nothing has to be guessed; the open one is white with a mint edge */
+.studio-rail-group { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding-top: 8px; margin-top: 6px; border-top: 1px solid #ffffff1a; }
+.studio-rail-item, .studio-rail-assistant { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 62px; padding: 8px 2px 7px; border-radius: 8px; font-size: 11px; line-height: 1.15; font-weight: 500; text-align: center; color: var(--studio-rail-fg); }
+.studio-rail-item:hover { background: #ffffff12; color: #fff; }
+.studio-rail-item[aria-pressed="true"] { background: #ffffff1c; color: #fff; }
+.studio-rail-item[aria-pressed="true"] svg { color: var(--qabas-mint); }
+.studio-rail-item[aria-pressed="true"]::before { content: ''; position: absolute; inset-block: 10px; inset-inline-start: -5px; width: 3px; border-radius: 3px; background: var(--qabas-mint); }
+.studio-rail-assistant { color: var(--qabas-mint); background: #223a52; font-weight: 600; }
 .studio-rail-assistant:hover, .studio-rail-assistant[aria-expanded="true"] { background: var(--qabas-mint); color: var(--qabas-ink); }
-.studio-rail-item[data-section-start] { margin-top: 7px; position: relative; }
-.studio-rail-item[data-section-start]::before { content: ''; position: absolute; inset: -6px 6px auto; height: 1px; background: #ffffff20; }
+/* rarely needed tools: small, two to a row, at the foot of the rail */
+.studio-rail-more { display: grid; grid-template-columns: repeat(2, 30px); gap: 4px; padding-top: 10px; border-top: 1px solid #ffffff1a; }
+.studio-rail-mini { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; color: #8597ae; }
+.studio-rail-mini:hover { background: #ffffff12; color: #fff; }
+.studio-rail-mini[aria-pressed="true"] { background: #ffffff1c; color: var(--qabas-mint); }
+
+/* Inspector: headers you can read at a glance; the selection's own settings ('main') come first with a mint edge and
+   icon, where it sits ('place') next, rarely needed ones ('more') quieter at the end */
+.studio-inspector-kicker { font-size: 11px; color: var(--studio-muted); }
+.studio-inspector-title { margin-top: 1px; font-size: 15px; font-weight: 650; color: var(--qabas-ink); }
+.studio-section { border-bottom: 1px solid var(--studio-border); }
+.studio-section-head { display: flex; width: 100%; align-items: center; gap: 9px; padding: 11px 14px; font-size: 13px; font-weight: 600; color: var(--qabas-ink); transition: background-color 0.12s ease; }
+.studio-section-head:hover { background: #0000000a; }
+.studio-section-icon { display: grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; background: #17243a0f; color: var(--qabas-ink); }
+.studio-section[data-group="main"] { box-shadow: inset 3px 0 0 var(--qabas-mint); }
+.studio-section[data-group="main"]:dir(rtl) { box-shadow: inset -3px 0 0 var(--qabas-mint); }
+.studio-section[data-group="main"] .studio-section-icon { background: var(--studio-mint-wash); color: var(--studio-mint-ink); }
+.studio-section[data-group="main"][data-state="open"] > .studio-section-head { background: #04efaf0d; }
+.studio-section[data-group="more"] { background: #00000005; }
+.studio-section[data-group="more"] .studio-section-head { padding-block: 8px; font-size: 12px; font-weight: 500; color: var(--studio-muted); }
+.studio-section[data-group="more"] .studio-section-icon { width: 20px; height: 20px; background: transparent; color: var(--studio-muted); }
+.studio-section[data-group="place"] + .studio-section[data-group="more"], .studio-section[data-group="main"] + .studio-section[data-group="place"] { border-top: 6px solid #00000008; }
 .studio-library.studio-assistant-dock { width: clamp(312px, 26vw, 392px); }
 .studio-assistant-hello { display: flex; align-items: center; gap: 10px; padding: 12px; margin-bottom: 12px; border-radius: 10px; background: var(--qabas-ink); color: var(--qabas-paper); }
 .studio-assistant-hello img { width: 36px; height: 36px; flex: 0 0 auto; border-radius: 9px; box-shadow: 0 0 0 1px #ffffff26; }
@@ -302,7 +341,8 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
   .studio-shell[data-panel="inspector"] .studio-inspector { display: flex; flex: 1; min-width: 0; }
   .studio-inspector > aside { width: 100%; }
   .studio-rail { overflow-y: auto; }
-  .studio-rail button { width: 44px; min-height: 44px; }
+  .studio-rail-more { grid-template-columns: 44px; }
+  .studio-rail-mini { width: 44px; height: 44px; }
   [data-testid="focus-mode"] { display: none; }
 }
 @media (min-width: 768px) and (max-width: 1099px) {

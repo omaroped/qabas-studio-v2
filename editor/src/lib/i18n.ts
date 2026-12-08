@@ -181,7 +181,7 @@ const AR: Record<string, string> = {
   'My text': 'نصي',
   'Sample': 'نموذج',
   'Show my text in the previews': 'اعرض نصي في المعاينات',
-  'Search styles…': 'ابحث في الأنماط…',
+  'Search styles…': 'ابحث في الأنماط…', 'Search layouts…': 'ابحث في التصاميم…',
   'No style matches.': 'لا نمط مطابق.',
   'All': 'الكل',
   'Poetry': 'شعر',
@@ -291,6 +291,13 @@ const AR: Record<string, string> = {
   'AI': 'الذكاء',
   'AI assistant': 'المساعد الذكي',
   'Studio tools': 'أدوات الاستوديو',
+  // clear names for the main tools: one post's arrangement vs the look shared by every post
+  'Layouts': 'التصاميم', 'Colours': 'الألوان', 'Colours, fonts & logo': 'الألوان والخطوط والشعار', 'Texts': 'النصوص', 'Verses': 'الأبيات',
+  'More tools': 'أدوات أخرى', 'Assistant': 'المساعد', 'Layout': 'التصميم',
+  'How this post is arranged ({n})': 'ترتيب النصوص والأشكال في المنشور ({n})',
+  'Colours, fonts and texture for {a} of {b} posts, plus your logo': 'ألوان وخطوط وملمس لـ {a} من {b} منشورًا، مع شعارك',
+  // inspector
+  'Selected': 'المحدد', 'Role': 'الدور', 'Role & template name': 'الدور واسم الحقل', 'Text & font': 'النص والخط', 'Position & size': 'الموضع والحجم',
   'Design request': 'طلب التصميم',
   'Describe your design…': 'صِف التصميم الذي تريده…',
   'Custom API': 'واجهة API مخصّصة',

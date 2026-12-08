@@ -4,7 +4,7 @@ import React, { useRef, useState } from 'react';
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible';
 import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Wand2 } from 'lucide-react';
 import { useEditorStore, finishHistoryGroup } from '@/lib/editor/store';
 import { AnyElement, TextElement } from '@/lib/editor/types';
 import { isArcType, markerColor } from './ElementContent';
@@ -107,10 +107,11 @@ export const TextEffectsSection: React.FC<{ element: TextElement }> = ({ element
   const shadowOn = !!element.shadow || hasCustomShadow;
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} data-testid="text-effects" className="border-b border-[var(--studio-border)]">
-      <CollapsibleTrigger data-testid="text-effects-toggle" className="group flex w-full items-center justify-between px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--studio-muted)] hover:bg-black/[0.025] hover:text-neutral-700 transition-colors">
-        <span>{tr('Text effects')}</span>
-        <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${open ? '' : '-rotate-90'} group-hover:text-neutral-500`} />
+    <Collapsible open={open} onOpenChange={setOpen} data-testid="text-effects" data-group="main" className="studio-section">
+      <CollapsibleTrigger data-testid="text-effects-toggle" className="studio-section-head group">
+        <span className="studio-section-icon" aria-hidden="true"><Wand2 className="h-3.5 w-3.5" /></span>
+        <span className="flex-1 text-start">{tr('Text effects')}</span>
+        <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${open ? '' : '-rotate-90 rtl:rotate-90'}`} />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="px-4 pb-4 pt-1 space-y-3.5">

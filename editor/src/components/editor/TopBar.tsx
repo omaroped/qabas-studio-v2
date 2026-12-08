@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Undo2, Redo2, ZoomIn, ZoomOut, Square, Maximize, RectangleHorizontal, RectangleVertical,
-  Download, Plus, LayoutGrid, Eye, AlertTriangle, Keyboard,
+  Download, Plus, LayoutGrid, Eye, AlertTriangle,
   CircleUser, Smartphone, Film, Search, PanelLeftClose, MoreHorizontal,
   LayoutTemplate, Palette, Type, Layers, BookmarkCheck, ShieldCheck, GalleryHorizontalEnd, MessageSquarePlus,
 } from 'lucide-react';
@@ -123,9 +123,9 @@ export const PhoneMenu: React.FC = () => {
   const seg = (on: boolean) => `studio-seg ${on ? 'on' : ''}`;
   const panels: { id: SheetId; label: string; icon: React.ReactNode }[] = [
     { id: 'posts', label: 'Posts', icon: <LayoutTemplate className="h-4 w-4" /> },
-    { id: 'style', label: 'Styles', icon: <Palette className="h-4 w-4" /> },
+    { id: 'style', label: 'Layouts', icon: <Palette className="h-4 w-4" /> },
     { id: 'content', label: 'Content', icon: <Type className="h-4 w-4" /> },
-    { id: 'presets', label: 'Looks', icon: <BookmarkCheck className="h-4 w-4" /> },
+    { id: 'presets', label: 'Colours', icon: <BookmarkCheck className="h-4 w-4" /> },
     { id: 'layers', label: 'Layers', icon: <Layers className="h-4 w-4" /> },
     { id: 'render', label: 'Check & export', icon: <ShieldCheck className="h-4 w-4" /> },
   ];
@@ -197,7 +197,6 @@ const DesktopTopBar: React.FC = () => {
   const setZoomMode = useEditorStore((s) => s.setZoomMode);
   const showSafeArea = useEditorStore((s) => s.showSafeArea);
   const setShowSafeArea = useEditorStore((s) => s.setShowSafeArea);
-  const setShowShortcuts = useEditorStore((s) => s.setShowShortcuts);
   const addElement = useEditorStore((s) => s.addElement);
   const setLeftDock = useEditorStore((s) => s.setLeftDock);
   const exportScale = useEditorStore((s) => s.exportScale);
@@ -224,7 +223,7 @@ const DesktopTopBar: React.FC = () => {
   return (
     <TooltipProvider delayDuration={300}>
       <header className="studio-topbar">
-        <StudioBrand />
+        <StudioBrand corner />
         {/* Left: format switcher */}
         <div className="studio-formats flex items-center gap-1">
           <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] me-2 hidden min-[1920px]:inline">{t('Format')}</span>
@@ -304,13 +303,6 @@ const DesktopTopBar: React.FC = () => {
               <Button variant="ghost" size="icon" className={`h-8 w-8 ${showSafeArea ? 'bg-rose-50 text-rose-600' : ''}`} aria-label={t('Toggle safe-area overlay')} aria-pressed={showSafeArea} onClick={() => setShowSafeArea(!showSafeArea)}><Eye className="h-4 w-4" /></Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{t('Toggle safe-area overlay')}</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('Keyboard shortcuts (?)')} onClick={() => setShowShortcuts(true)}><Keyboard className="h-4 w-4" /></Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{t('Keyboard shortcuts (?)')}</TooltipContent>
           </Tooltip>
 
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5 ms-1">

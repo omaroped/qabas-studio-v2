@@ -26,8 +26,8 @@ const KIND_ICON: Record<Kind, React.ReactNode> = {
 };
 const KIND_LABEL: Record<Kind, string> = { post: 'Post', style: 'Style', format: 'Format', panel: 'Panel', action: 'Action', content: 'Content' };
 const PANELS: { id: LeftDock; label: string }[] = [
-  { id: 'posts', label: 'Posts' }, { id: 'styles', label: 'Styles' }, { id: 'content', label: 'Content' }, { id: 'quotes', label: 'Quotes' }, { id: 'turath', label: 'Find a verse' },
-  { id: 'presets', label: 'Profile look (presets)' }, { id: 'layers', label: 'Layers' }, { id: 'comments', label: 'Comments' }, { id: 'render', label: 'Render' },
+  { id: 'posts', label: 'Posts' }, { id: 'styles', label: 'Layouts' }, { id: 'content', label: 'Content' }, { id: 'quotes', label: 'Quotes' }, { id: 'turath', label: 'Find a verse' },
+  { id: 'presets', label: 'Colours, fonts & logo' }, { id: 'layers', label: 'Layers' }, { id: 'comments', label: 'Comments' }, { id: 'render', label: 'Render' },
 ];
 
 export const CommandPalette: React.FC = () => {

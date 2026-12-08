@@ -9,22 +9,36 @@ import { AssistantButton } from './AssistantButton';
 import { HOSTED } from '@/lib/hosted/mode';
 import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History, Table2, MessageSquare, Component } from 'lucide-react';
 
-const ALL_ITEMS: { id: LeftDock; icon: React.ReactNode; label: string }[] = [
-  { id: 'posts', icon: <FileText className="h-4 w-4" />, label: 'Posts' },
-  { id: 'styles', icon: <LayoutTemplate className="h-4 w-4" />, label: 'Styles' },
-  { id: 'content', icon: <BookOpen className="h-4 w-4" />, label: 'Content' },
-  { id: 'quotes', icon: <Quote className="h-4 w-4" />, label: 'Quotes' },
-  { id: 'turath', icon: <Library className="h-4 w-4" />, label: 'Find a verse' },
-  { id: 'presets', icon: <Palette className="h-4 w-4" />, label: 'Profile look (presets)' },
-  { id: 'components', icon: <Component className="h-4 w-4" />, label: 'Components' },
-  { id: 'layers', icon: <Layers className="h-4 w-4" />, label: 'Layers' },
-  { id: 'template', icon: <Table2 className="h-4 w-4" />, label: 'Template fields' },
-  { id: 'versions', icon: <History className="h-4 w-4" />, label: 'Versions' },
-  { id: 'comments', icon: <MessageSquare className="h-4 w-4" />, label: 'Comments' },
-  { id: 'render', icon: <Download className="h-4 w-4" />, label: 'Check & export' },
+type RailItem = { id: LeftDock; icon: React.ComponentType<{ className?: string }>; label: string; short?: string };
+
+// Tools people reach for on every post: big, named, in the order of the work (pick a post, its layout and colours,
+// its words, then arrange and export). `short` is the name under the icon; `label` the full name (tooltip, screen readers).
+const MAIN_GROUPS: RailItem[][] = [
+  [
+    { id: 'posts', icon: FileText, label: 'Posts' },
+    { id: 'styles', icon: LayoutTemplate, label: 'Layouts' },
+    { id: 'presets', icon: Palette, label: 'Colours, fonts & logo', short: 'Colours' },
+  ],
+  [
+    { id: 'content', icon: BookOpen, label: 'Content', short: 'Texts' },
+    { id: 'quotes', icon: Quote, label: 'Quotes' },
+    { id: 'turath', icon: Library, label: 'Find a verse', short: 'Verses' },
+  ],
+  [
+    { id: 'layers', icon: Layers, label: 'Layers' },
+    { id: 'render', icon: Download, label: 'Check & export', short: 'Export' },
+  ],
+];
+// Tools most posts never need: small, at the bottom, still one click away.
+const MORE: RailItem[] = [
+  { id: 'components', icon: Component, label: 'Components' },
+  { id: 'template', icon: Table2, label: 'Template fields' },
+  { id: 'versions', icon: History, label: 'Versions' },
+  { id: 'comments', icon: MessageSquare, label: 'Comments' },
 ];
 // the scholar quote collection and the Turath search (a server route with its cache) live on Omar's computer only
-const ITEMS = HOSTED ? ALL_ITEMS.filter((i) => i.id !== 'quotes' && i.id !== 'turath') : ALL_ITEMS;
+const LOCAL_ONLY: LeftDock[] = ['quotes', 'turath'];
+const keep = (it: RailItem) => !HOSTED || !LOCAL_ONLY.includes(it.id);
 
 export const LeftRail: React.FC = () => {
   const leftDockOpen = useEditorStore((s) => s.leftDockOpen);
@@ -36,43 +50,50 @@ export const LeftRail: React.FC = () => {
   const assistantOpen = useAssistant((s) => s.open);
   const setAssistantOpen = useAssistant((s) => s.setOpen);
 
+  const open = (id: LeftDock) => {
+    if (assistantOpen) { setAssistantOpen(false); setLeftDock(id); }
+    else if (leftDock === id) toggleLeftDock();
+    else setLeftDock(id);
+  };
+  const button = (it: RailItem, small: boolean) => {
+    const Icon = it.icon;
+    return (
+      <Tooltip key={it.id}>
+        <TooltipTrigger asChild>
+          <button
+            aria-label={t(it.label)}
+            aria-pressed={!assistantOpen && leftDock === it.id && leftDockOpen}
+            onClick={() => open(it.id)}
+            className={small ? 'studio-rail-mini' : 'studio-rail-item'}
+          >
+            <Icon aria-hidden="true" className={small ? 'h-4 w-4' : 'h-5 w-5'} />
+            {!small && <span aria-hidden="true">{t(it.short ?? it.label)}</span>}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right">{t(it.label)}</TooltipContent>
+      </Tooltip>
+    );
+  };
+
   return (
     <TooltipProvider delayDuration={200}>
-      <nav aria-label={t('Studio tools')} className="studio-rail w-12 shrink-0 bg-[var(--studio-rail-bg)] flex flex-col items-center py-2 gap-1">
+      <nav aria-label={t('Studio tools')} className="studio-rail shrink-0 bg-[var(--studio-rail-bg)] flex flex-col items-center">
         <AssistantButton rail />
-        {ITEMS.map((it) => (
-          <Tooltip key={it.id}>
-            <TooltipTrigger asChild>
-              <button
-                aria-label={t(it.label)}
-                aria-pressed={!assistantOpen && leftDock === it.id && leftDockOpen}
-                onClick={() => {
-                  if (assistantOpen) { setAssistantOpen(false); setLeftDock(it.id); }
-                  else if (leftDock === it.id) toggleLeftDock();
-                  else setLeftDock(it.id);
-                }}
-                data-section-start={['posts', 'presets', 'versions', 'render'].includes(it.id) || undefined}
-                className="studio-rail-item h-9 w-9 shrink-0 rounded-md flex items-center justify-center transition-colors text-[var(--studio-rail-fg)] hover:bg-white/10 hover:text-white aria-pressed:bg-white/15 aria-pressed:text-white"
-              >
-                {it.icon}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right">{t(it.label)}</TooltipContent>
-          </Tooltip>
+        {MAIN_GROUPS.map((group, i) => (
+          <div key={i} role="group" className="studio-rail-group">{group.filter(keep).map((it) => button(it, false))}</div>
         ))}
         <div className="flex-1" />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              aria-label={t('Keyboard shortcuts (?)')}
-              onClick={() => setShowShortcuts(true)}
-              className="h-9 w-9 rounded-md flex items-center justify-center text-[var(--studio-rail-fg)] hover:bg-white/10 hover:text-white transition-colors"
-            >
-              <Keyboard className="h-4 w-4" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right">{t('Keyboard shortcuts (?)')}</TooltipContent>
-        </Tooltip>
+        <div role="group" aria-label={t('More tools')} className="studio-rail-more">
+          {MORE.map((it) => button(it, true))}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button aria-label={t('Keyboard shortcuts (?)')} onClick={() => setShowShortcuts(true)} className="studio-rail-mini">
+                <Keyboard aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{t('Keyboard shortcuts (?)')}</TooltipContent>
+          </Tooltip>
+        </div>
       </nav>
     </TooltipProvider>
   );

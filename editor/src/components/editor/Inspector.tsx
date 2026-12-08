@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { ChevronDown, RotateCcw, Copy, Trash2, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, Lock, Unlock, Eye, EyeOff, FlipHorizontal, FlipVertical } from 'lucide-react';
+import { ChevronDown, Type, Move, SlidersHorizontal, Tag, Rows3, Puzzle, MousePointerClick, FileImage, Palette as PaletteIcon, Paintbrush, Grip, Droplet, LayoutTemplate, RotateCcw, Copy, Trash2, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, Lock, Unlock, Eye, EyeOff, FlipHorizontal, FlipVertical } from 'lucide-react';
 import { useEditorStore } from '@/lib/editor/store';
 import { isFlippable } from '@/lib/editor/canvas/flip';
 import { FontPicker } from './FontPicker';
@@ -52,7 +52,14 @@ function readSections(): Record<string, boolean> {
   }
 }
 
-function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
+/** Which kind of setting a section holds: 'main' is what you came to change (the selection's own look, shown first and
+ *  marked), 'place' where it sits, 'more' rarely needed settings (quieter, lower down). */
+export type SectionGroup = 'main' | 'place' | 'more';
+
+/** A folding inspector section. `title` is its key (remembered open state, test ids); `label` is what people read. */
+function Section({ title, label, icon: Icon, group = 'main', children, defaultOpen = true }: {
+  title: string; label?: string; icon?: React.ComponentType<{ className?: string }>; group?: SectionGroup; children: React.ReactNode; defaultOpen?: boolean;
+}) {
   const [open, setOpenState] = useState(() => readSections()[title] ?? defaultOpen);
   const setOpen = (o: boolean) => {
     setOpenState(o);
@@ -63,10 +70,11 @@ function Section({ title, children, defaultOpen = true }: { title: string; child
     }
   };
   return (
-    <Collapsible open={open} onOpenChange={setOpen} data-section={title} className="border-b border-[var(--studio-border)]">
-      <CollapsibleTrigger data-testid={`section-${title}`} className="group flex w-full items-center justify-between px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--studio-muted)] hover:bg-black/[0.025] hover:text-neutral-700 transition-colors">
-        <span>{tr(title)}</span>
-        <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${open ? '' : '-rotate-90'} group-hover:text-neutral-500`} />
+    <Collapsible open={open} onOpenChange={setOpen} data-section={title} data-group={group} className="studio-section">
+      <CollapsibleTrigger data-testid={`section-${title}`} className="studio-section-head group">
+        {Icon && <span className="studio-section-icon" aria-hidden="true"><Icon className="h-3.5 w-3.5" /></span>}
+        <span className="flex-1 text-start">{tr(label ?? title)}</span>
+        <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${open ? '' : '-rotate-90 rtl:rotate-90'}`} />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="px-4 pb-4 pt-1 space-y-3.5">{children}</div>
@@ -162,11 +170,11 @@ const PostInspector: React.FC = () => {
   return (
     <aside className="w-72 shrink-0 border-s border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
       <div className="px-4 py-3 border-b border-[var(--studio-border)]">
-        <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)]">{tr('Post')}</div>
-        <div className="text-sm font-medium mt-0.5">{ar ? STYLE_AR[post.styleId]?.name ?? post.styleId : STYLE_PRESETS.find((x) => x.id === post.styleId)?.name ?? post.styleId}</div>
+        <div className="studio-inspector-kicker">{tr('Whole post')}</div>
+        <div className="studio-inspector-title">{ar ? STYLE_AR[post.styleId]?.name ?? post.styleId : STYLE_PRESETS.find((x) => x.id === post.styleId)?.name ?? post.styleId}</div>
       </div>
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
-        <Section title="Document">
+        <Section title="Document" icon={SlidersHorizontal}>
           <Row label="Title">
             <Input aria-label={tr('Title')} value={post.title} onChange={(e) => updatePost({ title: e.target.value })} className="h-7 text-xs w-40" />
           </Row>
@@ -191,7 +199,7 @@ const PostInspector: React.FC = () => {
           </Button>
         </Section>
 
-        <Section title="Look">
+        <Section title="Look" icon={Paintbrush}>
           {styleById(post.styleId).keepsOwnLook ? (
             <p data-testid="post-look-own" className="text-[11px] text-[var(--studio-muted)] leading-snug">{tr('This style is designed around its own colours (a photo or a profile picture): profile looks are not applied, so its text always stays readable.')}</p>
           ) : (
@@ -206,7 +214,7 @@ const PostInspector: React.FC = () => {
           )}
         </Section>
 
-        <Section title="Style">
+        <Section title="Style" label="Layout" icon={LayoutTemplate}>
           <Select value={post.styleId} onValueChange={applyStyle}>
             <SelectTrigger aria-label={tr('Style')} className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -222,7 +230,7 @@ const PostInspector: React.FC = () => {
           </p>
         </Section>
 
-        <Section title="Texture">
+        <Section title="Texture" icon={Grip}>
           <Select value={post.textureId} onValueChange={applyTexture}>
             <SelectTrigger data-testid="texture-select" aria-label={tr('Texture')} className="h-7 text-xs w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -258,9 +266,9 @@ const PostInspector: React.FC = () => {
           </Row>
         </Section>
 
-        <Section title="Design tokens" defaultOpen={false}><TokenControls key={post.id} post={post} /></Section>
+        <Section title="Design tokens" group="more" icon={PaletteIcon} defaultOpen={false}><TokenControls key={post.id} post={post} /></Section>
 
-        <Section title="Palette">
+        <Section title="Palette" label="Colours" icon={Droplet}>
           <Row label="Paper"><ColorPicker value={post.palette.paper} onChange={(c) => updatePalette({ paper: c })} swatches={paletteSwatches} /></Row>
           <Row label="Paper gradient"><Pill data-testid="paper-gradient" on={!!post.paperGradient} onClick={() => updatePost({ paperGradient: post.paperGradient ? undefined : {
             from: /^#[a-f0-9]{6}$/i.test(post.palette.paper) ? post.palette.paper : '#ffffff',
@@ -306,8 +314,8 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
     <aside className="w-72 shrink-0 border-s border-[var(--studio-border)] bg-[var(--studio-panel-bg)] flex flex-col min-h-0 overflow-hidden">
       <div className="px-4 py-3 border-b border-[var(--studio-border)] flex items-center justify-between">
         <div className="min-w-0">
-          <div className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)]">{tr('Element')}</div>
-          <div className="text-sm font-medium mt-0.5 capitalize truncate">{tr(element.type)}</div>
+          <div className="studio-inspector-kicker">{tr('Selected')}</div>
+          <div className="studio-inspector-title capitalize truncate">{tr(element.type)}</div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <Button variant="ghost" size="icon" className={`h-7 w-7 ${element.locked ? 'text-amber-600 bg-amber-50' : ''}`} onClick={() => toggleLock(element.id)} title={tr('Lock (L)')} aria-label={tr('Lock (L)')} aria-pressed={!!element.locked}>{element.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</Button>
@@ -318,7 +326,51 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
         </div>
       </div>
       <ScrollArea className="flex-1 min-h-0 studio-scroll">
-        <Section title="Transform">
+        {isText && <TypographySection element={element as TextElement} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}
+        {isText && <TextEffectsSection element={element as TextElement} />}
+
+        {element.type === 'image' && <ImageSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'path' && <Section title="Freehand path" icon={Paintbrush}>
+          <Row label="Color"><ColorPicker {...gp(g)} value={element.color} onChange={(color) => g.update({ color })} swatches={paletteSwatches} /></Row>
+          <ScrubNumber {...gp(g)} label="Stroke width" value={element.thickness} min={1} max={100} step={1} suffix="px"
+            onChange={(thickness) => g.update({ thickness })} />
+        </Section>}
+        {element.type === 'rule' && <RuleSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'dots' && <DotsSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+        {element.type === 'seal' && <SealSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
+
+        <Section title="Transform" label="Position & size" icon={Move} group="place">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+            <ScrubNumber {...gp(g)} label="X" testId="x-input" value={element.x} onChange={(v) => g.update({ x: v })} step={0.5} suffix="%" />
+            <ScrubNumber {...gp(g)} label="Y" testId="y-input" value={element.y} onChange={(v) => g.update({ y: v })} step={0.5} suffix="%" />
+            <ScrubNumber {...gp(g)} label="Width" testId="w-input" value={element.width} onChange={(v) => g.update({ width: v })} step={0.5} min={0.5} suffix="%" />
+            <ScrubNumber {...gp(g)} label="Height" testId="h-input" value={element.height} onChange={(v) => g.update({ height: v })} step={0.5} min={0.5} suffix="%" />
+          </div>
+          <ScrubNumber {...gp(g)} label="Rotation" testId="rotation-input" value={element.rotation} onChange={(v) => g.update({ rotation: v })} step={1} min={-360} max={360} suffix="°" />
+          <Row label="Opacity">
+            <div className="flex items-center gap-2 w-40">
+              <Slider {...sp(g)} value={[element.opacity * 100]} min={0} max={100} step={1} onValueChange={([v]) => g.update({ opacity: v / 100 })} className="flex-1" />
+              <span className="text-[10px] text-[var(--studio-muted)] w-8 text-end">{Math.round(element.opacity * 100)}%</span>
+            </div>
+          </Row>
+          {isFlippable(element) && (
+            <Row label="Flip">
+              <div className="flex gap-1">
+                <Button variant={element.flipH ? 'default' : 'outline'} size="icon" className="h-7 w-7" data-testid="flip-h" onClick={() => flipSelected('h')} title={tr('Flip horizontal') + ' (Shift+H)'} aria-label={tr('Flip horizontal')} aria-pressed={!!element.flipH}><FlipHorizontal className="h-3.5 w-3.5" /></Button>
+                <Button variant={element.flipV ? 'default' : 'outline'} size="icon" className="h-7 w-7" data-testid="flip-v" onClick={() => flipSelected('v')} title={tr('Flip vertical') + ' (Shift+V)'} aria-label={tr('Flip vertical')} aria-pressed={!!element.flipV}><FlipVertical className="h-3.5 w-3.5" /></Button>
+              </div>
+            </Row>
+          )}
+          <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => resetElementPosition(element.id)}>
+            <RotateCcw className="h-3 w-3 me-1.5" /> {tr('Reset position')}
+          </Button>
+        </Section>
+
+        <Section title="Auto-stack" icon={Rows3} group="place">
+          <StackControls element={element} g={g} />
+        </Section>
+
+        <Section title="Role" label="Role & template name" icon={Tag} group="more">
           <Row label="Role">
             <Select value={element.role || 'none'} onValueChange={(v) => g.update({ role: v === 'none' ? undefined : (v as ElementRole) })}>
               <SelectTrigger aria-label={tr('Role')} className="h-7 text-xs w-36"><SelectValue placeholder={tr('None')} /></SelectTrigger>
@@ -355,56 +407,15 @@ const ElementInspector: React.FC<{ element: AnyElement; post: Post }> = ({ eleme
           {isText && (
             <SlotField key={`${element.id}:${element.slot ?? ""}`} value={element.slot} onCommit={(slot) => g.update({ slot })} />
           )}
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-            <ScrubNumber {...gp(g)} label="X" testId="x-input" value={element.x} onChange={(v) => g.update({ x: v })} step={0.5} suffix="%" />
-            <ScrubNumber {...gp(g)} label="Y" testId="y-input" value={element.y} onChange={(v) => g.update({ y: v })} step={0.5} suffix="%" />
-            <ScrubNumber {...gp(g)} label="Width" testId="w-input" value={element.width} onChange={(v) => g.update({ width: v })} step={0.5} min={0.5} suffix="%" />
-            <ScrubNumber {...gp(g)} label="Height" testId="h-input" value={element.height} onChange={(v) => g.update({ height: v })} step={0.5} min={0.5} suffix="%" />
-          </div>
-          <ScrubNumber {...gp(g)} label="Rotation" testId="rotation-input" value={element.rotation} onChange={(v) => g.update({ rotation: v })} step={1} min={-360} max={360} suffix="°" />
-          <Row label="Opacity">
-            <div className="flex items-center gap-2 w-40">
-              <Slider {...sp(g)} value={[element.opacity * 100]} min={0} max={100} step={1} onValueChange={([v]) => g.update({ opacity: v / 100 })} className="flex-1" />
-              <span className="text-[10px] text-[var(--studio-muted)] w-8 text-end">{Math.round(element.opacity * 100)}%</span>
-            </div>
-          </Row>
-          {isFlippable(element) && (
-            <Row label="Flip">
-              <div className="flex gap-1">
-                <Button variant={element.flipH ? 'default' : 'outline'} size="icon" className="h-7 w-7" data-testid="flip-h" onClick={() => flipSelected('h')} title={tr('Flip horizontal') + ' (Shift+H)'} aria-label={tr('Flip horizontal')} aria-pressed={!!element.flipH}><FlipHorizontal className="h-3.5 w-3.5" /></Button>
-                <Button variant={element.flipV ? 'default' : 'outline'} size="icon" className="h-7 w-7" data-testid="flip-v" onClick={() => flipSelected('v')} title={tr('Flip vertical') + ' (Shift+V)'} aria-label={tr('Flip vertical')} aria-pressed={!!element.flipV}><FlipVertical className="h-3.5 w-3.5" /></Button>
-              </div>
-            </Row>
-          )}
-          <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => resetElementPosition(element.id)}>
-            <RotateCcw className="h-3 w-3 me-1.5" /> {tr('Reset position')}
-          </Button>
         </Section>
 
-        <Section title="Auto-stack">
-          <StackControls element={element} g={g} />
-        </Section>
+        {'color' in element && <Section title="Design tokens" icon={PaletteIcon} group="more" defaultOpen={false}><TokenControls key={post.id} post={post} element={element} /></Section>}
 
-        {'color' in element && <Section title="Design tokens" defaultOpen={false}><TokenControls key={post.id} post={post} element={element} /></Section>}
-
-        <Section title="Component">
+        <Section title="Component" icon={Puzzle} group="more">
           <ComponentControls element={element} />
         </Section>
 
-        {isText && <TypographySection element={element as TextElement} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} overflowWarning={overflowWarning} />}
-        {isText && <TextEffectsSection element={element as TextElement} />}
-
-        {element.type === 'image' && <ImageSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'path' && <Section title="Freehand path">
-          <Row label="Color"><ColorPicker {...gp(g)} value={element.color} onChange={(color) => g.update({ color })} swatches={paletteSwatches} /></Row>
-          <ScrubNumber {...gp(g)} label="Stroke width" value={element.thickness} min={1} max={100} step={1} suffix="px"
-            onChange={(thickness) => g.update({ thickness })} />
-        </Section>}
-        {element.type === 'rule' && <RuleSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'dots' && <DotsSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-        {element.type === 'seal' && <SealSection element={element} g={g} paper={post.palette.paper} paletteSwatches={paletteSwatches} />}
-
-        <Section title="Actions" defaultOpen={false}>
+        <Section title="Actions" icon={MousePointerClick} group="more" defaultOpen={false}>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => duplicateElement(element.id)}><Copy className="h-3 w-3 me-1.5" /> {tr('Duplicate')}</Button>
             <Button variant="outline" size="sm" className="h-7 text-xs text-rose-600 hover:text-rose-700" onClick={() => removeElement(element.id)}><Trash2 className="h-3 w-3 me-1.5" /> {tr('Delete')}</Button>
@@ -474,7 +485,7 @@ const LayoutRows: React.FC<{ element: TextElement; g: Gesture }> = ({ element, g
 const TypographySection: React.FC<{ element: TextElement; g: Gesture; paper?: string; paletteSwatches: string[]; overflowWarning: React.ReactNode }> = ({ element, g, paper, paletteSwatches, overflowWarning }) => {
   const post = useEditorStore((s) => s.currentPost());
   return (
-    <Section title="Typography">
+    <Section title="Typography" label="Text & font" icon={Type}>
       {overflowWarning}
       <Row label="Content">
         <Textarea data-testid="content-input"
@@ -698,7 +709,7 @@ const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string
       .catch((err) => { console.error('Image upload failed:', err); toast({ title: tr('Could not use this image'), description: (err as Error).message }); });
   };
   return (
-    <Section title="Image">
+    <Section title="Image" icon={FileImage}>
       <PhotoPicker value={element.src} onSelect={(url) => g.update({ src: url })} />
       <div className="pt-1">
         <Label className="text-[11px] text-[var(--studio-muted)] mb-1.5 block">{tr('Custom Upload')}</Label>
@@ -779,7 +790,7 @@ const ImageSection: React.FC<{ element: ImageElement; g: Gesture; paper?: string
 };
 
 const RuleSection: React.FC<{ element: RuleElement; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
-  <Section title="Rule">
+  <Section title="Rule" icon={Paintbrush}>
     <Row label="Color"><ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c })} swatches={paletteSwatches} /></Row>
     <Row label="Thickness">
       <div className="flex items-center gap-2 w-40">
@@ -791,7 +802,7 @@ const RuleSection: React.FC<{ element: RuleElement; g: Gesture; paper?: string; 
 );
 
 const DotsSection: React.FC<{ element: DotsElement; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
-  <Section title="Dots">
+  <Section title="Dots" icon={Paintbrush}>
     <ScrubNumber {...gp(g)} label="Count" value={element.count} onChange={(v) => { const count = Math.round(v); g.update({ count, activeIndex: Math.min(element.activeIndex, count - 1) }); }} step={1} min={1} max={20} />
     <ScrubNumber {...gp(g)} label="Active" value={element.activeIndex} onChange={(v) => g.update({ activeIndex: Math.round(v) })} step={1} min={0} max={Math.max(0, element.count - 1)} />
     <Row label="Color"><ColorPicker {...gp(g)} against={paper} value={element.color} onChange={(c) => g.update({ color: c })} swatches={paletteSwatches} /></Row>
@@ -800,7 +811,7 @@ const DotsSection: React.FC<{ element: DotsElement; g: Gesture; paper?: string; 
 );
 
 const SealSection: React.FC<{ element: SealElement; g: Gesture; paper?: string; paletteSwatches: string[] }> = ({ element, g, paper, paletteSwatches }) => (
-  <Section title="Seal">
+  <Section title="Seal" icon={Paintbrush}>
     <Row label="Text"><Input value={element.text} onChange={(e) => g.update({ text: e.target.value })} className="h-7 text-xs w-32" dir="rtl" /></Row>
     <div className="space-y-1.5"><Label className="text-[11px] text-[var(--studio-muted)]">{tr('Font')}</Label><FontPicker {...gp(g)} value={element.fontFamily} sample={element.text} onChange={(v) => g.update({ fontFamily: v })} /></div>
     <ScrubNumber {...gp(g)} label="Size" value={element.fontSize} onChange={(v) => g.update({ fontSize: v })} step={1} min={8} max={80} suffix="px" />

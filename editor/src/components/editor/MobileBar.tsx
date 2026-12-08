@@ -114,8 +114,8 @@ export const MobileBar: React.FC = () => {
 
 const TITLES: Record<SheetId, string> = {
   font: 'Font', size: 'Size', colour: 'Colour', align: 'Align', layer: 'Layer', more: 'Settings',
-  replace: 'Replace image', fit: 'Fit', opacity: 'Opacity', style: 'Styles', menu: 'More',
-  posts: 'Posts', layers: 'Layers', content: 'Content', presets: 'Looks', render: 'Check & export',
+  replace: 'Replace image', fit: 'Fit', opacity: 'Opacity', style: 'Layouts', menu: 'More',
+  posts: 'Posts', layers: 'Layers', content: 'Content', presets: 'Colours, fonts & logo', render: 'Check & export',
 };
 const TALL = new Set<SheetId>(['font', 'more', 'menu', 'posts', 'style', 'layers', 'content', 'presets', 'render', 'replace']);
 const NEEDS_ELEMENT = new Set<SheetId>(['font', 'size', 'colour', 'align', 'layer', 'more', 'replace', 'fit', 'opacity']);

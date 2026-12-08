@@ -19,7 +19,7 @@ export const AssistantButton: React.FC<{ rail?: boolean }> = ({ rail = false }) 
     }} title={t('AI assistant')} aria-label={t('AI assistant')} aria-expanded={open} aria-controls={open ? 'studio-assistant' : undefined}
       className={rail ? 'studio-rail-assistant' : 'studio-icon-btn'}>
       <Sparkles aria-hidden="true" className={`h-5 w-5 ${busy ? 'animate-pulse' : ''}`} />
-      {rail && <span>AI</span>}
+      {rail && <span>{t('Assistant')}</span>}
     </button>
   );
 };

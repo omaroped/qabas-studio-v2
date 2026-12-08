@@ -59,6 +59,7 @@ check('Selecting the bayt shows the Track A controls', v0?.type === 'verse' && a
 {
   const x0 = (await el()).x;
   const label = p.locator('[data-scrub-label="x-input"]');
+  await label.scrollIntoViewIfNeeded(); await settle(150); // Position & size sits below Text & font in the inspector
   const bb = await label.boundingBox();
   const sx = bb.x + bb.width / 2, sy = bb.y + bb.height / 2;
   await p.mouse.move(sx, sy); await p.mouse.down();
