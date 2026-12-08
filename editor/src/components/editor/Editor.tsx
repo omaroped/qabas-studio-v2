@@ -6,6 +6,7 @@ import { useEditorStore, ensureBootstrap } from '@/lib/editor/store';
 import { DirectionProvider } from '@radix-ui/react-direction';
 import { useLang, useT } from '@/lib/i18n';
 import { useAssistant } from '@/lib/editor/agent/assistant';
+import { adoptPairedAgent } from '@/lib/ai/settings';
 import { LeftRail } from './LeftRail';
 import { PostsPanel, StylesPanel, PresetsPanel, RenderPanel, ProfileGrid } from './LeftDock';
 import { LayersPanel } from './LayersPanel';
@@ -64,7 +65,7 @@ export const Editor: React.FC = () => {
       setStartup('ready');
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); setStartup('error'); }
   };
-  useEffect(() => { void Promise.resolve().then(boot); }, []);
+  useEffect(() => { adoptPairedAgent(); void Promise.resolve().then(boot); }, []);
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = dir; }, [lang, dir]);
   useEffect(() => { if (!phone) useSheet.getState().close(); }, [phone]); // sheets are phone-only
   useEffect(() => {

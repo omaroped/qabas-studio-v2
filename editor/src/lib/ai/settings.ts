@@ -62,3 +62,13 @@ export async function openRouterFreeModels(): Promise<{ id: string; name: string
     .sort((a, b) => (b.context_length ?? 0) - (a.context_length ?? 0))
     .map((m) => ({ id: m.id, name: m.name }));
 }
+
+/** A phone that just joined through the pairing link (/?paired=claude-code) uses the computer's agent: no key needed. */
+export function adoptPairedAgent(): void {
+  if (HOSTED || typeof window === 'undefined') return;
+  const url = new URL(window.location.href), agent = url.searchParams.get('paired');
+  if (agent !== 'claude-code' && agent !== 'agy') return;
+  useAiSettings.getState().set({ provider: agent });
+  url.searchParams.delete('paired');
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+}

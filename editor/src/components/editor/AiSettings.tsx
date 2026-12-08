@@ -4,6 +4,9 @@ import React, { useState } from 'react';
 import { useAiSettings, PROVIDERS, ANTHROPIC_MODELS, configuredProvider, isLocalAgent, openRouterFreeModels, ProviderId } from '@/lib/ai/settings';
 import { useT } from '@/lib/i18n';
 import { KeyRound, ExternalLink, Loader2, Terminal } from 'lucide-react';
+import { HOSTED } from '@/lib/hosted/mode';
+import { isLocalHostname } from '@/lib/localHost';
+import { PhonePairing } from './PhonePairing';
 
 // Which AI the chat uses. The key stays in this browser and goes only to the provider chosen here.
 export const AiSettings: React.FC<{ onDone: () => void; ready: boolean; localSetup?: React.ReactNode }> = ({ onDone, ready, localSetup }) => {
@@ -26,6 +29,8 @@ export const AiSettings: React.FC<{ onDone: () => void; ready: boolean; localSet
     catch (e) { setErr((e as Error).message); }
     finally { setLoading(false); }
   };
+  // pairing is offered on the computer only (a paired phone opens the studio under the private link's name)
+  const onComputer = !HOSTED && typeof window !== 'undefined' && isLocalHostname(window.location.hostname);
   const field = 'w-full h-8 rounded-md border border-[var(--studio-border)] px-2 text-[12px] outline-none focus:border-neutral-500 bg-white';
 
   return (
@@ -79,6 +84,7 @@ export const AiSettings: React.FC<{ onDone: () => void; ready: boolean; localSet
         </label>
         <p className="text-[var(--studio-muted)] leading-snug">{t('Your key is saved only in this browser and is sent only to the provider above.')}</p>
       </>}
+      {local && onComputer && <PhonePairing agent={info.id === 'agy' ? 'agy' : 'claude-code'} />}
       <button data-testid="ai-settings-done" disabled={!ready} onClick={onDone} className="min-h-9 px-3 rounded-md bg-[var(--qabas-ink)] text-white disabled:opacity-40">{t('Back to chat')}</button>
     </div>
   );

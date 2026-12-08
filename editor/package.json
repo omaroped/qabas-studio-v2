@@ -24,6 +24,7 @@
     "test:template-fields": "node scripts/tests/template-fields.mjs",
     "test:carousel-pdf": "node scripts/tests/carousel-pdf.mjs",
     "test:track-b": "node scripts/tests/track-b.mjs",
+    "test:phone-pair": "node scripts/tests/phone-pair.mjs",
     "test:track-c": "node scripts/tests/track-c.mjs",
     "test:tashkeel-distance": "node scripts/tests/tashkeel-distance.mjs",
     "test:track-a": "node scripts/tests/track-a.mjs",
