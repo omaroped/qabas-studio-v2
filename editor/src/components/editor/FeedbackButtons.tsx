@@ -31,7 +31,7 @@ export const FeedbackButtons: React.FC = () => {
             placeholder={open === 'like' ? tr('e.g. the big bayt with lots of space') : tr('e.g. the footer font is too thin')} className="w-full h-16 text-xs rounded border border-[var(--studio-border)] p-2 outline-none focus:border-neutral-400" />
           <div className="flex justify-between items-center">
             <span className="text-[10px] text-[var(--studio-muted)]">{tr('AI agents read this before they work.')}</span>
-            <button data-testid="feedback-save" onClick={save} className="text-xs rounded bg-black text-white px-2.5 py-1">{tr('Save')}</button>
+            <button data-testid="feedback-save" onClick={save} className="text-xs rounded bg-[var(--qabas-ink)] text-white px-2.5 py-1">{tr('Save')}</button>
           </div>
         </div>
       )}

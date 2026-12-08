@@ -79,7 +79,7 @@ export const AiSettings: React.FC<{ onDone: () => void; ready: boolean; localSet
         </label>
         <p className="text-[var(--studio-muted)] leading-snug">{t('Your key is saved only in this browser and is sent only to the provider above.')}</p>
       </>}
-      <button data-testid="ai-settings-done" disabled={!ready} onClick={onDone} className="min-h-9 px-3 rounded-md bg-black text-white disabled:opacity-40">{t('Back to chat')}</button>
+      <button data-testid="ai-settings-done" disabled={!ready} onClick={onDone} className="min-h-9 px-3 rounded-md bg-[var(--qabas-ink)] text-white disabled:opacity-40">{t('Back to chat')}</button>
     </div>
   );
 };

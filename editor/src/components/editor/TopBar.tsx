@@ -22,6 +22,7 @@ import { QABadge } from './QAList';
 import { SaveIndicator } from './SaveIndicator';
 import { FeedbackButtons } from './FeedbackButtons';
 import { AssistantButton } from './AssistantButton';
+import { StudioBrand } from './StudioBrand';
 import { useT, tr, useLang, plural } from '@/lib/i18n';
 import { toast } from '@/hooks/use-toast';
 import { useIsPhone, useSheet, useCanvasZoom, SheetId } from '@/lib/editor/ui/touchUi';
@@ -90,9 +91,10 @@ const PhoneTopBar: React.FC = () => {
   };
   return (
     <header className="studio-topbar studio-topbar-phone" data-testid="phone-topbar">
+      <StudioBrand compact />
       <button className="studio-icon-btn" aria-label={t('Undo (Ctrl+Z)')} onClick={undo} disabled={!canUndo}><Undo2 className="h-5 w-5" /></button>
       <button className="studio-icon-btn" aria-label={t('Redo (Ctrl+Shift+Z)')} onClick={redo} disabled={!canRedo}><Redo2 className="h-5 w-5" /></button>
-      <h1 className="studio-phone-title" title={post?.title}>{post?.title || t('Untitled')}</h1>
+      <h1 className="studio-phone-title" dir="auto" title={post?.title}>{post?.title || t('Untitled')}</h1>
       <AssistantButton />
       <button className="studio-icon-btn" data-testid="phone-more" aria-label={t('More')} onClick={() => openSheet('menu')}><MoreHorizontal className="h-5 w-5" /></button>
       <Button data-testid="topbar-export" onClick={onExport} size="sm" className="h-11 shrink-0" disabled={rendering || !post} aria-haspopup={choosesFormat ? 'dialog' : undefined}>
@@ -222,9 +224,10 @@ const DesktopTopBar: React.FC = () => {
   return (
     <TooltipProvider delayDuration={300}>
       <header className="studio-topbar">
+        <StudioBrand />
         {/* Left: format switcher */}
         <div className="studio-formats flex items-center gap-1">
-          <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] me-2 hidden 2xl:inline">{t('Format')}</span>
+          <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--studio-muted)] me-2 hidden min-[1920px]:inline">{t('Format')}</span>
           <div className="flex items-center bg-black/[0.04] rounded-md p-0.5">
             {(Object.keys(FORMAT_DIMENSIONS) as PostFormat[]).map((f) => (
               <Tooltip key={f}>
@@ -238,7 +241,7 @@ const DesktopTopBar: React.FC = () => {
                   >
                     {FORMAT_ICONS[f]}
                     {/* names: all of them from 1536 px; between 1280 and 1535 only the chosen format's, so the tools row keeps its room */}
-                    <span className={`hidden ${post?.format === f ? 'xl:inline' : ''} 2xl:inline capitalize`}>{t(f.charAt(0).toUpperCase() + f.slice(1))}</span>
+                    <span className={`hidden ${post?.format === f ? 'min-[1440px]:inline' : ''} min-[1920px]:inline capitalize`}>{t(f.charAt(0).toUpperCase() + f.slice(1))}</span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">{t(FORMAT_DIMENSIONS[f].label)}</TooltipContent>
@@ -262,11 +265,11 @@ const DesktopTopBar: React.FC = () => {
           </Select>
           <Button data-testid="add-slide" variant="ghost" size="sm" className="h-7 px-2 gap-1 text-xs whitespace-nowrap" title={t('Add a slide after this one (same style and format) — makes a carousel')}
             disabled={!post} onClick={() => useEditorStore.getState().addSlide()}>
-            <GalleryHorizontalEnd className="h-3.5 w-3.5" />{t('Add slide')}
+            <GalleryHorizontalEnd className="h-3.5 w-3.5" /><span className="hidden min-[1440px]:inline">{t('Add slide')}</span>
           </Button>
           <Button data-testid="comment-tool" aria-pressed={commentTool} variant={commentTool ? 'default' : 'ghost'} size="sm" className="h-7 px-2 gap-1 text-xs whitespace-nowrap"
             title={t('Comment (C): click the post to pin a note')} disabled={!post} onClick={() => useComments.getState().setTool(!commentTool)}>
-            <MessageSquarePlus className="h-3.5 w-3.5" />{t('Comment')}
+            <MessageSquarePlus className="h-3.5 w-3.5" /><span className="hidden min-[1440px]:inline">{t('Comment')}</span>
           </Button>
         </div>
 
@@ -276,7 +279,7 @@ const DesktopTopBar: React.FC = () => {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button aria-label={t('Find anything (Ctrl+K)')} data-testid="open-palette" variant="ghost" size="sm" className="h-8 px-2 gap-1.5 text-[var(--studio-muted)]" onClick={() => usePalette.getState().setOpen(true)}>
-                <Search className="h-4 w-4" /><kbd className="hidden xl:inline text-[10px] border border-[var(--studio-border)] rounded px-1">Ctrl K</kbd>
+                <Search className="h-4 w-4" /><kbd className="hidden min-[1600px]:inline text-[10px] border border-[var(--studio-border)] rounded px-1">Ctrl K</kbd>
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{t('Find anything (Ctrl+K)')}</TooltipContent>

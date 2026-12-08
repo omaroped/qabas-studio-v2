@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { HOSTED } from './hosted/mode';
 
 // Interface language (English / العربية). Only the studio's own interface changes:
 // the post on the canvas is never translated or mirrored.
@@ -9,7 +10,7 @@ import { persist } from 'zustand/middleware';
 
 type Lang = 'en' | 'ar';
 export const useLang = create<{ lang: Lang; setLang: (l: Lang) => void }>()(
-  persist((set) => ({ lang: 'en', setLang: (lang) => set({ lang }) }), { name: 'qabas-lang' }),
+  persist((set) => ({ lang: HOSTED ? 'ar' : 'en', setLang: (lang) => set({ lang }) }), { name: 'qabas-lang' }),
 );
 
 const AR: Record<string, string> = {
@@ -346,6 +347,9 @@ const AR: Record<string, string> = {
   'Reading the post…': 'يقرأ المنشور…',
   'Looking at the options…': 'يطّلع على الخيارات…',
   'Changing the post…': 'يعدّل المنشور…',
+  'Designing the slides…': 'يصمّم الشرائح…',
+  'Qabas': 'قَبَس',
+  'Describe an idea; Qabas designs it with Arabic text you can still edit.': 'صِف فكرتك، وقَبَس يصمّمها بنصٍّ عربي يبقى قابلًا للتعديل.',
   'Exporting…': 'يصدّر…',
   // Track B
   'Editing text': 'تحرير النص',

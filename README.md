@@ -1,11 +1,55 @@
-# Qabas Studio
+<p align="center">
+  <img src="editor/public/og-image.png" alt="قَبَس ستوديو، محرّر تصميم للمنشورات والكاروسيلات العربية" width="100%">
+</p>
 
-Qabas Studio is an Arabic-first editor for social posts. Start with the [editor guide](editor/README.md).
+<div dir="rtl">
 
-- [Editor](editor/) contains the Next.js app, fonts, templates, and tools.
-- [Project notes](docs/HANDOFF.md), [plans](docs/plans/), and [guides](docs/guides/) live under `docs/`.
-- [Brand drafts](design/brand-drafts/) contain the logo studies and their sources.
+# قَبَس ستوديو
 
-Run the local studio with `cd editor && npm run studio`. Run `npm run typecheck` and `npm run lint` from `editor/`. The [test instructions](editor/README.md#test-it-like-a-user) explain how to run browser checks.
+**محرّر تصميم للمنشورات والكاروسيلات العربية.** ابدأ من قالب أو صِف فكرتك للمساعد، ثم عدّل النص والخط والألوان على اللوحة وصدّر التصميم. قبس لصنّاع المحتوى الذين يريدون ضبط الحرف والتشكيل وتكوين كل شريحة.
 
-If you bring over code from a branch that uses the old layout, see the [path map](editor/scripts/tools/reorg-moves.json) and run `node scripts/tools/fix-imports.mjs --check` from `editor/`.
+[تشغيل قبس](#تشغيل-قبس) · [المساهمة](#المساهمة) · [دليل المحرّر](editor/README.md)
+
+## داخل المحرّر
+
+<img src="design/brand/editor-preview.png" alt="لقطة من قبس بواجهة عربية، تعرض تصميم ذاكرة المكان وشريط الشرائح ومحادثة مساعد التصميم" width="100%">
+
+- **تحرير عربي** مع اتجاه من اليمين إلى اليسار، ومعاينة للخط والتشكيل، وتحكّم بطبقات النص والصور.
+- **كاروسيل وهوية متّسقة** مع قوالب قابلة للتعديل، ولوحات ألوان ومكوّنات تعيد استخدامها.
+- **مساعد تصميم داخل مساحة العمل** يقبل الوصف بالعربية. اربط مزوّد API، أو استخدم Antigravity أو Claude Code في النسخة المحلية إذا كان حسابك يدعم تشغيله.
+- **فحص وتصدير** لمراجعة احتواء النص وتغطية الخط قبل إخراج PNG أو PDF للكاروسيل. يدعم المحرّر المحلي تصدير تصميم Reel أو Story ثابت إلى MP4 مع صوت اختياري عبر FFmpeg.
+
+## تشغيل قبس
+
+ثبّت [Node.js 22](https://nodejs.org/) وشغّل الأوامر التالية من جذر المشروع.
+
+</div>
+
+```bash
+cd editor
+npm ci
+npm run studio
+```
+
+<div dir="rtl">
+
+افتح [المحرّر المحلي](http://127.0.0.1:8765/). للتبديل إلى العربية، اضغط **ع** في شريط الأدوات، أو اختر لغة الواجهة من قائمة **المزيد** على الجوال. أضف مجلد خطوطك من إعدادات النسخة المحلية الموضّحة في [دليل المحرّر](editor/README.md).
+
+نسخة الويب تبدأ بالعربية وتحفظ التصاميم في متصفحك. لبنائها ومعاينتها محليًا شغّل `npm run build:web` ثم `npm run preview:web` من داخل `editor/`. تتوفر إعدادات الاستضافة في [دليل النشر](docs/guides/DEPLOY.md).
+
+## المساهمة
+
+إذا ظهر قصّ في التشكيل، أو خلل في ترتيب النص، أو صعوبة على الجوال، افتح بلاغًا على GitHub مع الخط وخطوات إعادة المشكلة. ويمكنك المساهمة بتحسين ترجمة الواجهة أو إضافة قالب أو إصلاح مشكلة في المحرّر. قبل إرسال تغيير برمجي، شغّل `npm run typecheck` و`npm run lint` واتّبع [دليل اختبار الواجهة](editor/README.md#test-it-like-a-user).
+
+## حالة المشروع
+
+قبس قيد التطوير. ملفات الشعار وألوانه وطريقة استخدامها في [دليل الهوية](design/brand/README.md). مراجعة الأصول وسجل المستودع واختيار ترخيص الشيفرة جزء من تجهيز الإصدار العام.
+
+</div>
+
+<details>
+<summary>English overview</summary>
+
+Qabas Studio is an Arabic-first editor for social posts and carousels, with editable text layers, Arabic typesetting and an in-editor design assistant. Run `npm ci` and `npm run studio` from `editor/` to get started. See the [editor guide](editor/README.md) for technical details and the [deployment guide](docs/guides/DEPLOY.md) for the static web build.
+
+</details>

@@ -83,7 +83,7 @@ export const LayersPanel: React.FC = () => {
                 key={el.id}
                 data-testid="layer-row"
                 data-layer-id={el.id}
-                className={`group relative flex items-center gap-1.5 px-2 py-1.5 rounded-md cursor-pointer select-none ${sel ? 'bg-black text-white' : inGroup ? 'bg-blue-500/15' : 'hover:bg-black/[0.04]'} ${el.hidden ? 'opacity-50' : ''} ${drag?.id === el.id ? 'opacity-40' : ''}`}
+                className={`group relative flex items-center gap-1.5 px-2 py-1.5 rounded-md cursor-pointer select-none ${sel ? 'bg-[var(--qabas-ink)] text-white' : inGroup ? 'bg-blue-500/15' : 'hover:bg-black/[0.04]'} ${el.hidden ? 'opacity-50' : ''} ${drag?.id === el.id ? 'opacity-40' : ''}`}
                 tabIndex={0}
                 aria-current={sel || undefined}
                 onClick={(e) => (e.shiftKey ? selectElement(el.id) : setSelection([el.id], el.id))}

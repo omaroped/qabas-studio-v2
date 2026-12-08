@@ -63,6 +63,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 try {
   // ── Browser 1: make a studio worth keeping ──
   const one = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } });
+  await one.addInitScript(() => localStorage.setItem('qabas-lang', JSON.stringify({ state: { lang: 'en' }, version: 0 }))); // the web edition opens in Arabic; these checks read the English messages
   const a = await one.newPage();
   a.on('pageerror', (e) => console.error('page error (1):', e.message));
   await a.goto(BASE + '/', { waitUntil: 'load' });
@@ -124,6 +125,7 @@ try {
 
   // ── Browser 2: empty storage, restore from the file ──
   const two = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } });
+  await two.addInitScript(() => localStorage.setItem('qabas-lang', JSON.stringify({ state: { lang: 'en' }, version: 0 }))); // the web edition opens in Arabic; these checks read the English messages
   const b = await two.newPage();
   b.on('pageerror', (e) => console.error('page error (2):', e.message));
   await b.goto(BASE + '/', { waitUntil: 'load' });

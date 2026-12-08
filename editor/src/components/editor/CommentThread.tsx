@@ -51,7 +51,7 @@ function NoteBox({ placeholder, send, onEscape, label, testId, autoFocus }: {
         className="w-full resize-none rounded border border-[var(--studio-border)] bg-transparent px-2 py-1.5 text-xs leading-relaxed outline-none focus:border-neutral-400" />
       <div className="flex justify-end">
         <button type="button" data-testid={`${testId}-send`} disabled={!text.trim()} onClick={go}
-          className="h-6 px-2.5 text-[11px] rounded bg-black text-white disabled:opacity-40">{t(label)}</button>
+          className="h-6 px-2.5 text-[11px] rounded bg-[var(--qabas-ink)] text-white disabled:opacity-40">{t(label)}</button>
       </div>
     </div>
   );

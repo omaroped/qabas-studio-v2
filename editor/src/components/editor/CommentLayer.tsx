@@ -44,7 +44,7 @@ export function CommentLayer({ canvasW, canvasH }: { canvasW: number; canvasH: n
               onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); open(on ? null : c.id); }}
               className={`absolute bottom-0 left-0 min-w-[22px] h-[22px] px-1.5 rounded-full rounded-bl-none text-[11px] font-semibold leading-none inline-flex items-center justify-center pointer-events-auto shadow-md border-2 border-white
-                ${c.resolved ? 'bg-neutral-300 text-neutral-600' : 'bg-black text-white'} ${on ? 'ring-2 ring-amber-400' : ''}`}
+                ${c.resolved ? 'bg-neutral-300 text-neutral-600' : 'bg-[var(--qabas-ink)] text-white'} ${on ? 'ring-2 ring-amber-400' : ''}`}
               style={{ transform: 'scale(var(--ui, 1))', transformOrigin: 'left bottom' }}>
               {n}
             </button>

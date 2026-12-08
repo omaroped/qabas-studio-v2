@@ -50,7 +50,7 @@ export const ImageFiltersSection: React.FC<{ element: ImageElement; g: Gesture; 
       <Scrub g={g} id="image-tint" label="Warm tint" field="tint" value={element.tint ?? 0} min={0} max={100} />
       <Row label="Duotone">
         <button type="button" data-testid="image-duotone" aria-pressed={!!element.duotone} onClick={() => g.update({ duotone: !element.duotone })}
-          className={`text-[10px] px-2 py-1 rounded border ${element.duotone ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)] hover:border-neutral-400'}`}>
+          className={`text-[10px] px-2 py-1 rounded border ${element.duotone ? 'bg-[var(--qabas-ink)] text-white border-[var(--qabas-ink)]' : 'bg-transparent border-[var(--studio-border)] hover:border-neutral-400'}`}>
           {element.duotone ? tr('ON') : tr('OFF')}
         </button>
       </Row>

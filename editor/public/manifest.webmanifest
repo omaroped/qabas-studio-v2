@@ -1,11 +1,13 @@
 {
-  "name": "Qabas Studio",
-  "short_name": "Qabas",
-  "description": "Arabic poetry and quote post designer",
+  "name": "قَبَس ستوديو",
+  "short_name": "قَبَس",
+  "description": "محرّر تصميم للمنشورات والكاروسيلات العربية",
+  "lang": "ar",
+  "dir": "rtl",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1C1A17",
-  "theme_color": "#1C1A17",
+  "background_color": "#17243a",
+  "theme_color": "#17243a",
   "icons": [
     {
       "src": "/logo.svg",
@@ -23,7 +25,7 @@
       "type": "image/png"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

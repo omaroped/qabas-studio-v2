@@ -23,6 +23,8 @@ Try the web build locally: `npm run build:web && npm run preview:web` → http:/
    - Environment variable: `NODE_VERSION` = `22`
 4. Deploy. Security and cache headers come from `public/_headers` (copied into `out/`).
 
+Set `SITE_URL` to the final public origin in the build environment to include the Qabas social card in link previews. The card is in `editor/public/og-image.png`.
+
 ## Vercel (works too, but the free Hobby plan is for non-commercial use only)
 Import the repo, set Root Directory to `editor`. `vercel.json` already sets the build command, output folder and headers.
 

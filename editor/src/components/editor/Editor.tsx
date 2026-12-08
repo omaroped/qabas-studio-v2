@@ -25,6 +25,7 @@ import { useIsPhone, useSheet } from '@/lib/editor/ui/touchUi';
 import { installBrowserApi } from '@/lib/hosted/browserApi';
 import { FindReplace } from './FindReplace';
 import { BottomSheet } from './BottomSheet';
+import { StudioBrand } from './StudioBrand';
 import { LayoutTemplate, SlidersHorizontal, Frame, Loader2, RotateCcw } from 'lucide-react';
 
 // Web edition: answer the studio's /api calls from browser storage before anything loads.
@@ -64,7 +65,7 @@ export const Editor: React.FC = () => {
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); setStartup('error'); }
   };
   useEffect(() => { void Promise.resolve().then(boot); }, []);
-  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = dir; }, [lang, dir]);
   useEffect(() => { if (!phone) useSheet.getState().close(); }, [phone]); // sheets are phone-only
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -79,12 +80,12 @@ export const Editor: React.FC = () => {
   if (startup !== 'ready') return (
     <main className="studio-startup" dir={dir} lang={lang} aria-busy={startup === 'loading'}>
       <div className="max-w-md space-y-4 text-center p-6">
-        <p className="text-xs tracking-[0.25em]">QABAS STUDIO</p>
+        <div className="studio-startup-brand"><StudioBrand /></div>
         <h1 className="text-xl font-medium">{t(startup === 'loading' ? 'Opening your studio…' : 'Could not open your library')}</h1>
         {startup === 'loading' ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : <>
           <p role="alert" className="text-sm text-[var(--studio-muted)]">{error}</p>
           <p className="text-sm">{t(HOSTED ? 'Your designs are saved in this browser. Reload the page and try again; if it keeps failing, allow site storage for this page.' : 'Your saved files are safe. Check the studio server and try again.')}</p>
-          <button data-testid="startup-retry" className="inline-flex items-center gap-2 rounded-md bg-black px-4 py-2 text-white" onClick={() => { setStartup('loading'); void boot(); }}><RotateCcw className="h-4 w-4" />{t('Try again')}</button>
+          <button data-testid="startup-retry" className="inline-flex items-center gap-2 rounded-md bg-[var(--qabas-ink)] px-4 py-2 text-white" onClick={() => { setStartup('loading'); void boot(); }}><RotateCcw className="h-4 w-4" />{t('Try again')}</button>
         </>}
       </div>
     </main>

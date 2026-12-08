@@ -35,6 +35,7 @@ const savedPosts = (page) => page.evaluate(async () => (await (await fetch('/api
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 try {
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(() => localStorage.setItem('qabas-lang', JSON.stringify({ state: { lang: 'en' }, version: 0 }))); // the web edition opens in Arabic; these checks read the English messages
   let a = await context.newPage();
   a.on('pageerror', (e) => console.error('page error:', e.message));
   await a.goto(BASE + '/', { waitUntil: 'load' });

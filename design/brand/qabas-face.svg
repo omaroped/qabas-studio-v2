@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="62 354 308 308"><rect x="62" y="354" width="308" height="308" rx="34" fill="#17243A"/><g transform="translate(0 0)">
+  <defs>
+    <linearGradient id="filld" x1="0" y1="420" x2="0" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#101827"/><stop offset="0.42" stop-color="#101827"/>
+      <stop offset="1" stop-color="#A3AAA7"/></linearGradient>
+    <linearGradient id="edged" x1="0" y1="420" x2="0" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#04EFAF"/><stop offset="0.6" stop-color="#04EFAF"/>
+      <stop offset="1" stop-color="#C8FBEA"/></linearGradient>
+  </defs>
+  <circle cx="216" cy="467" r="82" fill="#253A51"/>
+  <rect x="146" y="425" width="138" height="215" fill="url(#filld)" stroke="url(#edged)" stroke-width="10"/>
+  <path d="M251 557 H284 V640 H251 Z" fill="url(#edged)"/>
+  <g fill="none" stroke="url(#edged)" stroke-linecap="round">
+    <path d="M152 428 Q215 466 280 428" stroke-width="8"/>
+    <path d="M152 428 Q206 520 209 604 Q209 622 203 640" stroke-width="8"/>
+    <path d="M209 604 Q222 572 251 557" stroke-width="8"/>
+    <path d="M222 500 Q242 528 262 500" stroke-width="5.5"/>
+  </g></g>
+</svg>

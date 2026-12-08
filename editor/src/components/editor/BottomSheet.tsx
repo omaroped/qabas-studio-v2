@@ -54,7 +54,9 @@ export const BottomSheet: React.FC<{ title: string; onClose: () => void; tall?: 
 
   return (
     <>
-      <div data-testid="sheet-backdrop" className="studio-sheet-backdrop" onPointerDown={(e) => { e.preventDefault(); onClose(); }} />
+      <div data-testid="sheet-backdrop" className="studio-sheet-backdrop"
+        // close on the click, not the press: closing on pointerdown let that same tap's click land on the button underneath
+        onPointerDown={(e) => e.preventDefault()} onClick={onClose} />
       <section role="dialog" aria-modal="true" aria-label={title} data-testid={testId ?? 'bottom-sheet'}
         onKeyDown={onKeyDown}
         className={`studio-sheet ${tall ? 'tall' : ''}`} style={{ transform: dy ? `translateY(${dy}px)` : undefined, transition: dragging ? 'none' : undefined }}>

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>هوية قَبَس ستوديو</title>
+<style>
+  @font-face { font-family: Plex; src: url("../../editor/fonts/IBMPlexSansArabic-SemiBold.woff2"); font-weight: 600; }
+  @font-face { font-family: "Reem Kufi"; src: url("../../editor/fonts/ReemKufi[wght].ttf"); font-weight: 400 700; }
+  @font-face { font-family: "Aref Ruqaa"; src: url("../../editor/fonts/ArefRuqaa-Bold.ttf"); font-weight: 700; }
+  @font-face { font-family: Tajawal; src: url("../../editor/fonts/Tajawal-Regular.ttf"); font-weight: 400; }
+  :root { --ink: #17243a; --mint: #04efaf; --paper: #f7f1e6; --muted: #c2cddb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d7dce0; font-family: Tajawal, sans-serif; color: var(--ink); }
+  .wordmark {
+    display: block;
+    aspect-ratio: 1000 / 560;
+    background: currentColor;
+    mask: url("../../editor/public/qabas-wordmark.svg") center / contain no-repeat;
+  }
+  .identity { display: flex; align-items: center; gap: 8px; }
+  .identity img { width: 79px; height: 79px; }
+  .identity .wordmark { width: 237px; }
+  #social {
+    width: 1200px;
+    height: 630px;
+    position: relative;
+    overflow: hidden;
+    color: var(--paper);
+    background: radial-gradient(ellipse at 16% 52%, #2c4056 0%, var(--ink) 64%);
+  }
+  .chrome {
+    position: absolute;
+    inset: 49px 65px;
+    border-block: 1px solid #71819a55;
+    pointer-events: none;
+  }
+  .cover-copy { position: absolute; right: 69px; top: 103px; width: 505px; }
+  .cover-copy .identity { color: var(--mint); }
+  .cover-copy .identity img { box-shadow: 0 0 0 1px #6b859288; border-radius: 17px; }
+  .cover-copy h1 { margin: 13px 0 17px; font: 600 56px/1.17 "Reem Kufi", sans-serif; }
+  .cover-copy p { margin: 0; color: var(--muted); font-size: 26px; line-height: 1.58; }
+  .latin { position: absolute; right: 69px; bottom: 69px; font: 600 14px/1 Plex, sans-serif; letter-spacing: .22em; color: #b6c6d6; }
+  .artwork { position: absolute; width: 490px; height: 446px; bottom: 91px; left: 79px; }
+  .artboard {
+    position: absolute;
+    width: 249px;
+    height: 342px;
+    border-radius: 4px;
+    box-shadow: 0 16px 38px #09111eb0;
+  }
+  .artboard.back { background: #274c51; color: #e6f4ec; border: 1px solid #81a1a1; top: 59px; left: 209px; transform: rotate(11deg); }
+  .artboard.front { background: var(--paper); color: var(--ink); top: 40px; left: 44px; transform: rotate(-8deg); }
+  .composition { position: absolute; inset: 20px; border: 1px solid currentColor; padding: 18px; }
+  .front .composition { border-color: #88948b; }
+  .back .composition { border-color: #a7cfbe75; }
+  .art-label { display: block; font-size: 13px; letter-spacing: .02em; }
+  .editorial-face { display: block; width: 139px; height: 139px; margin: 22px auto 12px; }
+  .front .art-text { position: static; text-align: center; font-size: 30px; line-height: 1.28; }
+  .art-text { position: absolute; inset: 83px 18px auto; font: 700 50px/1.26 "Aref Ruqaa", serif; }
+  .art-text span { display: block; }
+  .art-footer { position: absolute; right: 18px; left: 18px; bottom: 15px; border-top: 1px solid #7d978988; padding-top: 10px; font-size: 13px; }
+  .index { position: absolute; bottom: 1px; left: 7px; color: #b6c6d6; font-size: 15px; line-height: 1; }
+  #lockup {
+    width: 820px;
+    height: 280px;
+    display: grid;
+    place-items: center;
+    background: var(--paper);
+  }
+  #lockup .identity { gap: 9px; }
+  #lockup .identity img { width: 118px; height: 118px; }
+  #lockup .wordmark { width: 334px; }
+  #marks {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    width: 820px;
+    min-height: 242px;
+    padding: 28px;
+    background: #e6e9e9;
+  }
+  .mark-set { display: flex; align-items: end; gap: 24px; }
+  .mark-set figure, #marks > figure { margin: 0; text-align: center; }
+  #marks img { display: block; margin-inline: auto; }
+  #marks figcaption { margin-top: 12px; font-size: 14px; }
+  #marks > figure { padding-inline-end: 40px; border-inline-end: 1px solid #bec9cd; }
+</style>
+</head>
+<body>
+<main id="social">
+  <div class="chrome"></div>
+  <div class="artwork" aria-label="مثال على كاروسيل عربي">
+    <article class="artboard back" dir="rtl">
+      <div class="composition">
+        <span class="art-label">ذاكرة المكان</span>
+        <div class="art-text"><span>أَثَرٌ</span><span>بَاقٍ</span></div>
+        <div class="art-footer">على عتبة البيت</div>
+      </div>
+    </article>
+    <article class="artboard front" dir="rtl">
+      <div class="composition">
+        <span class="art-label">من دفتر قَبَس</span>
+        <img class="editorial-face" src="qabas-face.svg" alt="">
+        <div class="art-text">لِلْمَكَانِ ذَاكِرَةٌ</div>
+        <div class="art-footer">ملامح من حكاية لم تنتهِ</div>
+      </div>
+    </article>
+    <span class="index" dir="rtl">مثال تصميم · كاروسيل عربي</span>
+  </div>
+  <section class="cover-copy" dir="rtl">
+    <div class="identity"><img src="../../editor/public/logo.svg" alt=""><span class="wordmark" role="img" aria-label="قبس"></span></div>
+    <h1>محرّر تصميم<br>للمنشورات العربية</h1>
+    <p>من الفكرة إلى منشور أو كاروسيل<br>بنص عربي يبقى قابلًا للتحرير.</p>
+  </section>
+  <span class="latin">QABAS STUDIO</span>
+</main>
+<section id="lockup" aria-label="شعار قَبَس ستوديو">
+  <div class="identity" dir="rtl"><img src="../../editor/public/logo.svg" alt=""><span class="wordmark" role="img" aria-label="قبس"></span></div>
+</section>
+<section id="marks" dir="rtl" aria-label="وجه قبس وعلامة القاف بأحجام الاستخدام">
+  <figure><img src="qabas-face.svg" width="146" height="146" alt=""><figcaption>الوجه من أرشيف قبس</figcaption></figure>
+  <div class="mark-set" dir="ltr">
+    <figure><img src="../../editor/public/logo.svg" width="128" height="128" alt=""><figcaption>128 px</figcaption></figure>
+    <figure><img src="../../editor/public/logo.svg" width="64" height="64" alt=""><figcaption>64 px</figcaption></figure>
+    <figure><img src="../../editor/public/logo.svg" width="32" height="32" alt=""><figcaption>32 px</figcaption></figure>
+    <figure><img src="../../editor/public/logo.svg" width="16" height="16" alt=""><figcaption>16 px</figcaption></figure>
+  </div>
+</section>
+</body>
+</html>

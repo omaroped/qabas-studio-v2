@@ -158,7 +158,7 @@ export const ContentPanel: React.FC = () => {
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-1 text-[10px]">
-                  <span className="px-1.5 py-0.5 rounded bg-black text-white">{t(TYPE_LABEL[p.type] ?? p.type)}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--qabas-ink)] text-white">{t(TYPE_LABEL[p.type] ?? p.type)}</span>
                   {p.theme && <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-900/80" dir="rtl">{p.theme}</span>}
                   {p.confidence && <span className={`px-1.5 py-0.5 rounded border ${p.confidence.includes('عالية') ? 'border-emerald-200 text-emerald-700' : 'border-amber-300 text-amber-800'}`} dir="rtl">{p.confidence}</span>}
                 </div>

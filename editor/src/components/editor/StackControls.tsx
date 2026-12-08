@@ -19,7 +19,7 @@ const ANCHORS: { a: StackAnchor; label: string }[] = [
 function Pill({ on, ...rest }: { on: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" aria-pressed={on} {...rest}
-      className={`text-[10px] px-2 py-1 rounded border ${on ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)] hover:border-neutral-400'}`} />
+      className={`text-[10px] px-2 py-1 rounded border ${on ? 'bg-[var(--qabas-ink)] text-white border-[var(--qabas-ink)]' : 'bg-transparent border-[var(--studio-border)] hover:border-neutral-400'}`} />
   );
 }
 

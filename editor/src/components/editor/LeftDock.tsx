@@ -188,13 +188,13 @@ export const StylesPanel: React.FC = () => {
     <div className="h-full flex flex-col">
       <PanelHeader title={t('Styles')} subtitle={`${shown.length} / ${STYLE_PRESETS.length}`}
         action={<button data-testid="styles-mine" onClick={() => setMine((m) => !m)} title={t('Show my text in the previews')}
-          className={`h-7 px-2 rounded-md border text-[11px] ${mine ? 'bg-black text-white border-black' : 'border-[var(--studio-border)]'}`}>{mine ? t('My text') : t('Sample')}</button>} />
+          className={`h-7 px-2 rounded-md border text-[11px] ${mine ? 'bg-[var(--qabas-ink)] text-white border-[var(--qabas-ink)]' : 'border-[var(--studio-border)]'}`}>{mine ? t('My text') : t('Sample')}</button>} />
       <div className="px-3 pt-2.5 pb-2 space-y-2 border-b border-[var(--studio-border)]">
         <Input data-testid="styles-search" placeholder={t('Search styles…')} value={q} onChange={(e) => setQ(e.target.value)} className="h-7 text-xs" />
         <div className="flex flex-wrap gap-1">
           {STYLE_CHIPS.map((c) => (
             <button key={c.id} data-testid={`styles-chip-${c.id}`} onClick={() => setChip(c.id)}
-              className={`h-6 px-2 rounded-full text-[10.5px] border transition-colors ${chip === c.id ? 'bg-black text-white border-black' : 'border-[var(--studio-border)] hover:border-neutral-400'}`}>{t(c.label)}</button>
+              className={`h-6 px-2 rounded-full text-[10.5px] border transition-colors ${chip === c.id ? 'bg-[var(--qabas-ink)] text-white border-[var(--qabas-ink)]' : 'border-[var(--studio-border)] hover:border-neutral-400'}`}>{t(c.label)}</button>
           ))}
         </div>
       </div>
@@ -210,7 +210,7 @@ export const StylesPanel: React.FC = () => {
                   <LazyStaticCanvas post={previews.get(s.id)!} width={124} />
                 </div>
                 <div className="px-2 py-1.5 flex items-center gap-1">
-                  {active && <span className="h-1.5 w-1.5 rounded-full bg-black shrink-0" />}
+                  {active && <span className="h-1.5 w-1.5 rounded-full bg-[var(--qabas-ink)] shrink-0" />}
                   <span className="text-[11px] font-medium truncate">{name}</span>
                 </div>
               </button>
@@ -382,7 +382,7 @@ export const PresetsPanel: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-semibold truncate">{o.name}</span>
-                    {active && <span className="text-[9px] uppercase tracking-wider bg-black text-white rounded px-1.5 py-0.5">{t('Active')}</span>}
+                    {active && <span className="text-[9px] uppercase tracking-wider bg-[var(--qabas-ink)] text-white rounded px-1.5 py-0.5">{t('Active')}</span>}
                   </div>
                   {o.nameAr && <div dir={ar ? 'ltr' : 'rtl'} className="text-[11px] text-[var(--studio-muted)]">{o.nameAr}</div>}
                   <p className="text-[10px] text-[var(--studio-muted)] mt-0.5 leading-snug line-clamp-2">{o.description}</p>

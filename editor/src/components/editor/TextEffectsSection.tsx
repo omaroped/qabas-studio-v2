@@ -30,7 +30,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function Toggle({ on, onClick, testId }: { on: boolean; onClick: () => void; testId: string }) {
   return (
     <button data-testid={testId} onClick={onClick}
-      className={`text-[10px] px-2 py-1 rounded border ${on ? 'bg-black text-white border-black' : 'bg-transparent border-[var(--studio-border)]'}`}>
+      className={`text-[10px] px-2 py-1 rounded border ${on ? 'bg-[var(--qabas-ink)] text-white border-[var(--qabas-ink)]' : 'bg-transparent border-[var(--studio-border)]'}`}>
       {tr(on ? 'On' : 'Off')}
     </button>
   );

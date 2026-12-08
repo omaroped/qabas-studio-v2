@@ -70,7 +70,7 @@ export const AssistantPanel: React.FC<{ mobile?: boolean }> = ({ mobile = false 
       {agent === 'agy' && status && status.allowed === false && (status.installed || stub) && (
         <div className="flex items-center justify-between gap-2">
           <span>{t('Let agy use the studio tools without asking each time (only these tools).')}</span>
-          <button data-testid="assistant-allow" onClick={allow} className="shrink-0 h-8 px-2 rounded-md bg-black text-white flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" />{t('Allow')}</button>
+          <button data-testid="assistant-allow" onClick={allow} className="shrink-0 h-8 px-2 rounded-md bg-[var(--qabas-ink)] text-white flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" />{t('Allow')}</button>
         </div>
       )}
       {allowErr && agent === 'agy' && <p role="alert" className="text-rose-700">{allowErr}</p>}
@@ -100,6 +100,10 @@ export const AssistantPanel: React.FC<{ mobile?: boolean }> = ({ mobile = false 
         {stub && status && !status.allowed && localSetup}
         {messages.length === 0 && (
           <div className="px-1 pt-3 text-xs leading-relaxed text-[var(--studio-muted)]">
+            <div className="studio-assistant-hello" data-testid="assistant-hello">
+              <img src="/logo.svg" alt="" />
+              <div><strong>{t('Qabas')}</strong><span>{t('Describe an idea; Qabas designs it with Arabic text you can still edit.')}</span></div>
+            </div>
             {t('Describe a design or ask for an edit to this post.')}
             <ul className="mt-3 space-y-2">
               {[t('Create a 10-slide Arabic carousel'), t('Make the background dark green and the text cream')].map((ex) => (
@@ -110,7 +114,7 @@ export const AssistantPanel: React.FC<{ mobile?: boolean }> = ({ mobile = false 
         )}
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div data-role={m.role} className={`max-w-[88%] rounded-lg px-2.5 py-1.5 text-[12px] leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'bg-black text-white' : 'bg-black/[0.05] text-black'}`}>
+            <div data-role={m.role} className={`max-w-[88%] rounded-lg px-2.5 py-1.5 text-[12px] leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'bg-[var(--qabas-ink)] text-white' : 'bg-black/[0.05] text-black'}`}>
               {m.role === 'assistant' && m.tools.length > 0 && (
                 <div className="text-[10px] text-[var(--studio-muted)] mb-0.5">{t(toolLabel(m.tools[m.tools.length - 1]))} {m.tools.length > 1 ? `(${m.tools.length})` : ''}</div>
               )}
@@ -134,7 +138,7 @@ export const AssistantPanel: React.FC<{ mobile?: boolean }> = ({ mobile = false 
         />
         {busy && last?.role === 'assistant'
           ? <button data-testid="assistant-stop" onClick={stopAssistant} title={t('Stop')} className="h-9 w-9 rounded-md bg-rose-600 text-white flex items-center justify-center"><Square className="h-3.5 w-3.5" /></button>
-          : <button data-testid="assistant-send" onClick={submit} disabled={!text.trim()} title={t('Send')} className="h-9 w-9 rounded-md bg-black text-white flex items-center justify-center disabled:opacity-30"><Send className="h-3.5 w-3.5 rtl:-scale-x-100" /></button>}
+          : <button data-testid="assistant-send" onClick={submit} disabled={!text.trim()} title={t('Send')} className="h-9 w-9 rounded-md bg-[var(--qabas-ink)] text-white flex items-center justify-center disabled:opacity-30"><Send className="h-3.5 w-3.5 rtl:-scale-x-100" /></button>}
       </div>
     </div>
   );

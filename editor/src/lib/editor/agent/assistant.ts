@@ -29,6 +29,7 @@ export const useAssistant = create<AssistantState>()(persist((set) => ({
 const TOOL_LABEL: Record<string, string> = {
   studio_state: 'Reading the post…', studio_catalog: 'Looking at the options…', studio_do: 'Changing the post…',
   studio_batch: 'Changing the post…', studio_export: 'Exporting…',
+  studio_compose_images: 'Designing the slides…',
 };
 export const toolLabel = (name: string) => { const k = Object.keys(TOOL_LABEL).find((x) => name.endsWith(x)); return k ? TOOL_LABEL[k] : name; };
 

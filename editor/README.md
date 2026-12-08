@@ -45,7 +45,7 @@ Fonts come only from the folders listed in `studio.config.json`:
 
 ## Reel and Story video
 
-In the local studio, choose **Reel** or **Story**, open **Render** (**More → Check & export** on a phone), and choose **Export MP4**. Set a duration from 3 to 90 seconds and optionally attach an audio file. The MP4 uses the checked artwork at 1080 × 1920 and 30 frames per second. It is saved in `data/exports/` and downloaded in the browser. Install FFmpeg with H.264 support or set `FFMPEG_PATH` to its executable.
+In the local studio, choose **Reel** or **Story**, open **Check & export** (**More → Check & export** on a phone), and choose **Export MP4**. Set a duration from 3 to 90 seconds and optionally attach an audio file. The MP4 uses the checked artwork at 1080 × 1920 and 30 frames per second. It is saved in `data/exports/` and downloaded in the browser. Install FFmpeg with H.264 support or set `FFMPEG_PATH` to its executable.
 
 Audio can be MP3, M4A, WAV, Ogg, or FLAC. The frame and audio can total up to 9 MB.
 
