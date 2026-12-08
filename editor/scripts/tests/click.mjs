@@ -4,6 +4,8 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// some top-bar and rail controls live in a menu now: open it (if it is not open yet), then hand back the control
+const inMenu = async (pg, menu, id) => { const b = pg.getByTestId(menu); if ((await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await pg.waitForTimeout(150); } return id.startsWith('nav ') ? pg.locator(id) : pg.getByTestId(id); };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DATA = path.resolve(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'));
 const STUDIO_URL = process.env.STUDIO_URL || 'http://localhost:8765';
@@ -391,12 +393,12 @@ check('Tashkeel can be hidden and shown again; the saved text keeps it', !haraka
 
 // Export at 2× (2160px) for sharper text
 await p.keyboard.press('Escape'); await settle(300);
-await p.getByTestId('export-scale-2').click(); await settle(300);
+await (await inMenu(p, 'topbar-more', 'export-scale-2')).click(); await settle(300);
 const dl2 = p.waitForEvent('download'); await p.getByTestId('topbar-export').click(); await dl2; await settle(800);
 const f2 = fs.readdirSync(`${DATA}/exports`).sort((a, c) => fs.statSync(`${DATA}/exports/${c}`).mtimeMs - fs.statSync(`${DATA}/exports/${a}`).mtimeMs)[0];
 const png2 = fs.readFileSync(`${DATA}/exports/${f2}`);
 check('Export at 2× saves a 2160×2700 PNG', png2.readUInt32BE(16) === 2160 && png2.readUInt32BE(20) === 2700, `${f2} ${png2.readUInt32BE(16)}x${png2.readUInt32BE(20)}`);
-await p.getByTestId('export-scale-1').click(); await settle(300);
+await (await inMenu(p, 'topbar-more', 'export-scale-1')).click(); await settle(300);
 
 // ── Taste memory: hide a font, rate a post, rules for AI agents ──
 const readTaste = () => { try { return { bannedFonts: [], rules: [], favoriteFonts: [], unfavoriteFonts: [], ...JSON.parse(fs.readFileSync(`${DATA}/taste.json`, 'utf8')) }; } catch { return { bannedFonts: [], rules: [], favoriteFonts: [], unfavoriteFonts: [] }; } };
@@ -465,7 +467,7 @@ await p.evaluate((f) => window.__taste.getState().unbanFont(f), Z); await settle
 check('A hidden font is not used again when a style is re-applied', fontsNow.length > 0 && !fontsNow.includes(Z) && !readTaste().bannedFonts.includes(Z) && JSON.stringify(readTaste().bannedFonts) === JSON.stringify(taste0.bannedFonts),
   `style default “${Z}” hidden → bayt now “${verseNow}”`);
 
-await p.getByTestId('feedback-dislike').click(); await settle(300);
+await (await inMenu(p, 'topbar-more', 'feedback-dislike')).click(); await settle(300);
 await p.getByTestId('feedback-note').fill('[click-test] footer font too thin');
 const feedbackSaved = p.waitForResponse((response) => new URL(response.url()).pathname === '/api/feedback' && response.request().method() === 'POST');
 await p.getByTestId('feedback-save').click();
@@ -576,7 +578,7 @@ const layout = () => p.evaluate(() => { const c = document.querySelector('.studi
   return [...document.querySelectorAll('.studio-canvas [data-el-id]')].map((n) => { const r = n.getBoundingClientRect(); return [n.dataset.elId, Math.round(r.left - c.left), Math.round(r.top - c.top), Math.round(r.width), Math.round(r.height)].join(':'); }).join('|'); });
 const lEN = await layout(), jEN = JSON.stringify({ ...disk(created.id), updatedAt: 0 });
 await snap('32-canvas-english-ui');
-await p.getByTestId('lang-ar').click(); await settle(1200);
+await (await inMenu(p, 'topbar-more', 'lang-ar')).click(); await settle(1200);
 await snap('33-canvas-arabic-ui');
 const lAR = await layout(), jAR = JSON.stringify({ ...disk(created.id), updatedAt: 0 });
 const cEN = lEN + jEN, cAR = lAR + jAR;
@@ -584,7 +586,7 @@ await p.screenshot({ path: `${SHOTS}/34-arabic-interface.png` });
 const shellDir = await p.getByTestId('studio-shell').getAttribute('dir');
 const exportLabel = await p.getByTestId('topbar-export').textContent();
 const inspX = (await p.locator('aside').last().boundingBox()).x, canvasX = (await canvas().boundingBox()).x;
-await p.getByTestId('lang-en').click(); await settle(800);
+await (await inMenu(p, 'topbar-more', 'lang-en')).click(); await settle(800);
 const backLabel = await p.getByTestId('topbar-export').textContent();
 check('Arabic interface: mirrored and translated; the post (every element position + saved file) is unchanged', shellDir === 'rtl' && exportLabel.includes('تصدير') && inspX < canvasX && cAR === cEN && backLabel.includes('Export'),
   `dir=${shellDir}, button “${exportLabel.trim()}”, settings panel on the ${inspX < canvasX ? 'left' : 'right'}, canvas identical: ${cAR === cEN}`);
@@ -687,7 +689,7 @@ check('Apply Night Archive · Paper: cream paper, no photo, your words carried o
   `paper ${paperPost.palette.paper}, canvas bg ${paperBg}, quote “${paperQuote.slice(0, 12)}…”, QA errors: ${qaPaper.length} ${qaPaper[0] || ''}`);
 
 // Profile picture: format avatar → avatar style → 1080×1080 export without the circle guide
-await p.getByTestId('format-avatar').click(); await settle(500);
+await (await inMenu(p, 'format-menu', 'format-avatar')).click(); await settle(500);
 await p.evaluate(() => window.__studio.getState().setLeftDock('styles')); await settle(300);
 await p.locator('aside').getByText('Avatar ق · Obsidian', { exact: true }).click();
 await waitFor(() => disk(created.id).styleId === 'avatar-qaf-obsidian' && disk(created.id).format === 'avatar');

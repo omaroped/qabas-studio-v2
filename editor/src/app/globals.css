@@ -279,26 +279,42 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 .studio-rail-assistant { color: var(--qabas-mint); background: #223a52; font-weight: 600; }
 .studio-rail-assistant:hover, .studio-rail-assistant[aria-expanded="true"] { background: var(--qabas-mint); color: var(--qabas-ink); }
 /* rarely needed tools: small, two to a row, at the foot of the rail */
-.studio-rail-more { display: grid; grid-template-columns: repeat(2, 30px); gap: 4px; padding-top: 10px; border-top: 1px solid #ffffff1a; }
-.studio-rail-mini { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; color: #8597ae; }
-.studio-rail-mini:hover { background: #ffffff12; color: #fff; }
-.studio-rail-mini[aria-pressed="true"] { background: #ffffff1c; color: var(--qabas-mint); }
+.studio-rail-item[aria-expanded="true"] { background: #ffffff1c; color: #fff; }
 
-/* Inspector: headers you can read at a glance; the selection's own settings ('main') come first with a mint edge and
-   icon, where it sits ('place') next, rarely needed ones ('more') quieter at the end */
+/* Menus from one button (top bar Format / Add / Zoom / More, the rail's More): a light card with named rows */
+.studio-menu-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding-inline: 10px; border-radius: 8px; border: 1px solid var(--studio-border); background: #fff; font-size: 12.5px; font-weight: 500; color: var(--qabas-ink); transition: background-color 0.12s ease, border-color 0.12s ease; }
+.studio-menu-btn:hover { background: #17243a08; }
+.studio-menu-btn[aria-expanded="true"] { border-color: var(--studio-mint-ink); background: var(--studio-mint-wash); }
+.studio-menu-icon { width: 32px; padding: 0; justify-content: center; border-color: transparent; background: transparent; color: var(--studio-muted); }
+.studio-pop { position: fixed; z-index: 70; min-width: 236px; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 6px; border: 1px solid var(--studio-border); border-radius: 12px; background: #fff; color: var(--qabas-ink); font-size: 13px; white-space: normal; box-shadow: 0 14px 34px -14px #17243a59, 0 2px 6px -2px #17243a1f; animation: studio-pop-in 0.12s ease-out; }
+@keyframes studio-pop-in { from { opacity: 0; transform: translateY(-4px); } }
+.studio-pop-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px; border-radius: 7px; text-align: start; }
+.studio-pop-item > svg { flex: 0 0 auto; color: var(--studio-muted); }
+.studio-pop-item > small { margin-inline-start: auto; padding-inline-start: 12px; font-size: 11px; color: var(--studio-muted); }
+.studio-pop-item:hover:not(:disabled) { background: #17243a0a; }
+.studio-pop-item:disabled { opacity: 0.45; }
+.studio-pop-item[aria-pressed="true"] { background: var(--studio-mint-wash); color: var(--studio-mint-ink); font-weight: 600; }
+.studio-pop-item[aria-pressed="true"] > svg { color: var(--studio-mint-ink); }
+.studio-pop-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.studio-pop-sep { height: 1px; margin: 5px 6px; background: var(--studio-border); }
+.studio-pop-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 10px; }
+.studio-pop-row > span { font-size: 12px; color: var(--studio-muted); }
+.studio-pop-segs { display: inline-flex; padding: 2px; border-radius: 7px; background: #17243a0d; }
+.studio-pop-seg { height: 26px; padding-inline: 10px; border-radius: 5px; font-size: 12px; color: var(--studio-muted); }
+.studio-pop-seg.is-on { background: #fff; color: var(--qabas-ink); font-weight: 600; box-shadow: 0 1px 2px #17243a26; }
+
+/* Inspector: headers you can read at a glance; the selection's own settings ('main') come first with a mint edge,
+   where it sits ('place') next, rarely needed ones ('more') quieter at the end */
 .studio-inspector-kicker { font-size: 11px; color: var(--studio-muted); }
 .studio-inspector-title { margin-top: 1px; font-size: 15px; font-weight: 650; color: var(--qabas-ink); }
 .studio-section { border-bottom: 1px solid var(--studio-border); }
 .studio-section-head { display: flex; width: 100%; align-items: center; gap: 9px; padding: 11px 14px; font-size: 13px; font-weight: 600; color: var(--qabas-ink); transition: background-color 0.12s ease; }
 .studio-section-head:hover { background: #0000000a; }
-.studio-section-icon { display: grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; background: #17243a0f; color: var(--qabas-ink); }
 .studio-section[data-group="main"] { box-shadow: inset 3px 0 0 var(--qabas-mint); }
 .studio-section[data-group="main"]:dir(rtl) { box-shadow: inset -3px 0 0 var(--qabas-mint); }
-.studio-section[data-group="main"] .studio-section-icon { background: var(--studio-mint-wash); color: var(--studio-mint-ink); }
 .studio-section[data-group="main"][data-state="open"] > .studio-section-head { background: #04efaf0d; }
 .studio-section[data-group="more"] { background: #00000005; }
 .studio-section[data-group="more"] .studio-section-head { padding-block: 8px; font-size: 12px; font-weight: 500; color: var(--studio-muted); }
-.studio-section[data-group="more"] .studio-section-icon { width: 20px; height: 20px; background: transparent; color: var(--studio-muted); }
 .studio-section[data-group="place"] + .studio-section[data-group="more"], .studio-section[data-group="main"] + .studio-section[data-group="place"] { border-top: 6px solid #00000008; }
 .studio-library.studio-assistant-dock { width: clamp(312px, 26vw, 392px); }
 .studio-assistant-hello { display: flex; align-items: center; gap: 10px; padding: 12px; margin-bottom: 12px; border-radius: 10px; background: var(--qabas-ink); color: var(--qabas-paper); }
@@ -341,9 +357,7 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
   .studio-shell[data-panel="inspector"] .studio-inspector { display: flex; flex: 1; min-width: 0; }
   .studio-inspector > aside { width: 100%; }
   .studio-rail { overflow-y: auto; }
-  .studio-rail-more { grid-template-columns: 44px; }
-  .studio-rail-mini { width: 44px; height: 44px; }
-  [data-testid="focus-mode"] { display: none; }
+  [data-testid="focus-mode"] { display: none; } /* tablets and phones show one panel at a time already */
 }
 @media (min-width: 768px) and (max-width: 1099px) {
   .studio-shell:is([data-panel="library"], [data-panel="canvas"]) .studio-workspace[data-assistant="true"] > :is(.studio-assistant-dock, .studio-canvas-workspace, .studio-rail) { display: flex; }

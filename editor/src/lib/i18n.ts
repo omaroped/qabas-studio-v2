@@ -293,7 +293,7 @@ const AR: Record<string, string> = {
   'Studio tools': 'أدوات الاستوديو',
   // clear names for the main tools: one post's arrangement vs the look shared by every post
   'Layouts': 'التصاميم', 'Colours': 'الألوان', 'Colours, fonts & logo': 'الألوان والخطوط والشعار', 'Texts': 'النصوص', 'Verses': 'الأبيات',
-  'More tools': 'أدوات أخرى', 'Assistant': 'المساعد', 'Layout': 'التصميم',
+  'More tools': 'أدوات أخرى', 'Rate this post': 'قيّم هذا المنشور', 'Export PNG 2160': 'تصدير PNG ‏2160', 'Assistant': 'المساعد', 'Layout': 'التصميم',
   'How this post is arranged ({n})': 'ترتيب النصوص والأشكال في المنشور ({n})',
   'Colours, fonts and texture for {a} of {b} posts, plus your logo': 'ألوان وخطوط وملمس لـ {a} من {b} منشورًا، مع شعارك',
   // inspector

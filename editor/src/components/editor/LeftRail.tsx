@@ -7,7 +7,8 @@ import { useT } from '@/lib/i18n';
 import { useAssistant } from '@/lib/editor/agent/assistant';
 import { AssistantButton } from './AssistantButton';
 import { HOSTED } from '@/lib/hosted/mode';
-import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History, Table2, MessageSquare, Component } from 'lucide-react';
+import { FileText, Palette, LayoutTemplate, Download, Layers, Keyboard, Quote, BookOpen, Library, History, Table2, MessageSquare, Component, MoreHorizontal } from 'lucide-react';
+import { TopMenu } from './TopMenu';
 
 type RailItem = { id: LeftDock; icon: React.ComponentType<{ className?: string }>; label: string; short?: string };
 
@@ -29,7 +30,7 @@ const MAIN_GROUPS: RailItem[][] = [
     { id: 'render', icon: Download, label: 'Check & export', short: 'Export' },
   ],
 ];
-// Tools most posts never need: small, at the bottom, still one click away.
+// Tools most posts never need: one named "More" button at the bottom opens them, so the rail stays calm.
 const MORE: RailItem[] = [
   { id: 'components', icon: Component, label: 'Components' },
   { id: 'template', icon: Table2, label: 'Template fields' },
@@ -55,7 +56,7 @@ export const LeftRail: React.FC = () => {
     else if (leftDock === id) toggleLeftDock();
     else setLeftDock(id);
   };
-  const button = (it: RailItem, small: boolean) => {
+  const button = (it: RailItem) => {
     const Icon = it.icon;
     return (
       <Tooltip key={it.id}>
@@ -64,35 +65,47 @@ export const LeftRail: React.FC = () => {
             aria-label={t(it.label)}
             aria-pressed={!assistantOpen && leftDock === it.id && leftDockOpen}
             onClick={() => open(it.id)}
-            className={small ? 'studio-rail-mini' : 'studio-rail-item'}
+            className="studio-rail-item"
           >
-            <Icon aria-hidden="true" className={small ? 'h-4 w-4' : 'h-5 w-5'} />
-            {!small && <span aria-hidden="true">{t(it.short ?? it.label)}</span>}
+            <Icon aria-hidden="true" className="h-5 w-5" />
+            <span aria-hidden="true">{t(it.short ?? it.label)}</span>
           </button>
         </TooltipTrigger>
         <TooltipContent side="right">{t(it.label)}</TooltipContent>
       </Tooltip>
     );
   };
+  const inMore = !assistantOpen && leftDockOpen && MORE.some((it) => it.id === leftDock);
 
   return (
     <TooltipProvider delayDuration={200}>
       <nav aria-label={t('Studio tools')} className="studio-rail shrink-0 bg-[var(--studio-rail-bg)] flex flex-col items-center">
         <AssistantButton rail />
         {MAIN_GROUPS.map((group, i) => (
-          <div key={i} role="group" className="studio-rail-group">{group.filter(keep).map((it) => button(it, false))}</div>
+          <div key={i} role="group" className="studio-rail-group">{group.filter(keep).map(button)}</div>
         ))}
         <div className="flex-1" />
-        <div role="group" aria-label={t('More tools')} className="studio-rail-more">
-          {MORE.map((it) => button(it, true))}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button aria-label={t('Keyboard shortcuts (?)')} onClick={() => setShowShortcuts(true)} className="studio-rail-mini">
-                <Keyboard aria-hidden="true" className="h-4 w-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right">{t('Keyboard shortcuts (?)')}</TooltipContent>
-          </Tooltip>
+        <div className="studio-rail-group">
+          <TopMenu testId="rail-more" label={t('More tools')} place="side" pressed={inMore} buttonClassName="studio-rail-item"
+            button={<><MoreHorizontal aria-hidden="true" className="h-5 w-5" /><span aria-hidden="true">{t('More')}</span></>}>
+            {(close) => (
+              <>
+                {MORE.map((it) => {
+                  const Icon = it.icon;
+                  return (
+                    <button key={it.id} aria-label={t(it.label)} aria-pressed={!assistantOpen && leftDock === it.id && leftDockOpen} className="studio-pop-item"
+                      onClick={() => { open(it.id); close(); }}>
+                      <Icon aria-hidden="true" className="h-4 w-4" /><span>{t(it.label)}</span>
+                    </button>
+                  );
+                })}
+                <div className="studio-pop-sep" />
+                <button aria-label={t('Keyboard shortcuts (?)')} className="studio-pop-item" onClick={() => { setShowShortcuts(true); close(); }}>
+                  <Keyboard aria-hidden="true" className="h-4 w-4" /><span>{t('Keyboard shortcuts')}</span><small dir="ltr">?</small>
+                </button>
+              </>
+            )}
+          </TopMenu>
         </div>
       </nav>
     </TooltipProvider>

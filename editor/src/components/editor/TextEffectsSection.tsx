@@ -4,7 +4,7 @@ import React, { useRef, useState } from 'react';
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible';
 import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
-import { ChevronDown, Wand2 } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useEditorStore, finishHistoryGroup } from '@/lib/editor/store';
 import { AnyElement, TextElement } from '@/lib/editor/types';
 import { isArcType, markerColor } from './ElementContent';
@@ -109,7 +109,6 @@ export const TextEffectsSection: React.FC<{ element: TextElement }> = ({ element
   return (
     <Collapsible open={open} onOpenChange={setOpen} data-testid="text-effects" data-group="main" className="studio-section">
       <CollapsibleTrigger data-testid="text-effects-toggle" className="studio-section-head group">
-        <span className="studio-section-icon" aria-hidden="true"><Wand2 className="h-3.5 w-3.5" /></span>
         <span className="flex-1 text-start">{tr('Text effects')}</span>
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${open ? '' : '-rotate-90 rtl:rotate-90'}`} />
       </CollapsibleTrigger>

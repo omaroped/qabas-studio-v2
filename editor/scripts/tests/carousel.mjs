@@ -6,6 +6,8 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// some top-bar and rail controls live in a menu now: open it (if it is not open yet), then hand back the control
+const inMenu = async (pg, menu, id) => { const b = pg.getByTestId(menu); if ((await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await pg.waitForTimeout(150); } return id.startsWith('nav ') ? pg.locator(id) : pg.getByTestId(id); };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DATA = path.resolve(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'));
 const STUDIO_URL = process.env.STUDIO_URL || 'http://127.0.0.1:8796';
@@ -59,7 +61,7 @@ const first = (await state()).open;
 check('Hand set: a new post (Bold Hook, with a counter) is open and saved', await waitFor(() => onDisk(first)));
 check('A post that is not in a carousel shows no slide strip', !(await p.getByTestId('carousel-strip').isVisible()));
 
-await p.getByTestId('add-slide').click(); await settle(1200);
+await (await inMenu(p, 'add-menu', 'add-slide')).click(); await settle(1200);
 let st = await state();
 const setId = st.posts.find((x) => x.id === first).carousel?.id;
 check('Top-bar "Add slide" makes the post slide 1 of a set and opens slide 2', setId && st.open !== first && st.posts.find((x) => x.id === st.open).carousel?.index === 1);
@@ -89,11 +91,11 @@ check('Moving slide 1 later swaps it with slide 2 (strip and disk)', set[0].id =
 check('Counters follow the new order', numbered(set), counters(set));
 
 // the format of one slide is the format of the whole set
-await p.getByTestId('format-square').click(); await settle(1500);
+await (await inMenu(p, 'format-menu', 'format-square')).click(); await settle(1500);
 await waitFor(() => diskSet(setId).every((x) => x.format === 'square'));
 set = diskSet(setId);
 check('Changing the format changes every slide', set.every((x) => x.format === 'square'), set.map((x) => x.format).join());
-await p.getByTestId('format-feed').click(); await settle(1500);
+await (await inMenu(p, 'format-menu', 'format-feed')).click(); await settle(1500);
 await waitFor(() => diskSet(setId).every((x) => x.format === 'feed'));
 check('…and back to feed for all', diskSet(setId).every((x) => x.format === 'feed'));
 

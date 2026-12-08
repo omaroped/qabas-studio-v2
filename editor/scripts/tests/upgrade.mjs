@@ -3,6 +3,8 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+// some top-bar and rail controls live in a menu now: open it (if it is not open yet), then hand back the control
+const inMenu = async (pg, menu, id) => { const b = pg.getByTestId(menu); if ((await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await pg.waitForTimeout(150); } return id.startsWith('nav ') ? pg.locator(id) : pg.getByTestId(id); };
 const DATA = process.env.QABAS_DATA_DIR;
 if (!DATA || path.resolve(DATA) === path.resolve('data')) throw new Error('Set QABAS_DATA_DIR to a disposable copy; this suite exercises write failures.');
 const URL = process.env.STUDIO_URL || 'http://127.0.0.1:8765';
@@ -137,7 +139,7 @@ try {
     if (width < 768) {
       await clean.getByTestId('phone-more').click(); const btn = clean.getByTestId(`menu-lang-${lang}`); await btn.click();
       assert.equal(await btn.getAttribute('aria-pressed'), 'true'); await clean.getByTestId('sheet-close').click(); await clean.getByTestId('sheet-menu').waitFor({ state: 'detached' });
-    } else await clean.getByTestId(`lang-${lang}`).click();
+    } else await (await inMenu(clean, 'topbar-more', `lang-${lang}`)).click();
   };
   const layouts = [];
   await test('Desktop, tablet and phone keep the canvas and export inside the viewport in both languages', async () => {
@@ -191,7 +193,7 @@ try {
     await clean.keyboard.press('Control+k'); await clean.getByTestId('palette-input').fill('format feed'); await clean.getByTestId('palette-input').press('Enter');
   });
   await test('Focus mode frees desktop canvas space and restores the panels', async () => {
-    await clean.setViewportSize({ width: 1440, height: 900 }); const before = await clean.getByTestId('canvas-workspace').boundingBox(); await clean.getByTestId('focus-mode').click(); const after = await clean.getByTestId('canvas-workspace').boundingBox(); assert.ok(after.width > before.width); await clean.getByTestId('focus-mode').click();
+    await clean.setViewportSize({ width: 1440, height: 900 }); const before = await clean.getByTestId('canvas-workspace').boundingBox(); await (await inMenu(clean, 'topbar-more', 'focus-mode')).click(); const after = await clean.getByTestId('canvas-workspace').boundingBox(); assert.ok(after.width > before.width); await (await inMenu(clean, 'topbar-more', 'focus-mode')).click();
   });
   await test('Export endpoint rejects invalid images and never overwrites a matching filename', async () => {
     assert.equal((await api('/api/exports', { fileName: 'bad.png', dataUrl: 'hello' })).status, 400);

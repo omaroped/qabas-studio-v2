@@ -8,6 +8,8 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// some top-bar and rail controls live in a menu now: open it (if it is not open yet), then hand back the control
+const inMenu = async (pg, menu, id) => { const b = pg.getByTestId(menu); if ((await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await pg.waitForTimeout(150); } return id.startsWith('nav ') ? pg.locator(id) : pg.getByTestId(id); };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DATA = path.resolve(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'));
 const STUDIO_URL = process.env.STUDIO_URL || 'http://127.0.0.1:8823';
@@ -177,7 +179,7 @@ check('a format switch keeps every pin in place', pre.length === 2 && pre.every(
 await p.evaluate(() => window.__studio.getState().setFormat('feed')); await p.waitForTimeout(500);
 
 // 10. the panel lists the comments; hide pins; a row opens its thread
-await p.locator('nav button[aria-label="Comments"]').click(); await p.waitForTimeout(300);
+await (await inMenu(p, 'rail-more', 'nav button[aria-label="Comments"]')).click(); await p.waitForTimeout(300);
 check('the Comments panel lists the open notes', (await p.getByTestId('comment-row').count()) === 2);
 await p.getByTestId('comments-hide').click(); await p.waitForTimeout(200);
 check('Hide pins hides every pin', (await p.getByTestId('comment-pin').count()) === 0);

@@ -6,6 +6,8 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// some top-bar and rail controls live in a menu now: open it (if it is not open yet), then hand back the control
+const inMenu = async (pg, menu, id) => { const b = pg.getByTestId(menu); if ((await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await pg.waitForTimeout(150); } return id.startsWith('nav ') ? pg.locator(id) : pg.getByTestId(id); };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DATA = path.resolve(process.env.QABAS_DATA_DIR || path.join(ROOT, 'data'));
 const STUDIO_URL = process.env.STUDIO_URL || 'http://127.0.0.1:8802';
@@ -29,7 +31,7 @@ await waitFor(() => p.evaluate(() => window.__studio?.getState().posts.length >=
 await p.evaluate(() => window.__studio.getState().setLeftDock('posts')); await settle(300);
 await p.getByTestId('new-post').click(); await settle();
 await p.evaluate(() => window.__studio.getState().applyStyle('bold-hook')); await settle(1500);
-await p.getByTestId('add-slide').click(); await settle(1200);
+await (await inMenu(p, 'add-menu', 'add-slide')).click(); await settle(1200);
 await p.getByTestId('strip-add-slide').click(); await settle(1500);
 const TEXTS = [
   'هذا خَيْرٌ وذاك {accent|خير} و ==خير== و *الخَيْرُ*\nسطر ثانٍ فيه خيرٌ',
