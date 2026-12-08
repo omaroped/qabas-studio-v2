@@ -1,6 +1,7 @@
 import { StylePreset, AnyElement, PostFormat, Palette } from '../editor/types';
 import { verse, headline, paragraph, label, logo, footer, counter, rule, dots, seal, imageSlot, BRAND } from '../editor/elements';
 import { applyTypeScale } from '../editor/text/typeScale';
+import { STUDIO_PICKS, STUDIO_PICKS_AR } from './studioPicks';
 
 // Sample Arabic text (our own, per copyright rule) used across all presets.
 // Each verse is a real classical Arabic line with full tashkeel so fonts render properly.
@@ -52,6 +53,8 @@ function avatarStyle(v: AvatarVariant): StylePreset {
 }
 
 const RAW_PRESETS: StylePreset[] = [
+  // the studio's own first-look layouts lead the gallery
+  ...STUDIO_PICKS,
   // ─────────────────────────────────────────────────────────────────────
   // 1. HAIRLINE CLASSIC (ref 01)
   {
@@ -1314,6 +1317,7 @@ export function styleById(id: string): StylePreset {
 
 // Arabic names and descriptions for the interface in Arabic
 export const STYLE_AR: Record<string, { name: string; description: string }> = {
+  ...STUDIO_PICKS_AR,
   'hairline-classic': { name: 'الخطوط الرفيعة الكلاسيكية', description: 'ورق هادئ بين خطين رفيعين، تسمية صغيرة في الوسط، بيت مشكول بخط نسخ، واسم الشاعر بين نقطتين.' },
   'highlighter-quote': { name: 'اقتباس مظلَّل', description: 'ورق بيج وشريط تظليل ناعم خلف العبارات المهمة، فقرة نسخ مضبوطة بين «»، وتوقيع تحت خط طويل.' },
   'coral-glossary': { name: 'المعجم المرجاني', description: 'ورق كريمي ولون مرجاني: الكلمة وشرحها، عنوان فرعي، أبيات بالأسود، وتذييل بنقاط الشرائح.' },
