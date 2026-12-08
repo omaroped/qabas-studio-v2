@@ -34,6 +34,11 @@ const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${o
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 try {
   const context = await browser.newContext();   // one context = one IndexedDB shared by both tabs
+  await context.addInitScript(() => {
+    if (!window.name.startsWith('qabas-test-copy:')) return;
+    sessionStorage.setItem('qabas-unsaved-v1', window.name.slice('qabas-test-copy:'.length));
+    window.name = '';
+  });
   const a = await context.newPage();
   const b = await context.newPage();
   for (const p of [a, b]) {
@@ -117,6 +122,27 @@ try {
   // 5. a save after the post was deleted is refused (the tombstone wins), so the draft stays with the user
   const gone = await put(b, 'websave-dd-0', 1, 'after delete');
   check('a save to a post deleted in another tab gets 409', gone.status === 409, `${gone.status} ${gone.body?.error ?? ''}`);
+
+  // 6. a reload during a save: the save landed, but the reload copy still holds the old revision.
+  //    Same content as stored → no false "changed elsewhere"; different content → the warning stays.
+  const reloadWith = async (id, title) => {
+    const r0 = await create(id);
+    const r1 = (await put(a, id, r0, 'landed')).body.revision;
+    const saved = await stored(a, id);
+    const { revision: _r, updatedAt: _u, ...copy } = { ...saved, title };
+    // the app clears the key on unload when nothing is pending, so an init script writes it as the page starts
+    await a.evaluate((v) => { window.name = 'qabas-test-copy:' + JSON.stringify(v); }, [{ id, post: copy, revision: r0 }]);
+    await a.reload({ waitUntil: 'load' });
+    await a.getByTestId('save-state').waitFor({ timeout: 30000 });
+    await a.waitForTimeout(3000);
+    const banner = await a.getByTestId('save-recovery').count();
+    return { banner, rev: (await stored(a, id))?.revision, r1 };
+  };
+  const same = await reloadWith('websave-reload-same', 'landed');
+  check('a reload copy that was already saved is dropped: no conflict bar', same.banner === 0 && same.rev === same.r1, `bar ${same.banner}, rev ${same.rev}/${same.r1}`);
+  const diff = await reloadWith('websave-reload-diff', 'newer edit');
+  check('a reload copy with other content still shows the conflict bar and keeps the stored post', diff.banner === 1 && diff.rev === diff.r1, `bar ${diff.banner}, rev ${diff.rev}/${diff.r1}`);
+  await a.evaluate(() => sessionStorage.removeItem('qabas-unsaved-v1'));
 } finally {
   await browser.close();
   server.close();

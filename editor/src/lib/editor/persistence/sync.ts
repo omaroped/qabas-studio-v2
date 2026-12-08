@@ -175,6 +175,12 @@ export function downloadRecovery() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Same post apart from the fields the store adds on each write. */
+function sameContent(a: Post, b: Post): boolean {
+  const strip = ({ revision: _r, updatedAt: _u, ...rest }: Post & { revision?: number; updatedAt?: number }) => rest;
+  return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
+}
+
 export function hydrateFromDisk(): Promise<void> {
   if (hydration) return hydration;
   hydration = (async () => {
@@ -189,6 +195,11 @@ export function hydrateFromDisk(): Promise<void> {
     if (!Array.isArray(recovery)) recovery = [];
     for (const entry of recovery) {
       if (!entry || typeof entry.id !== 'string' || !Number.isSafeInteger(entry.revision)) continue;
+      // A save started just before the reload can still land after the copy was kept (on the website the save runs
+      // inside the page). If what is stored already equals the copy, it was saved: drop the copy instead of
+      // re-sending it with its old revision, which would report a false "changed elsewhere".
+      const stored = posts.find((p) => p.id === entry.id);
+      if (stored && entry.post && sameContent(stored, entry.post)) continue;
       revisions.set(entry.id, entry.revision);
       posts = posts.filter((p) => p.id !== entry.id);
       if (entry.post) posts.push(entry.post);
