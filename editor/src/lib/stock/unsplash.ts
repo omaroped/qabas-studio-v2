@@ -28,6 +28,7 @@ export async function stockSearch(url: URL, env: StockEnv): Promise<Response> {
   const base = env.UNSPLASH_API_BASE || API;
   const target = q ? `${base}/search/photos?${new URLSearchParams({ query: q, per_page: String(PER_PAGE), page: String(page) })}`
     : `${base}/photos?${new URLSearchParams({ per_page: String(PER_PAGE), page: String(page) })}`;
+  // Cloudflare Workers accept only follow/manual redirects; a redirect is refused below.
   let res: Response;
   try { res = await fetch(target, { headers: { Authorization: `Client-ID ${key}`, 'Accept-Version': 'v1' } }); }
   catch (e) { console.error('stock search: Unsplash did not answer', e); return json({ error: 'Unsplash did not answer. Check the internet connection.' }, 502); }
@@ -61,8 +62,9 @@ export async function stockFile(url: URL, env: StockEnv): Promise<Response> {
         .then((r) => { if (!r.ok) console.error('stock file: Unsplash did not count the download', id, r.status); }, (e) => console.error('stock file: Unsplash did not count the download', id, e))
     : Promise.resolve();
   let res: Response;
-  try { [res] = await Promise.all([fetch(u, { redirect: 'error' }), told]); }
+  try { [res] = await Promise.all([fetch(u, { redirect: 'manual' }), told]); }
   catch (e) { console.error('stock file: could not fetch', u.href, e); return json({ error: 'The photo could not be downloaded.' }, 502); }
+  if (res.status >= 300 && res.status < 400) return json({ error: 'The photo could not be downloaded (redirect).' }, 502);
   const type = res.headers.get('Content-Type') ?? '';
   if (!res.ok || !type.startsWith('image/')) return json({ error: `The photo could not be downloaded (${res.status}).` }, 502);
   return new Response(res.body, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' } });
