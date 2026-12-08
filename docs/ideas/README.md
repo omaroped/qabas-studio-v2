@@ -15,6 +15,8 @@ Omar will come back to these later. Keep every option open; add new ones here.
 
 - `editor-v3-from-open-source.md`: code analysis of Penpot, Canvix, OpenDesign, yft-design and Artboard; every
   feature we lack, what it would be in Qabas, effort, what stays special to us, and one possible V3 order.
+- `penpot-wishlist-2026-12-08.md`: what Omar liked in Penpot (selection, pen tool, pan and zoom, pixel grid, the
+  branded sign-in screen), whether its plugins work for us (no, ideas only), an easy-first build list and 10 more sites.
 
 ## Parked for later
 
