@@ -139,7 +139,7 @@ export const PostsPanel: React.FC = () => {
 // ─────────────────────────────── Styles board ───────────────────────────────
 // Style categories for the picker. "With photo" and "Dark" are worked out from the style itself.
 const STYLE_TAGS: Record<string, string[]> = {
-  poetry: ['zellige-mihrab', 'dune-duotone', 'manuscript-glow', 'ebru-medallion', 'hairline-classic', 'explainer-bayt', 'calligraphic-watermark', 'cinematic-midnight', 'luxury-parchment', 'night-archive', 'night-archive-paper', 'cinematic-scene', 'title-over-faded-scene', 'calligraphy-showcase', 'coral-glossary'],
+  poetry: ['colonnade-poster', 'word-echo', 'horizon-seam', 'zellige-ribbon', 'pomegranate-editorial', 'ebru-poster', 'zellige-mihrab', 'dune-duotone', 'manuscript-glow', 'ebru-medallion', 'hairline-classic', 'explainer-bayt', 'calligraphic-watermark', 'cinematic-midnight', 'luxury-parchment', 'night-archive', 'night-archive-paper', 'cinematic-scene', 'title-over-faded-scene', 'calligraphy-showcase', 'coral-glossary'],
   quote: ['pomegranate-page', 'lantern-arch', 'highlighter-quote', 'panel-card', 'maroon-blush', 'proverb-cover', 'bold-hook', 'dialogue', 'grid-paper-student', 'stucco-chalk', 'torn-parchment-cyan', 'vintage-scrapbook', 'mustard-popart', 'hadith-infographic', 'illustrated-insight', 'scholar-portrait', 'scholar-side', 'podcast-circle', 'scholar-card'],
   word: ['coral-glossary', 'explainer-bayt'],
   question: ['reflection-question'],

@@ -100,6 +100,75 @@ export const STUDIO_PICKS: StylePreset[] = [
     ],
   },
 
+  // Zellige fills the page; a solid night ribbon with gold edges runs across it, holding one giant word and the bayt.
+  {
+    id: 'zellige-ribbon',
+    name: 'Zellige Ribbon',
+    refId: 'SP10',
+    description: 'Zellige tilework fills the page; a wide night-teal ribbon with thin gold edges runs straight across it, holding one giant gold word and the bayt.',
+    defaultFormat: 'feed',
+    keepsOwnLook: true,
+    autoStack: false,
+    defaultTextureId: 'fine-dark-grain',
+    palette: { paper: '#0B2426', ink: '#F4EDE0', accent: '#E2B65E', muted: '#8FB0AA' },
+    buildElements: () => [
+      imageSlot({ x: 50, y: 50, width: 100, height: 100, role: 'background', src: PH('zellige'), fit: 'cover', fadeMask: false, brightness: 82, saturation: 108, zIndex: 0 }),
+      paragraph({ x: 50, y: 53, width: 100, height: 48, role: 'frame', text: '', boxed: true, boxBg: '#0B2426', boxRadius: 0,
+        shadowBlur: 60, shadowY: 0, shadowColor: '#000000AA', zIndex: 1 }),
+      drawing({ x: 50, y: 53, width: 100, height: 48, zIndex: 2, name: 'Gold edges', parts: [
+        { d: 'M0 0.6 L100 0.6', stroke: '#E2B65E', thickness: 3 }, { d: 'M0 99.4 L100 99.4', stroke: '#E2B65E', thickness: 3 },
+      ] }),
+      logo({ x: 50, y: 33.5, width: 20, height: 3, role: 'brand', text: BRAND, color: '#E2B65E', fontFamily: LOGO, fontSize: 28, zIndex: 3 }),
+      headline({ x: 50, y: 46, width: 100, height: 22, role: 'ornament', name: 'Big word', text: 'هِمَّة', hideTashkeel: true, color: '#E9C16E', fontFamily: ASAL, fontSize: 420, fontWeight: 700, lineHeight: 1.1,
+        shadowBlur: 40, shadowX: 0, shadowY: 0, shadowColor: '#E2B65E55', zIndex: 3 }),
+      verse({ x: 50, y: 65, width: 86, height: 11, role: 'quote', text: 'وَإِذا كانَتِ النُّفوسُ كِبارًا\nتَعِبَتْ في مُرادِها الأَجْسامُ', color: '#F4EDE0',
+        tashkeelColor: '#E2B65E', fontFamily: NASKH, fontSize: 60, lineHeight: 1.7, zIndex: 3 }),
+      paragraph({ x: 50, y: 73, width: 40, height: 3, role: 'poet', text: 'المُتَنَبِّي', color: '#8FB0AA', fontFamily: SANS, fontSize: 28, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+    ],
+  },
+
+  // A book page: a giant crimson Ruqaa word across the top, the painted pomegranate under it, one phrase under a yellow marker.
+  {
+    id: 'pomegranate-editorial',
+    name: 'Pomegranate Editorial',
+    refId: 'SP11',
+    description: 'A painted pomegranate on cotton paper like a book page: one giant crimson Ruqaa word across the top, the quote under it with one phrase under a yellow marker.',
+    defaultFormat: 'feed',
+    keepsOwnLook: true,
+    autoStack: false,
+    defaultTextureId: 'cotton-paper',
+    palette: { paper: '#F3EADB', ink: '#3B2A22', accent: '#9E2B2B', muted: '#8A7464', highlight: '#FFF38C' },
+    buildElements: () => [
+      imageSlot({ x: 50, y: 68, width: 100, height: 64, role: 'background', src: PH('botanical'), fit: 'cover', fadeMask: false, zIndex: 0 }),
+      headline({ x: 50, y: 12, width: 100, height: 20, role: 'ornament', name: 'Big word', text: 'كِتاب', hideTashkeel: true, color: '#9E2B2B', fontFamily: SWASH, fontSize: 420, fontWeight: 700, lineHeight: 1.1, zIndex: 3 }),
+      paragraph({ x: 50, y: 29, width: 86, height: 12, role: 'quote', text: 'الكِتابُ ==بُسْتانٌ يُحْمَلُ في رُدْن==،\nوَرَوْضَةٌ تُقَلَّبُ في حِجْر.', color: '#3B2A22',
+        fontFamily: NASKH, fontSize: 62, textAlign: 'center', lineHeight: 1.8, highlightColor: '#FFF38C', highlightHeight: 42, highlightLift: 6, zIndex: 3 }),
+      paragraph({ x: 50, y: 37.5, width: 40, height: 3, role: 'poet', text: 'الجاحِظ', color: '#8A7464', fontFamily: SANS, fontSize: 30, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+      logo({ x: 14, y: 95, width: 18, height: 3, role: 'brand', text: BRAND, color: '#9E2B2B', fontFamily: LOGO, fontSize: 28, textAlign: 'left', zIndex: 3 }),
+    ],
+  },
+
+  // Marbled paper fills the page; one giant cream word with a hard indigo poster shadow, a cream strip at the foot.
+  {
+    id: 'ebru-poster',
+    name: 'Ebru Poster',
+    refId: 'SP12',
+    description: 'Indigo and saffron marbled paper fills the page; one giant cream word with a hard indigo poster shadow, and a cream strip at the foot with a short line.',
+    defaultFormat: 'feed',
+    keepsOwnLook: true,
+    autoStack: false,
+    defaultTextureId: 'laid-paper',
+    palette: { paper: '#F5ECDC', ink: '#1F2A5C', accent: '#C2531E', muted: '#7A6A58' },
+    buildElements: () => [
+      imageSlot({ x: 50, y: 50, width: 100, height: 100, role: 'background', src: PH('marbling'), fit: 'cover', fadeMask: false, saturation: 112, zIndex: 0 }),
+      headline({ x: 50, y: 40, width: 100, height: 52, role: 'ornament', name: 'Big word', text: 'حِبْر', hideTashkeel: true, color: '#F7EEDD', fontFamily: MILAN, fontSize: 700, fontWeight: 900, lineHeight: 1,
+        shadowBlur: 0, shadowX: 16, shadowY: 16, shadowColor: '#1F2A5C', zIndex: 3 }),
+      paragraph({ x: 50, y: 89, width: 100, height: 22, role: 'frame', text: '', boxed: true, boxBg: '#F5ECDC', boxRadius: 0, zIndex: 1 }),
+      paragraph({ x: 50, y: 86, width: 80, height: 5, role: 'body', text: 'كُلُّ حَرْفٍ جَميلٍ يَبْدَأُ بِقَطْرَة', color: '#1F2A5C', fontFamily: SERIF, fontSize: 52, fontWeight: 700, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
+      logo({ x: 50, y: 94.5, width: 20, height: 3, role: 'brand', text: BRAND, color: '#C2531E', fontFamily: LOGO, fontSize: 28, zIndex: 3 }),
+    ],
+  },
+
   // Zellige in a mihrab window with a gold halo, the bayt under it with its tashkeel in gold.
   {
     id: 'zellige-mihrab',
@@ -244,6 +313,9 @@ export const STUDIO_PICKS: StylePreset[] = [
 export const STUDIO_PICKS_AR: Record<string, { name: string; description: string }> = {
   'colonnade-poster': { name: 'ملصق الرواق', description: 'رواق ليلي يملأ الصفحة كملصق فيلم: كلمة ذهبية ضخمة متوهّجة في سماء القوس الأول، والأرض تذوب في كحلي عميق تحت البيت.' },
   'word-echo': { name: 'صدى الكلمة', description: 'بلا صورة: كلمة واحدة تتكرر نزولًا بحدود ذهبية تخفت كالتموّج، ثم تستقر كلمة مصمتة والبيت تحتها.' },
+  'zellige-ribbon': { name: 'شريط الزليج', description: 'زليج يملأ الصفحة، وشريط ليلي عريض بحافتين ذهبيتين يعبرها مستقيمًا، فيه كلمة ذهبية ضخمة والبيت.' },
+  'pomegranate-editorial': { name: 'صفحة الرمان', description: 'رمانة مرسومة على ورق قطني كصفحة كتاب: كلمة رقعة قرمزية ضخمة في الأعلى، والقول تحتها وجملة منه تحت قلم التظليل.' },
+  'ebru-poster': { name: 'ملصق الإبرو', description: 'ورق مجزّع يملأ الصفحة، وكلمة كريمية ضخمة بظل نيلي حاد كالملصقات، وشريط كريمي في الأسفل بسطر قصير.' },
   'horizon-seam': { name: 'خط الأفق', description: 'صفحة مجلة مقسومة: الكثبان فوق خط مستقيم، وكتلة ليلية مصمتة تحته، وكلمة مشمشية تجلس على خط القطع تمامًا.' },
   'zellige-mihrab': { name: 'محراب الزليج', description: 'ليل فيروزي، صورة زليج داخل نافذة محراب بهالة ذهبية خلفها، نجمتان ذهبيتان، والبيت بخط نسخ عاجي وتشكيله بالذهبي.' },
   'dune-duotone': { name: 'كثبان بلونين', description: 'صورة كثبان بلونين بنفسجي ومشمشي، كلمة ضخمة مفرّغة بحدودها فقط، وسطر صغير منحنٍ فوقها.' },

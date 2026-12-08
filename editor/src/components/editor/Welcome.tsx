@@ -9,7 +9,7 @@ import { StaticCanvas } from './StaticCanvas';
 import './welcome.css';
 
 // The three posts on the welcome page are real layouts drawn live, so the page always shows what the studio makes.
-const SHOWCASE = ['zellige-mihrab', 'dune-duotone', 'ebru-medallion'];
+const SHOWCASE = ['colonnade-poster', 'horizon-seam', 'word-echo'];
 const STEPS = ['Pick a layout', 'Write your words', 'Save the picture'];
 
 /** The first page: who Qabas is, what it makes, and one button into the studio. The studio loads behind it. */
