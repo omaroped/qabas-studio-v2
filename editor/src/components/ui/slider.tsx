@@ -4,6 +4,7 @@ import * as React from "react"
 import * as SliderPrimitive from "@radix-ui/react-slider"
 
 import { cn } from "@/lib/utils"
+import { useWheelStep } from "@/components/editor/controls/useWheelStep"
 
 function Slider({
   className,
@@ -11,8 +12,13 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  step = 1,
+  onWheelStart,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) {
+}: React.ComponentProps<typeof SliderPrimitive.Root> & {
+  /** Called when a burst of wheel turns begins (it ends with onValueCommit), so a burst is one undo step. */
+  onWheelStart?: () => void
+}) {
   const _values = React.useMemo(
     () =>
       Array.isArray(value)
@@ -23,13 +29,37 @@ function Slider({
     [value, defaultValue, min, max]
   )
 
+  // hover + mouse wheel moves the (first) thumb: up = more, Shift ×10, Alt ÷10
+  const root = React.useRef<HTMLSpanElement>(null)
+  const wheelValue = React.useRef<number | null>(null)
+  useWheelStep(root, {
+    enabled: !props.disabled && _values.length === 1 && Boolean(props.onValueChange),
+    onStart: () => { wheelValue.current = _values[0]; onWheelStart?.() },
+    onStep: (dir, f) => {
+      const from = wheelValue.current ?? _values[0]
+      const raw = from + dir * step * f
+      const snapped = f < 1 ? raw : Math.round((raw - min) / step) * step + min
+      const v = Math.min(max, Math.max(min, Math.round(snapped * 1000) / 1000))
+      if (v === from) return
+      wheelValue.current = v
+      props.onValueChange?.([v])
+    },
+    onEnd: () => {
+      const v = wheelValue.current
+      wheelValue.current = null
+      if (v !== null) props.onValueCommit?.([v])
+    },
+  })
+
   return (
     <SliderPrimitive.Root
+      ref={root}
       data-slot="slider"
       defaultValue={defaultValue}
       value={value}
       min={min}
       max={max}
+      step={step}
       className={cn(
         "relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col",
         className

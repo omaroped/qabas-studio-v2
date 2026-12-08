@@ -21,6 +21,9 @@ const SHORTCUTS: { group: string; items: { keys: string; label: string }[] }[] =
     items: [
       { keys: 'Drag', label: 'Move element (snaps to centre, edges, other elements)' },
       { keys: 'Alt + drag', label: 'Move / resize without snapping' },
+      { keys: 'Shift + drag', label: 'Move straight along one axis' },
+      { keys: 'Esc while dragging', label: 'Cancel the move, resize or rotate' },
+      { keys: 'Hover + wheel', label: 'Change any slider or number (Shift ×10, Alt fine)' },
       { keys: 'Ctrl/Cmd + H', label: 'Find and replace text (this post or the whole carousel)' },
       { keys: 'Alt + point', label: 'Hold Alt on a selected element and point at another to see the distances' },
       { keys: 'Ctrl + K', label: 'Find anything: post, style, format, panel, action' },

@@ -135,7 +135,7 @@ const ALIGN_LABEL: Record<TextAlign, string> = { right: 'Right', center: 'Centre
 /** Gesture props for a control: a drag / typing session / font trial becomes one undo step. */
 const gp = (g: Gesture) => ({ onGestureStart: g.start, onGestureEnd: g.end });
 /** Sliders: one undo step per drag. */
-const sp = (g: Gesture) => ({ onPointerDown: g.start, onValueCommit: () => g.end(true) });
+const sp = (g: Gesture) => ({ onPointerDown: g.start, onWheelStart: g.start, onValueCommit: () => g.end(true) });
 
 export const Inspector: React.FC = () => {
   useLang((st) => st.lang); // re-render on language change (children use tr())

@@ -45,7 +45,7 @@ type Drag = {
   targets: { x: number[]; y: number[] }; neighbours: AnyElement[];
   lim: { dx0: number; dx1: number; dy0: number; dy1: number }; // how far the whole group may go (centres stay on the canvas)
   dx: number; dy: number;                                     // the current move, % of the canvas
-  last: { x: number; y: number; alt: boolean } | null; raf: number;
+  last: { x: number; y: number; alt: boolean; shift: boolean } | null; raf: number; offKey?: () => void;
 };
 
 /** The DOM nodes that show these elements: the element itself and its frame / outline in the overlay (and the group box). */
@@ -120,15 +120,19 @@ const CanvasElementImpl: React.FC<Props> = ({
     const p = ds.last;
     if (!p) return;
     const s = ds.start;
-    let newX = s.x + ((p.x - ds.startX) / displayW) * 100;
-    let newY = s.y + ((p.y - ds.startY) / displayH) * 100;
+    let mx = p.x - ds.startX, my = p.y - ds.startY;
+    if (p.shift) { if (Math.abs(mx) >= Math.abs(my)) my = 0; else mx = 0; } // Shift = move along one axis only
+    let newX = s.x + (mx / displayW) * 100;
+    let newY = s.y + (my / displayH) * 100;
     // x/y are the element CENTER (percent of canvas); snap its centre or edges to targets (Alt = no snapping)
     const guides: CanvasGuides = { h: [], v: [] };
     if (!p.alt) {
       const sx = snapBox(newX, s.width, ds.targets.x), sy = snapBox(newY, s.height, ds.targets.y);
       newX = sx.center; newY = sy.center;
-      if (sx.guide != null) guides.v.push(sx.guide);
-      if (sy.guide != null) guides.h.push(sy.guide);
+      if (p.shift && my === 0) newY = s.y; // the locked axis never snaps away
+      if (p.shift && mx === 0) newX = s.x;
+      if (sx.guide != null && newX === sx.center) guides.v.push(sx.guide);
+      if (sy.guide != null && newY === sy.center) guides.h.push(sy.guide);
     }
     ds.dx = Math.max(ds.lim.dx0, Math.min(ds.lim.dx1, newX - s.x));
     ds.dy = Math.max(ds.lim.dy0, Math.min(ds.lim.dy1, newY - s.y));
@@ -144,6 +148,7 @@ const CanvasElementImpl: React.FC<Props> = ({
     dragState.current = null;
     if (!ds) return;
     cancelAnimationFrame(ds.raf);
+    ds.offKey?.();
     if (ds.moved) {
       if (keep) applyDrag(ds); // the last pointer position may still be waiting for its frame
       const write = keep && (ds.dx || ds.dy);
@@ -166,8 +171,18 @@ const CanvasElementImpl: React.FC<Props> = ({
       return;
     }
     if (!ds.moved && Math.hypot(e.clientX - ds.startX, e.clientY - ds.startY) < (ds.touch ? DRAG_START_TOUCH : DRAG_START_PX)) return;
-    if (!ds.moved) { ds.moved = true; ds.nodes = nodesOf(ds.ids); beginGesture(); }
-    ds.last = { x: e.clientX, y: e.clientY, alt: e.altKey };
+    if (!ds.moved) {
+      ds.moved = true; ds.nodes = nodesOf(ds.ids); beginGesture();
+      // Esc during the drag puts everything back where it was (the pointer can stay down)
+      const onKey = (k: KeyboardEvent) => {
+        if (k.key !== 'Escape') return;
+        k.preventDefault(); k.stopImmediatePropagation();
+        if (dragState.current === ds) finishDrag(false);
+      };
+      window.addEventListener('keydown', onKey, true);
+      ds.offKey = () => window.removeEventListener('keydown', onKey, true);
+    }
+    ds.last = { x: e.clientX, y: e.clientY, alt: e.altKey, shift: e.shiftKey };
     if (!ds.raf) ds.raf = requestAnimationFrame(() => { ds.raf = 0; if (dragState.current === ds) applyDrag(ds); });
   }, [applyDrag, finishDrag]);
 

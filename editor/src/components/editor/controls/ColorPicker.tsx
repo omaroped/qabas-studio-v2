@@ -7,6 +7,34 @@ import { tr } from '@/lib/i18n';
 import { useRecents } from '@/lib/editor/prefs/recents';
 import { harmonies } from '@/lib/editor/prefs/colorHarmony';
 import { contrastRatio, formatColor, normaliseHex, parseColor, toHex } from './color';
+import { useWheelStep } from './useWheelStep';
+
+/** The opacity range: drag it, or hover and turn the wheel (one burst = one undo step). */
+const AlphaRange: React.FC<{ pct: number; onPct: (p: number) => void; onStart: () => void; onEnd: () => void }> = ({ pct, onPct, onStart, onEnd }) => {
+  const ref = useRef<HTMLInputElement>(null);
+  const cur = useRef(pct);
+  useLayoutEffect(() => { cur.current = pct; }, [pct]);
+  useWheelStep(ref, {
+    onStart,
+    onStep: (dir, f) => {
+      const p = Math.min(100, Math.max(0, Math.round(cur.current + dir * Math.max(1, f))));
+      if (p !== cur.current) { cur.current = p; onPct(p); }
+    },
+    onEnd,
+  });
+  return (
+    <input
+      ref={ref}
+      data-testid="color-opacity"
+      type="range" min={0} max={100} step={1}
+      value={pct}
+      onPointerDown={onStart}
+      onPointerUp={onEnd}
+      onChange={(e) => onPct(+e.target.value)}
+      className="flex-1 accent-neutral-800"
+    />
+  );
+};
 
 // Colour control: a swatch that opens a small panel (the post's colours, your recent colours, a full picker,
 // opacity when the field allows see-through colours, the browser's eyedropper where it has one, and a contrast hint),
@@ -227,14 +255,11 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({ value, onChange, swatc
           {alpha && (
             <label className="flex items-center gap-2 text-[10px] text-neutral-500">
               <span className="w-12 shrink-0">{tr('Opacity')}</span>
-              <input
-                data-testid="color-opacity"
-                type="range" min={0} max={100} step={1}
-                value={Math.round(a * 100)}
-                onPointerDown={() => onGestureStart?.()}
-                onPointerUp={() => { onGestureEnd?.(true); if (parsed) addColor(value); }}
-                onChange={(e) => parsed && onChange(formatColor({ ...parsed, a: +e.target.value / 100 }))}
-                className="flex-1 accent-neutral-800"
+              <AlphaRange
+                pct={Math.round(a * 100)}
+                onStart={() => onGestureStart?.()}
+                onEnd={() => { onGestureEnd?.(true); if (parsed) addColor(value); }}
+                onPct={(p) => parsed && onChange(formatColor({ ...parsed, a: p / 100 }))}
               />
               <span className="w-8 text-end tabular-nums">{Math.round(a * 100)}%</span>
             </label>

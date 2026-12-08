@@ -58,8 +58,8 @@ const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, displayW
   const coarse = useCoarsePointer();
   type P = { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean };
   // the store is written at most once per animation frame (last pointer position wins), snap targets are read once
-  const drag = useRef<null | { kind: 'resize' | 'rotate'; sx: number; sy: number; startX: number; startY: number; start: AnyElement; pre: Post; cx: number; cy: number; t: { x: number[]; y: number[] }; last: P | null; raf: number }>(null);
-  useEffect(() => () => { const d = drag.current; if (d) { cancelAnimationFrame(d.raf); drag.current = null; endGesture(); } }, []);
+  const drag = useRef<null | { kind: 'resize' | 'rotate'; sx: number; sy: number; startX: number; startY: number; start: AnyElement; pre: Post; cx: number; cy: number; t: { x: number[]; y: number[] }; last: P | null; raf: number; offKey?: () => void }>(null);
+  useEffect(() => () => { const d = drag.current; if (d) { cancelAnimationFrame(d.raf); d.offKey?.(); drag.current = null; endGesture(); } }, []);
 
   const begin = (e: React.PointerEvent, kind: 'resize' | 'rotate', sx = 0, sy = 0) => {
     e.stopPropagation(); e.preventDefault();
@@ -73,6 +73,18 @@ const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, displayW
       cx: r.left + r.width / 2, cy: r.top + r.height / 2,
       t: snapTargets(others, safeSidePct, useEditorStore.getState().currentPost()?.guides), last: null, raf: 0,
     };
+    // Esc while resizing / rotating puts the box back as it was (the pointer can stay down)
+    const d0 = drag.current;
+    const onKey = (k: KeyboardEvent) => {
+      if (k.key !== 'Escape' || drag.current !== d0) return;
+      k.preventDefault(); k.stopImmediatePropagation();
+      cancelAnimationFrame(d0.raf); d0.offKey?.();
+      const s = d0.start;
+      updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, ...scaledContent(s, 1) }, { skipHistory: true });
+      drag.current = null; onGuides(null); hideAngle(); endGesture();
+    };
+    window.addEventListener('keydown', onKey, true);
+    d0.offKey = () => window.removeEventListener('keydown', onKey, true);
     beginGesture();
   };
 
@@ -84,7 +96,7 @@ const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, displayW
     if (gesture.pinching) { // a second finger came down: zoom instead, and undo this resize / rotate
       cancelAnimationFrame(d.raf);
       updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, ...scaledContent(s, 1) }, { skipHistory: true });
-      drag.current = null; onGuides(null); hideAngle(); endGesture();
+      d.offKey?.(); drag.current = null; onGuides(null); hideAngle(); endGesture();
       return;
     }
     d.last = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey };
@@ -149,6 +161,7 @@ const SelectionHandles: React.FC<Props> = ({ element, canvasW, canvasH, displayW
     if (!d) return;
     e.stopPropagation();
     cancelAnimationFrame(d.raf);
+    d.offKey?.();
     if (e.type === 'pointercancel') { // the browser took the pointer (scroll, system gesture): put the element back
       const s = d.start;
       updateElement(s.id, { x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, ...scaledContent(s, 1) }, { skipHistory: true });

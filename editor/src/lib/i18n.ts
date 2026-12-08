@@ -274,7 +274,7 @@ const AR: Record<string, string> = {
   // shortcuts overlay
   'Keyboard shortcuts': 'اختصارات لوحة المفاتيح', 'Selection & editing': 'التحديد والتحرير', 'Move & nudge': 'التحريك', 'Arrange': 'الترتيب', 'History': 'السجل', 'View': 'العرض',
   'Select element': 'تحديد عنصر', 'Edit text inline': 'تحرير النص مباشرة', 'Deselect / cancel edit': 'إلغاء التحديد / التحرير', 'Remove element': 'حذف العنصر',
-  'Move element (snaps to centre, edges, other elements)': 'تحريك العنصر (يلتصق بالوسط والحواف والعناصر)', 'Move / resize without snapping': 'تحريك / تغيير الحجم بلا التصاق',
+  'Move element (snaps to centre, edges, other elements)': 'تحريك العنصر (يلتصق بالوسط والحواف والعناصر)', 'Move / resize without snapping': 'تحريك / تغيير الحجم بلا التصاق', 'Shift + drag': 'Shift + سحب', 'Move straight along one axis': 'تحريك مستقيم على محور واحد', 'Esc while dragging': 'Esc أثناء السحب', 'Cancel the move, resize or rotate': 'إلغاء التحريك أو تغيير الحجم أو التدوير', 'Hover + wheel': 'المؤشر + عجلة الفأرة', 'Change any slider or number (Shift ×10, Alt fine)': 'غيّر أي شريط أو رقم (Shift ×10، Alt أدق)',
   'Resize the box (Shift on a corner scales the text with it)': 'تغيير حجم الإطار (Shift على الزاوية يكبّر/يصغّر النص معه)', 'Rotate (Shift = 15° steps)': 'تدوير (Shift = خطوات 15°)',
   'Nudge 2px': 'تحريك 2px', 'Nudge 20px': 'تحريك 20px', 'Duplicate element': 'تكرار العنصر', 'Copy / paste element': 'نسخ / لصق العنصر',
   'Lock / unlock': 'قفل / فتح', 'Hide / show': 'إخفاء / إظهار', 'Undo': 'تراجع', 'Redo': 'إعادة', 'Toggle this overlay': 'إظهار / إخفاء هذه اللوحة', 'Close overlays': 'إغلاق اللوحات',
@@ -440,7 +440,7 @@ const AR: Record<string, string> = {
   'Drag to change the order': 'اسحب لتغيير الترتيب',
   'Double-click to rename': 'انقر مرتين لإعادة التسمية',
   // Track A
-  'Drag to change · click to type': 'اسحب للتغيير · انقر للكتابة',
+  'Drag to change · click to type': 'اسحب للتغيير · انقر للكتابة', 'Drag or turn the wheel to change · click to type': 'اسحب أو أدر العجلة للتغيير · انقر للكتابة',
   'Pick a colour': 'اختر لونًا', 'Hex colour': 'رمز اللون', 'Pick a colour from the screen': 'التقط لونًا من الشاشة',
   'Post colours': 'ألوان المنشور', 'Matching colours': 'ألوان متناسقة', 'Recent colours': 'ألوان استخدمتها مؤخرًا', 'Colours you pick appear here.': 'تظهر هنا الألوان التي تختارها.',
   'Contrast {r}:1 with the paper': 'التباين مع الخلفية {r}:1', 'easy to read': 'سهل القراءة', 'big text only': 'للخط الكبير فقط', 'hard to read': 'صعب القراءة',

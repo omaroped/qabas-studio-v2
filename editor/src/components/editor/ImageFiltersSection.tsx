@@ -15,7 +15,7 @@ import type { Gesture } from './controls/useElementGesture';
 // Each slider / scrub drag is one undo step (the gesture handed in from the Inspector).
 
 const gp = (g: Gesture) => ({ onGestureStart: g.start, onGestureEnd: g.end });
-const sp = (g: Gesture) => ({ onPointerDown: g.start, onValueCommit: () => g.end(true) });
+const sp = (g: Gesture) => ({ onPointerDown: g.start, onWheelStart: g.start, onValueCommit: () => g.end(true) });
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
