@@ -230,6 +230,8 @@ const CanvasElementImpl: React.FC<Props> = ({
       style={style}
       tabIndex={0}
       onPointerDown={onPointerDown}
+      // the browser's own "drag this picture" would cancel our move (pointercancel), so images never start one
+      onDragStart={(e) => e.preventDefault()}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}

@@ -87,6 +87,16 @@ try {
   check('Unsplash is told the photo was used', asked.some((a) => a.path === '/photos/ph-100/download'));
   check('the layer is named after the photographer', /Unsplash · Photographer/.test(added.name), added.name);
   check('the new photo is selected', (await page.evaluate(() => window.__studio.getState().selectedElementId)) === added.id);
+  // the added photo can be dragged with the mouse (left button held)
+  const box = await page.locator(`.studio-canvas [data-el-id="${added.id}"]`).boundingBox();
+  const xBefore = await page.evaluate((id) => window.__studio.getState().currentPost().elements.find((e) => e.id === id).x, added.id);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width / 2 - i * 8, box.y + box.height / 2 + i * 3);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const xAfter = await page.evaluate((id) => window.__studio.getState().currentPost().elements.find((e) => e.id === id).x, added.id);
+  check('the photo moves when dragged with the mouse', Math.abs(xAfter - xBefore) > 2, `x ${xBefore.toFixed(1)} → ${xAfter.toFixed(1)}`);
   await page.locator('[data-testid="photos-result"]').nth(3).click();
   await page.waitForTimeout(2500);
   check('with a photo selected, a click replaces it instead of adding one', (await images()).length === before.length + 1);

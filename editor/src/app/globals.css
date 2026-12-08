@@ -225,6 +225,7 @@ input[type="range"].studio-range::-moz-range-thumb { width: 14px; height: 14px; 
 
 /* Hide native focus rings on canvas element wrappers; we draw our own */
 .canvas-el:focus { outline: none; }
+.canvas-el img { -webkit-user-drag: none; user-select: none; } /* no native picture drag: it would cancel moving the element */
 
 
 /* QA: elements with blocking problems get a red outline in the editor (hidden in exports) */
