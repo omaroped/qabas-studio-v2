@@ -99,5 +99,10 @@ export function photoFileById(id: string): PhotoItem | undefined {
       || all.find((p) => p.category === 'dr_nayef')
       || all[0];
   }
+  // the studio's own backgrounds (templates/backgrounds/qabas_<name>.jpg) have the same stable id on the laptop and the web
+  if (/^qabas-[a-z]+$/.test(id)) {
+    const file = `qabas_${id.slice(6)}.`;
+    return all.find((p) => p.fileName.startsWith(file));
+  }
   return all.find((p) => p.id === id);
 }

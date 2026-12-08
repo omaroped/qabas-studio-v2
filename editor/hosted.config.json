@@ -17,12 +17,20 @@
     "PanoramaNaskh": "Noto Naskh Arabic",
     "Arsenica Arabic Antiqua Trial": "Markazi Text",
     "Milan Display": "Kasem",
+    "Milan Display Swashes": "Kasem",
+    "Thick Naskh Swash": "Aref Ruqaa",
     "Georgia": "Markazi Text",
     "Amiri": "Noto Naskh Arabic"
   },
   "photos": [
     { "id": "study-night", "file": "templates/backgrounds/poetry_bg_scholar_study.jpg", "label": "Study at night", "category": "backgrounds" },
     { "id": "paper-canvas", "file": "templates/user_prepared_photos/user_paper_canvas_1080.png", "label": "Paper canvas", "category": "textures" },
-    { "id": "paper-patch", "file": "templates/user_prepared_photos/user_paper_texture_patch.png", "label": "Paper texture", "category": "textures" }
+    { "id": "paper-patch", "file": "templates/user_prepared_photos/user_paper_texture_patch.png", "label": "Paper texture", "category": "textures" },
+    { "id": "qabas-zellige", "file": "templates/backgrounds/qabas_zellige.jpg", "label": "Zellige tiles", "category": "backgrounds" },
+    { "id": "qabas-dunes", "file": "templates/backgrounds/qabas_dunes.jpg", "label": "Dunes at dusk", "category": "backgrounds" },
+    { "id": "qabas-botanical", "file": "templates/backgrounds/qabas_botanical.jpg", "label": "Pomegranate branch", "category": "backgrounds" },
+    { "id": "qabas-manuscript", "file": "templates/backgrounds/qabas_manuscript.jpg", "label": "Old manuscript", "category": "backgrounds" },
+    { "id": "qabas-marbling", "file": "templates/backgrounds/qabas_marbling.jpg", "label": "Ebru marbling", "category": "backgrounds" },
+    { "id": "qabas-arches", "file": "templates/backgrounds/qabas_arches.jpg", "label": "Lantern arches", "category": "backgrounds" }
   ]
 }

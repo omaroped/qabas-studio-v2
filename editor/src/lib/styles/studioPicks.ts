@@ -1,140 +1,182 @@
-import { StylePreset } from '../editor/types';
-import { verse, headline, paragraph, label, logo, rule, seal, imageSlot, BRAND } from '../editor/elements';
+import { StylePreset, AnyElement, PathPart } from '../editor/types';
+import { verse, headline, paragraph, label, logo, imageSlot, uid, BRAND } from '../editor/elements';
 
-// The studio's own first-look layouts (2026-12-08). Moods studied from Arabic literature pages Omar follows
-// (dark calligraphy tiles, warm bookshop cream, the plain diwan sheet, bold caption bars, halftone quote
-// posters, cinematic photo with one marked word). Every layout, colour and line here is our own; no picture
-// or artwork of theirs is used. Text: classical lines in the public domain.
-const SANS = '"thmanyah sans", sans-serif';
-const SERIF = '"thmanyah serif display", serif';
-const NASKH = '"NT Panorama Naskh", serif';
-const KUFI = '"Reem Kufi", sans-serif';
+// The studio's own first-look layouts (2026-12-08, second pass). Each one shows off a different set of the
+// studio's tools so a visitor sees what the editor can do at first glance:
+//   mihrab mask + gold halo + coloured tashkeel · duotone photo + hollow outlined letters + text on an arc ·
+//   hand-drawn vector frame + marker highlight · gradient tag + custom glow + kashida justification ·
+//   a round medallion card over marbled paper · a blurred photo under a sharp arch-masked copy.
+// The pictures were made for the studio (templates/backgrounds/qabas_*.jpg, no people). Texts: classical lines.
+const PH = (name: string) => `/api/photos/file/qabas-${name}`;
+// Omar's professional fonts on the laptop; each name is followed by the open font the web edition draws instead.
+const SERIF = 'thmanyah serif display';
+const NASKH = 'NT Panorama Naskh';
+const SANS = 'thmanyah sans';
+const KUFI = 'Reem Kufi';
+const MILAN = 'Milan Display Swashes';
+const SWASH = 'Thick Naskh Swash';
+const ASAL = 'Asal Arabic ITF';
+
+/** A vector drawing in a 0–100 box (the same element the pen and the assistant make). */
+const drawing = (o: { x: number; y: number; width: number; height: number; parts: PathPart[]; zIndex: number; opacity?: number; name: string }): AnyElement => ({
+  id: uid(), type: 'path', role: 'ornament', x: o.x, y: o.y, width: o.width, height: o.height, rotation: 0,
+  opacity: o.opacity ?? 1, zIndex: o.zIndex, points: [], color: '#000000', thickness: 2, parts: o.parts, name: o.name,
+});
+
+/** An eight-pointed star (two squares) centred at cx,cy with radius r, in the drawing's 0–100 box. */
+const star8 = (cx: number, cy: number, r: number) => {
+  const pt = (a: number) => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`;
+  const sq = (o: number) => `M${pt(o)} L${pt(o + Math.PI / 2)} L${pt(o + Math.PI)} L${pt(o + 1.5 * Math.PI)} Z`;
+  return `${sq(0)} ${sq(Math.PI / 4)}`;
+};
 
 export const STUDIO_PICKS: StylePreset[] = [
-  // Charcoal tile: one giant faint letter behind, a white bayt with one gold word, a tiny mark in the corner.
+  // Zellige in a mihrab window with a gold halo, the bayt under it with its tashkeel in gold.
   {
-    id: 'ink-tile',
-    name: 'Ink Tile',
+    id: 'zellige-mihrab',
+    name: 'Zellige Mihrab',
     refId: 'SP1',
-    description: 'Charcoal tile with one giant faint letter behind, a white Naskh bayt with one word in gold, the poet small under it, a tiny brand mark in the corner.',
+    description: 'Deep teal night, a zellige photo cut into a mihrab window with a gold halo behind it, two gold stars, the bayt in ivory Naskh with its tashkeel in gold.',
     defaultFormat: 'feed',
     keepsOwnLook: true,
+    autoStack: false,
     defaultTextureId: 'fine-dark-grain',
-    palette: { paper: '#1E1E20', ink: '#F3F1EC', accent: '#D9B56A', muted: '#8C8A85' },
+    palette: { paper: '#0C2426', ink: '#F4EDE0', accent: '#D6AE5C', muted: '#8FA8A3' },
     buildElements: () => [
-      headline({ x: 50, y: 50, width: 96, height: 90, role: 'ornament', text: 'ع', color: '#F3F1EC', fontFamily: SERIF, fontSize: 900, fontWeight: 900, lineHeight: 1, opacity: 0.05, zIndex: 1 }),
-      logo({ x: 90, y: 6, width: 12, height: 3, role: 'brand', text: BRAND, color: '#D9B56A', fontFamily: KUFI, fontSize: 22, textAlign: 'right', zIndex: 3 }),
-      verse({ x: 50, y: 46, width: 82, height: 26, role: 'quote', text: 'وَمَا نَيْلُ المَطالِبِ بِالتَّمَنِّي\nوَلَكِنْ تُؤْخَذُ *الدُّنْيا* غِلابا', color: '#F3F1EC', fontFamily: NASKH, fontSize: 70, lineHeight: 2, zIndex: 4 }),
-      paragraph({ x: 50, y: 64, width: 40, height: 3.4, role: 'poet', text: '— أَحْمَد شَوْقِي', color: '#8C8A85', fontFamily: SANS, fontSize: 26, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
-      label({ x: 50, y: 94, width: 30, height: 2, role: 'meta', text: '@QAB.ASA', color: '#8C8A85', fontSize: 15, letterSpacing: 3, zIndex: 3 }),
+      logo({ x: 50, y: 6.5, width: 20, height: 3, role: 'brand', text: BRAND, color: '#D6AE5C', fontFamily: KUFI, fontSize: 32, zIndex: 3 }),
+      imageSlot({ x: 50, y: 35, width: 50, height: 46, role: 'portrait', src: PH('zellige'), fit: 'cover', fadeMask: false, maskShape: 'mihrab',
+        halo: true, haloColor: '#17403F', haloSize: 150, haloY: 52, shadow: true, saturation: 112, zIndex: 2 }),
+      drawing({ x: 50, y: 35, width: 84, height: 46, zIndex: 1, opacity: 0.9, name: 'Stars', parts: [
+        { d: star8(4, 52, 3.2), fill: '#D6AE5C' }, { d: star8(96, 52, 3.2), fill: '#D6AE5C' },
+      ] }),
+      verse({ x: 50, y: 72, width: 86, height: 16, role: 'quote', text: 'وَإِذا كانَتِ النُّفوسُ كِبارًا\nتَعِبَتْ في مُرادِها الأَجْسامُ', color: '#F4EDE0',
+        tashkeelColor: '#D6AE5C', fontFamily: NASKH, fontSize: 84, lineHeight: 1.7, zIndex: 3 }),
+      paragraph({ x: 50, y: 86, width: 40, height: 3.2, role: 'poet', text: 'المُتَنَبِّي', color: '#8FA8A3', fontFamily: SANS, fontSize: 30, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
     ],
   },
 
-  // Warm bookshop cream: round seal on top, a brown title, a short line, ornament divider, small info under it.
+  // Dunes mapped onto two colours, one giant hollow word, a small line bent on an arc above it.
   {
-    id: 'bookshop-cream',
-    name: 'Bookshop Cream',
+    id: 'dune-duotone',
+    name: 'Dune Duotone',
     refId: 'SP2',
-    description: 'Warm cream paper, a round seal on top, a large brown title, one short line, a ─── ◆ ─── divider and a small info line at the bottom.',
+    description: 'A dune photo mapped onto deep violet and apricot (duotone), one giant hollow word drawn only with its outline, a small line bent on an arc above it.',
     defaultFormat: 'feed',
     keepsOwnLook: true,
-    defaultTextureId: 'cotton-paper',
-    palette: { paper: '#EADFCB', ink: '#4A3426', accent: '#9C6B3F', muted: '#8B7663', panel: '#F3EBDD' },
+    autoStack: false,
+    defaultTextureId: 'fine-dark-grain',
+    palette: { paper: '#1D1238', ink: '#FBE3C8', accent: '#F4A66A', muted: '#C9A9C2' },
     buildElements: () => [
-      seal({ x: 50, y: 14, width: 11, height: 8.8, text: 'ق', fontFamily: SERIF, fontSize: 64, color: '#4A3426', ringColor: '#9C6B3F', background: '#F3EBDD', zIndex: 3 }),
-      label({ x: 50, y: 23.5, width: 30, height: 2.4, role: 'brand', text: 'قَبَس', color: '#8B7663', fontFamily: SANS, fontSize: 22, zIndex: 3 }),
-      headline({ x: 50, y: 42, width: 84, height: 18, role: 'heading', text: 'كِتابُ الأُسْبوع', color: '#4A3426', fontFamily: SERIF, fontSize: 120, fontWeight: 900, lineHeight: 1.25, zIndex: 3 }),
-      paragraph({ x: 50, y: 56, width: 76, height: 9, role: 'body', text: 'صَفْحَةٌ واحِدَةٌ كُلَّ يَوْمٍ تَصْنَعُ قارِئًا جَديدًا.', color: '#4A3426', fontFamily: SANS, fontSize: 38, textAlign: 'center', lineHeight: 1.6, zIndex: 3 }),
-      label({ x: 50, y: 70, width: 40, height: 2.4, role: 'ornament', text: '───  ◆  ───', color: '#9C6B3F', fontFamily: '"DejaVu Sans", sans-serif', fontSize: 20, letterSpacing: 0, zIndex: 3 }),
-      paragraph({ x: 50, y: 88, width: 70, height: 3.4, role: 'meta', text: 'كُلَّ جُمُعَة  •  مَكْتَبَةُ قَبَس', color: '#8B7663', fontFamily: SANS, fontSize: 24, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+      imageSlot({ x: 50, y: 50, width: 100, height: 100, role: 'background', src: PH('dunes'), fit: 'cover', fadeMask: false,
+        duotone: true, duoDark: '#1D1238', duoLight: '#F7B47A', contrast: 112, zIndex: 0 }),
+      label({ x: 50, y: 13, width: 24, height: 8, role: 'topic-label', text: 'مِنْ دَفْتَرِ المُسافِر', color: '#FBE3C8', fontFamily: SERIF, fontSize: 36, letterSpacing: 0, arc: 160, zIndex: 3 }),
+      headline({ x: 50, y: 29, width: 94, height: 20, role: 'heading', text: 'رِحْلَة', color: '#FBE3C800', strokeWidth: 3, strokeColor: '#FBE3C8',
+        fontFamily: SERIF, fontSize: 280, fontWeight: 900, lineHeight: 1.1, zIndex: 3 }),
+      paragraph({ x: 50, y: 46, width: 76, height: 11, role: 'body', text: 'سافِرْ تَجِدْ عِوَضًا عَمَّنْ تُفارِقُهُ\nوَانْصَبْ فَإِنَّ لَذيذَ العَيْشِ في النَّصَبِ', color: '#FBE3C8',
+        fontFamily: NASKH, fontSize: 56, textAlign: 'center', lineHeight: 1.7, zIndex: 3 }),
+      paragraph({ x: 50, y: 54.5, width: 40, height: 3, role: 'poet', text: 'الإمامُ الشّافِعيّ', color: '#C9A9C2', fontFamily: SANS, fontSize: 30, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+      logo({ x: 50, y: 94, width: 20, height: 3, role: 'brand', text: BRAND, color: '#FBE3C8', fontFamily: KUFI, fontSize: 22, zIndex: 3 }),
     ],
   },
 
-  // The plain diwan sheet: soft grey paper, the sadr on the right and the ajuz lower on the left, like a printed diwan.
+  // A painted pomegranate page: a hand-drawn crimson frame, a Ruqaa title, one phrase under a yellow marker.
   {
-    id: 'diwan-sheet',
-    name: 'Diwan Sheet',
+    id: 'pomegranate-page',
+    name: 'Pomegranate Page',
     refId: 'SP3',
-    description: 'Soft grey paper, the first half-line high on the right and the second lower on the left like a printed diwan, a small name in the top corner.',
+    description: 'A painted pomegranate branch on cotton paper, a hand-drawn crimson double frame with corner stars, a Ruqaa title and one phrase under a yellow marker.',
     defaultFormat: 'feed',
     keepsOwnLook: true,
-    defaultTextureId: 'laid-paper',
-    palette: { paper: '#E3E1DC', ink: '#2A2A2A', accent: '#6B5B45', muted: '#8E8B85' },
+    autoStack: false,
+    defaultTextureId: 'cotton-paper',
+    palette: { paper: '#F3EADB', ink: '#3B2A22', accent: '#9E2B2B', muted: '#8A7464', highlight: '#FFF38C' },
     buildElements: () => [
-      logo({ x: 88, y: 6, width: 14, height: 3, role: 'brand', text: BRAND, color: '#2A2A2A', fontFamily: KUFI, fontSize: 22, textAlign: 'right', zIndex: 3 }),
-      label({ x: 88, y: 9, width: 14, height: 1.8, role: 'meta', text: '@qab.asa', color: '#8E8B85', fontSize: 13, letterSpacing: 1, textAlign: 'right', zIndex: 3 }),
-      paragraph({ x: 60, y: 40, width: 72, height: 8, role: 'quote', text: 'أَعَزُّ مَكانٍ في الدُّنى سَرْجُ سابِحٍ', color: '#2A2A2A', fontFamily: NASKH, fontSize: 56, textAlign: 'right', lineHeight: 1.6, zIndex: 3 }),
-      paragraph({ x: 40, y: 52, width: 72, height: 8, role: 'quote', text: 'وَخَيْرُ جَليسٍ في الزَّمانِ كِتابُ', color: '#2A2A2A', fontFamily: NASKH, fontSize: 56, textAlign: 'left', lineHeight: 1.6, zIndex: 3 }),
-      paragraph({ x: 50, y: 64, width: 40, height: 3.4, role: 'poet', text: 'المُتَنَبِّي', color: '#6B5B45', fontFamily: SANS, fontSize: 24, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+      imageSlot({ x: 50, y: 50, width: 100, height: 100, role: 'background', src: PH('botanical'), fit: 'cover', fadeMask: false, zIndex: 0 }),
+      drawing({ x: 50, y: 50, width: 92, height: 94, zIndex: 1, name: 'Frame', parts: [
+        { d: 'M1 1 L99 1 L99 99 L1 99 Z', stroke: '#9E2B2B', thickness: 3 },
+        { d: 'M2.6 2 L97.4 2 L97.4 98 L2.6 98 Z', stroke: '#9E2B2B', thickness: 1 },
+        { d: star8(1, 1, 2.2), fill: '#9E2B2B' }, { d: star8(99, 1, 2.2), fill: '#9E2B2B' },
+        { d: star8(1, 99, 2.2), fill: '#9E2B2B' }, { d: star8(99, 99, 2.2), fill: '#9E2B2B' },
+      ] }),
+      label({ x: 32, y: 11, width: 46, height: 2.6, role: 'brand', text: 'قَبَس · دَفْتَرُ الكُتُب', color: '#8A7464', fontFamily: SANS, fontSize: 20, textAlign: 'right', letterSpacing: 0, zIndex: 3 }),
+      headline({ x: 32, y: 21, width: 50, height: 15, role: 'heading', text: 'بُسْتانٌ\nفي الكُمّ', color: '#9E2B2B', fontFamily: SWASH, fontSize: 104, fontWeight: 700, textAlign: 'right', lineHeight: 1.3, zIndex: 3 }),
+      paragraph({ x: 32, y: 37, width: 48, height: 14, role: 'quote', text: 'الكِتابُ ==بُسْتانٌ يُحْمَلُ في رُدْن==،\nوَرَوْضَةٌ تُقَلَّبُ في حِجْر.', color: '#3B2A22',
+        fontFamily: NASKH, fontSize: 58, textAlign: 'right', lineHeight: 1.8, highlightColor: '#FFF38C', highlightHeight: 42, highlightLift: 6, zIndex: 3 }),
+      paragraph({ x: 32, y: 47.5, width: 46, height: 3, role: 'poet', text: '— الجاحِظ', color: '#8A7464', fontFamily: SANS, fontSize: 30, textAlign: 'right', lineHeight: 1.3, zIndex: 3 }),
     ],
   },
 
-  // Photo with a bold caption block: a soft mint block at the bottom, dark green words, a small yellow tag above it.
+  // A dark manuscript still life, a gold gradient tag, a glowing Naskh line, and a justified paragraph stretched with kashida.
   {
-    id: 'caption-block',
-    name: 'Caption Block',
+    id: 'manuscript-glow',
+    name: 'Manuscript Glow',
     refId: 'SP4',
-    description: 'Full photo, a solid mint block across the lower third with a bold dark-green headline, a small yellow tag on its edge and the brand mark under it.',
+    description: 'An old open book with a reed pen in low light, a gold gradient tag, a glowing Naskh title and a justified paragraph filled with kashida instead of wide gaps.',
     defaultFormat: 'feed',
     keepsOwnLook: true,
     autoStack: false,
     defaultTextureId: 'fine-dark-grain',
-    palette: { paper: '#0F3D2E', ink: '#0F3D2E', accent: '#F1E04B', muted: '#5C7F70', panel: '#A9E2C6' },
+    palette: { paper: '#140D08', ink: '#F2E3C6', accent: '#E0B562', muted: '#A48B6A' },
     buildElements: () => [
-      imageSlot({ x: 50, y: 40, width: 100, height: 80, role: 'background', src: '/api/photos/file/study-night', fit: 'cover', fadeMask: false, zIndex: 0 }),
-      paragraph({ x: 50, y: 82, width: 100, height: 36, role: 'frame', text: '', boxed: true, boxBg: '#A9E2C6', boxRadius: 0, zIndex: 1 }),
-      label({ x: 80, y: 66, width: 26, height: 3.4, role: 'topic-label', text: 'سُؤالُ اليَوْم', color: '#0F3D2E', fontFamily: SANS, fontSize: 26, fontWeight: 700, boxed: true, boxBg: '#F1E04B', boxRadius: 4, letterSpacing: 0, zIndex: 3 }),
-      headline({ x: 50, y: 79, width: 84, height: 16, role: 'heading', text: 'لِماذا نَحْفَظُ الشِّعْرَ\nأَسْرَعَ مِنَ النَّثْر؟', color: '#0F3D2E', fontFamily: SANS, fontSize: 72, fontWeight: 800, lineHeight: 1.35, zIndex: 3 }),
-      logo({ x: 50, y: 94, width: 14, height: 3, role: 'brand', text: BRAND, color: '#0F3D2E', fontFamily: KUFI, fontSize: 20, zIndex: 3 }),
+      imageSlot({ x: 50, y: 50, width: 100, height: 100, role: 'background', src: PH('manuscript'), fit: 'cover', fadeMask: false, brightness: 92, zIndex: 0 }),
+      label({ x: 79, y: 8, width: 26, height: 3.4, role: 'topic-label', text: 'مِنْ رُفوفِ قَبَس', color: '#2A1A0C', fontFamily: SANS, fontSize: 24, fontWeight: 700, letterSpacing: 0,
+        boxed: true, boxBg: 'linear-gradient(90deg, #F6D58E, #C98F3A)', boxRadius: 40, zIndex: 3 }),
+      headline({ x: 50, y: 19, width: 86, height: 9, role: 'heading', text: 'العِلْمُ صَيْدٌ وَالكِتابَةُ قَيْدُه', color: '#F6DFA8', fontFamily: SERIF, fontSize: 84, fontWeight: 900, lineHeight: 1.5,
+        shadowBlur: 34, shadowX: 0, shadowY: 0, shadowColor: '#E0B562AA', zIndex: 3 }),
+      paragraph({ x: 50, y: 30.5, width: 80, height: 15, role: 'body', text: 'قَيِّدْ صُيودَكَ بِالحِبالِ الواثِقَة، فَمِنَ الحَماقَةِ أَنْ تَصيدَ غَزالَةً وَتَتْرُكَها بَيْنَ الخَلائِقِ طالِقَة.', color: '#E9DCC4',
+        fontFamily: NASKH, fontSize: 54, textAlign: 'justify', kashida: true, lineHeight: 1.8, zIndex: 3 }),
+      paragraph({ x: 50, y: 39, width: 40, height: 3, role: 'poet', text: 'الإمامُ الشّافِعيّ', color: '#A48B6A', fontFamily: SANS, fontSize: 30, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
+      logo({ x: 15, y: 94, width: 18, height: 3, role: 'brand', text: BRAND, color: '#E0B562', fontFamily: KUFI, fontSize: 22, textAlign: 'left', zIndex: 3 }),
     ],
   },
 
-  // Black quote poster: a photo on the left in deep shadow, big quote mark, a tall stack of heavy white words on the right.
+  // Ebru marbled paper with a round ivory medallion: a line bent along its top, one big Ruqaa word, a small line under it.
   {
-    id: 'night-quote',
-    name: 'Night Quote',
+    id: 'ebru-medallion',
+    name: 'Ebru Medallion',
     refId: 'SP5',
-    description: 'Black poster, a darkened photo on the left half, a large quote mark and a tall stack of heavy white words on the right, the speaker and brand small at the bottom.',
+    description: 'Indigo and saffron marbled paper, a round ivory medallion in the middle with a thin gold ring, a line bent along its top, one big Ruqaa word in indigo and a small line under it.',
     defaultFormat: 'feed',
     keepsOwnLook: true,
     autoStack: false,
-    defaultTextureId: 'fine-dark-grain',
-    palette: { paper: '#0B0B0C', ink: '#FFFFFF', accent: '#FFFFFF', muted: '#9A9A9A' },
+    defaultTextureId: 'laid-paper',
+    palette: { paper: '#F5ECDC', ink: '#1F2A5C', accent: '#C2531E', muted: '#7A6A58' },
     buildElements: () => [
-      imageSlot({ x: 30, y: 50, width: 60, height: 100, role: 'background', src: '/api/photos/file/study-night', fit: 'cover', fadeMask: false, darken: 68, darkenColor: '#0B0B0C', zIndex: 0 }),
-      label({ x: 78, y: 16, width: 16, height: 7, role: 'ornament', text: '❝', color: '#FFFFFF', fontFamily: '"DejaVu Sans", sans-serif', fontSize: 110, letterSpacing: 0, zIndex: 3 }),
-      headline({ x: 74, y: 50, width: 44, height: 56, role: 'quote', text: 'العِلْمُ\nصَيْدٌ\nوَالكِتابَةُ\nقَيْدُه', color: '#FFFFFF', fontFamily: SANS, fontSize: 96, fontWeight: 800, textAlign: 'right', lineHeight: 1.2, zIndex: 3 }),
-      paragraph({ x: 74, y: 82, width: 44, height: 3.4, role: 'poet', text: 'الإمامُ الشّافِعيّ', color: '#9A9A9A', fontFamily: SANS, fontSize: 24, textAlign: 'right', lineHeight: 1.3, zIndex: 3 }),
-      logo({ x: 88, y: 94, width: 14, height: 3, role: 'brand', text: BRAND, color: '#FFFFFF', fontFamily: KUFI, fontSize: 22, textAlign: 'right', zIndex: 3 }),
+      imageSlot({ x: 50, y: 50, width: 100, height: 100, role: 'background', src: PH('marbling'), fit: 'cover', fadeMask: false, saturation: 115, zIndex: 0 }),
+      paragraph({ x: 50, y: 50, width: 74, height: 59.2, role: 'frame', text: '', boxed: true, boxBg: 'radial-gradient(circle, #FBF5EA 0%, #F2E6D2 100%)',
+        boxBorder: '6px solid #D9A441', boxRadius: 1000, shadowBlur: 40, shadowY: 12, shadowColor: '#1F2A5C66', zIndex: 1 }),
+      label({ x: 50, y: 29, width: 26, height: 8, role: 'topic-label', text: 'قَبَس · دَفْتَرُ الخَطّ', color: '#C2531E', fontFamily: SERIF, fontSize: 36, letterSpacing: 0, arc: 170, zIndex: 3 }),
+      headline({ x: 50, y: 49, width: 60, height: 20, role: 'heading', text: 'حِبْر', color: '#1F2A5C', fontFamily: MILAN, fontSize: 300, fontWeight: 900, lineHeight: 1.1, zIndex: 3 }),
+      paragraph({ x: 50, y: 65, width: 50, height: 4, role: 'body', text: 'كُلُّ حَرْفٍ جَميلٍ يَبْدَأُ بِقَطْرَة', color: '#7A6A58', fontFamily: SERIF, fontSize: 34, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
     ],
   },
 
-  // Cinematic photo, white words, one word marked in a warm orange bar.
+  // Lantern arches: the photo blurred and dimmed fills the page, the same photo sharp inside an arch window.
   {
-    id: 'ember-word',
-    name: 'Ember Word',
+    id: 'lantern-arch',
+    name: 'Lantern Arch',
     refId: 'SP6',
-    description: 'A dark cinematic photo, a short white line in the lower half with one word on a warm orange bar, a thin rule and the brand.',
+    description: 'The lantern colonnade blurred and dimmed behind everything, the same photo sharp inside an arch window with a soft shadow, a white title and a small line under it.',
     defaultFormat: 'feed',
     keepsOwnLook: true,
     autoStack: false,
     defaultTextureId: 'fine-dark-grain',
-    palette: { paper: '#120E0B', ink: '#FFFFFF', accent: '#E0662F', muted: '#B9AFA6', highlight: '#E0662F' },
+    palette: { paper: '#0E1630', ink: '#FFFFFF', accent: '#F0C477', muted: '#B9C1D6' },
     buildElements: () => [
-      imageSlot({ x: 50, y: 50, width: 100, height: 100, role: 'background', src: '/api/photos/file/study-night', fit: 'cover', fadeMask: false, darken: 62, darkenColor: '#120E0B', zIndex: 0 }),
-      headline({ x: 50, y: 68, width: 84, height: 18, role: 'quote', text: 'يا أَيُّها الرَّجُلُ المُعَلِّمُ ==غَيْرَهُ==', color: '#FFFFFF', fontFamily: SERIF, fontSize: 80, fontWeight: 900, lineHeight: 1.5, highlightColor: '#E0662F', highlightHeight: 70, highlightLift: 10, shadow: true, zIndex: 3 }),
-      paragraph({ x: 50, y: 80, width: 50, height: 3.4, role: 'poet', text: 'أَبو الأَسْوَدِ الدُّؤَلِيّ', color: '#B9AFA6', fontFamily: SANS, fontSize: 24, textAlign: 'center', lineHeight: 1.3, zIndex: 3 }),
-      rule({ x: 50, y: 90, width: 20, height: 0.3, color: '#B9AFA6', thickness: 1, opacity: 0.6, zIndex: 2 }),
-      logo({ x: 50, y: 94, width: 14, height: 3, role: 'brand', text: BRAND, color: '#FFFFFF', fontFamily: KUFI, fontSize: 20, zIndex: 3 }),
+      imageSlot({ x: 50, y: 50, width: 100, height: 100, role: 'background', src: PH('arches'), fit: 'cover', fadeMask: false, blur: 30, darken: 40, darkenColor: '#0E1630', saturation: 130, zIndex: 0 }),
+      imageSlot({ x: 50, y: 38, width: 58, height: 56, role: 'portrait', src: PH('arches'), fit: 'cover', fadeMask: false, maskShape: 'arch', shadow: true, zIndex: 2 }),
+      headline({ x: 50, y: 74, width: 84, height: 8, role: 'heading', text: 'لَيالي القِراءَة', color: '#FFFFFF', fontFamily: ASAL, fontSize: 96, fontWeight: 900, lineHeight: 1.3, zIndex: 3 }),
+      paragraph({ x: 50, y: 82, width: 70, height: 4, role: 'body', text: 'صَفْحَةٌ كُلَّ لَيْلَة، وَفانوسٌ لا يَنْطَفِئ', color: '#F0C477', fontFamily: SERIF, fontSize: 38, textAlign: 'center', lineHeight: 1.4, zIndex: 3 }),
+      logo({ x: 50, y: 94, width: 20, height: 3, role: 'brand', text: BRAND, color: '#F0C477', fontFamily: KUFI, fontSize: 28, zIndex: 3 }),
     ],
   },
 ];
 
 export const STUDIO_PICKS_AR: Record<string, { name: string; description: string }> = {
-  'ink-tile': { name: 'البلاطة الحبرية', description: 'خلفية فحمية بحرف ضخم باهت خلفها، بيت أبيض بخط نسخ وكلمة واحدة بالذهبي، واسم الشاعر صغيرًا تحته.' },
-  'bookshop-cream': { name: 'كريمي المكتبة', description: 'ورق كريمي دافئ، ختم دائري في الأعلى، عنوان بني كبير، سطر قصير، فاصل ─── ◆ ─── وسطر معلومات صغير.' },
-  'diwan-sheet': { name: 'ورقة الديوان', description: 'ورق رمادي هادئ، الصدر عاليًا يمينًا والعجز أخفض يسارًا كالديوان المطبوع، واسم صغير في الزاوية.' },
-  'caption-block': { name: 'كتلة العنوان', description: 'صورة كاملة وكتلة نعناعية في الثلث السفلي بعنوان أخضر داكن عريض، ووسم أصفر صغير على حافتها.' },
-  'night-quote': { name: 'اقتباس ليلي', description: 'ملصق أسود، صورة معتمة في النصف الأيسر، علامة اقتباس كبيرة وكلمات بيضاء عريضة متراصة على اليمين.' },
-  'ember-word': { name: 'الكلمة الجمرة', description: 'صورة سينمائية داكنة، سطر أبيض قصير وكلمة واحدة على شريط برتقالي دافئ، وخط رفيع والعلامة.' },
+  'zellige-mihrab': { name: 'محراب الزليج', description: 'ليل فيروزي، صورة زليج داخل نافذة محراب بهالة ذهبية خلفها، نجمتان ذهبيتان، والبيت بخط نسخ عاجي وتشكيله بالذهبي.' },
+  'dune-duotone': { name: 'كثبان بلونين', description: 'صورة كثبان بلونين بنفسجي ومشمشي، كلمة ضخمة مفرّغة بحدودها فقط، وسطر صغير منحنٍ فوقها.' },
+  'pomegranate-page': { name: 'صفحة الرمان', description: 'غصن رمان مرسوم على ورق قطني، إطار قرمزي مزدوج مرسوم بنجوم في الزوايا، عنوان بالرقعة وجملة تحت قلم التظليل الأصفر.' },
+  'manuscript-glow': { name: 'وهج المخطوط', description: 'كتاب قديم وقلم قصب في ضوء خافت، وسم ذهبي متدرّج، عنوان نسخ متوهّج وفقرة مضبوطة بالكشيدة بدل الفراغات.' },
+  'ebru-medallion': { name: 'ميدالية الإبرو', description: 'ورق مجزّع نيلي وزعفراني، ميدالية عاجية مستديرة بحلقة ذهبية، سطر منحنٍ أعلاها وكلمة كبيرة بالرقعة.' },
+  'lantern-arch': { name: 'قنطرة الفوانيس', description: 'رواق الفوانيس مموّه ومعتم خلف كل شيء، ونفس الصورة واضحة داخل نافذة قوس بظل ناعم، وعنوان أبيض.' },
 };

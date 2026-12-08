@@ -68,6 +68,8 @@ try {
   await page.fill('[data-testid="photos-query"]', 'mosque');
   await page.click('[data-testid="photos-search"]');
   await page.waitForFunction(() => document.querySelector('[data-testid="photos-by"]')?.textContent === 'Photographer 100');
+  // the first page already shows 'Photographer 100', so also give the search request up to 10 s to reach the fake Unsplash
+  for (let t = 0; t < 100 && !asked.some((a) => a.query === 'mosque'); t++) await new Promise((ok) => setTimeout(ok, 100));
   check('a search asks Unsplash for those words', asked.some((a) => a.query === 'mosque' && a.page === '1'));
   await page.click('[data-testid="photos-more"]');
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="photos-result"]').length === 12);
