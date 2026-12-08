@@ -1,14 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import { loadConfig } from './config';
-import type { StockEnv } from '@/lib/stock/pexels';
+import type { StockEnv } from '@/lib/stock/unsplash';
 
-/** The Pexels key on the laptop: the PEXELS_API_KEY variable, or the first line of data/keys/pexels.txt (data/ is never committed). */
+/** The Unsplash key on the laptop: the UNSPLASH_ACCESS_KEY variable, or the first line of data/keys/unsplash.txt (data/ is never committed). */
 export function stockEnv(): StockEnv {
-  let key = process.env.PEXELS_API_KEY ?? '';
+  let key = process.env.UNSPLASH_ACCESS_KEY ?? '';
   if (!key) {
-    const file = path.join(loadConfig().dataDir, 'keys', 'pexels.txt');
+    const file = path.join(loadConfig().dataDir, 'keys', 'unsplash.txt');
     if (fs.existsSync(file)) key = fs.readFileSync(file, 'utf8').split('\n')[0].trim();
   }
-  return { PEXELS_API_KEY: key, PEXELS_API_BASE: process.env.PEXELS_API_BASE };
+  return { UNSPLASH_ACCESS_KEY: key, UNSPLASH_API_BASE: process.env.UNSPLASH_API_BASE };
 }

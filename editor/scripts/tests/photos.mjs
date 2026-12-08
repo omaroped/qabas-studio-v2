@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Stock photo panel (Pexels) against a fake Pexels server, so no real key and no internet are needed.
-//   Start the "photos-test-studio" (port 8794: PEXELS_API_KEY=qabas-fake-pexels-key PEXELS_API_BASE=http://127.0.0.1:8793), then
+// Stock photo panel (Unsplash) against a fake Unsplash server, so no real key and no internet are needed.
+//   Start the "photos-test-studio" (port 8794: UNSPLASH_ACCESS_KEY=qabas-fake-unsplash-key UNSPLASH_API_BASE=http://127.0.0.1:8793), then
 //   STUDIO_URL=http://127.0.0.1:8794 npm run test:photos
 import fs from 'node:fs';
 import http from 'node:http';
@@ -13,29 +13,31 @@ if (!BASE) { console.error('Set STUDIO_URL to the photos test studio, e.g. http:
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHOT = process.env.SHOT || path.join(ROOT, '..', 'docs', 'screenshots', 'photos-2026-12-08');
 fs.mkdirSync(SHOT, { recursive: true });
-const FAKE_PORT = 8793, FAKE = `http://127.0.0.1:${FAKE_PORT}`, KEY = 'qabas-fake-pexels-key';
+const FAKE_PORT = 8793, FAKE = `http://127.0.0.1:${FAKE_PORT}`, KEY = 'qabas-fake-unsplash-key';
 const picture = fs.readFileSync(path.join(ROOT, 'public', 'og-image.png')); // 1200×630
 
 let failures = 0;
 const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
 
-// the fake Pexels: remembers what it was asked
+// the fake Unsplash: remembers what it was asked
 const asked = [];
 const fake = http.createServer((req, res) => {
   const u = new URL(req.url, FAKE);
   if (u.pathname.startsWith('/img/')) { res.writeHead(200, { 'Content-Type': 'image/png' }); res.end(picture); return; }
   asked.push({ path: u.pathname, query: u.searchParams.get('query'), page: u.searchParams.get('page'), auth: req.headers.authorization });
-  if (req.headers.authorization !== KEY) { res.writeHead(401); res.end('{}'); return; }
-  if (u.searchParams.get('query') === 'limit') { res.writeHead(429); res.end('{}'); return; }
+  if (req.headers.authorization !== `Client-ID ${KEY}`) { res.writeHead(401); res.end('{}'); return; }
+  if (u.pathname.endsWith('/download')) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"url":"x"}'); return; }
+  if (u.searchParams.get('query') === 'limit') { res.writeHead(403, { 'X-Ratelimit-Remaining': '0' }); res.end('Rate Limit Exceeded'); return; }
   const page = Number(u.searchParams.get('page') || 1);
   const none = u.searchParams.get('query') === 'nothing';
   const photos = none ? [] : Array.from({ length: 6 }, (_, i) => {
     const id = page * 100 + i;
-    return { id, width: 1200, height: 630, url: `https://www.pexels.com/photo/${id}/`, photographer: `Photographer ${id}`, photographer_url: 'https://www.pexels.com/@someone', alt: `Sample ${id}`,
-      src: { large2x: `${FAKE}/img/${id}-large.png`, medium: `${FAKE}/img/${id}-medium.png` } };
+    return { id: `ph-${id}`, width: 1200, height: 630, alt_description: `Sample ${id}`, links: { html: `https://unsplash.com/photos/ph-${id}` },
+      user: { name: `Photographer ${id}`, links: { html: 'https://unsplash.com/@someone' } },
+      urls: { raw: `${FAKE}/img/${id}-raw.png?ixid=1`, small: `${FAKE}/img/${id}-small.png` } };
   });
   res.writeHead(200, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify({ photos, total_results: none ? 0 : 12, ...(page < 2 && !none ? { next_page: 'yes' } : {}) }));
+  res.end(JSON.stringify(u.pathname === '/photos' ? photos : { results: photos, total: none ? 0 : 12, total_pages: none ? 0 : 2 }));
 });
 await new Promise((ok, bad) => fake.once('error', bad).listen(FAKE_PORT, '127.0.0.1', ok));
 
@@ -43,12 +45,12 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath
 try {
   // the server side first
   const bad = await fetch(`${BASE}/api/stock/file?u=${encodeURIComponent('https://example.com/a.png')}`);
-  check('the file door fetches Pexels images only', bad.status === 400, `status ${bad.status}`);
+  check('the file door fetches Unsplash images only', bad.status === 400, `status ${bad.status}`);
   const local = await fetch(`${BASE}/api/stock/file?u=${encodeURIComponent('file:///etc/hostname')}`);
   check('the file door refuses a file address', local.status === 400, `status ${local.status}`);
   const found = await (await fetch(`${BASE}/api/stock/search?q=desert`)).json();
-  check('search returns photos with the photographer', found.photos?.length === 6 && found.photos[0].by === 'Photographer 100' && found.more === true);
-  check('the key goes to Pexels, never to the browser', asked.at(-1).auth === KEY && !JSON.stringify(found).includes(KEY));
+  check('search returns photos with the photographer', found.photos?.length === 6 && found.photos[0].by === 'Photographer 100' && found.more === true && /[?&]w=2400/.test(found.photos[0].full) && /utm_source=qabas_studio/.test(found.photos[0].byUrl));
+  check('the key goes to Unsplash, never to the browser', asked.at(-1).auth === `Client-ID ${KEY}` && !JSON.stringify(found).includes(KEY));
   const limit = await fetch(`${BASE}/api/stock/search?q=limit`);
   check('a used-up limit is said plainly', limit.status === 429 && /limit/.test((await limit.json()).error));
 
@@ -62,11 +64,11 @@ try {
   await page.evaluate(() => { const s = window.__studio.getState(); s.newPost(); s.setLeftDock('photos'); });
   await page.waitForSelector('[data-testid="photos-result"]', { timeout: 60_000 });
   check('the panel opens with photos already there', (await page.locator('[data-testid="photos-result"]').count()) === 6);
-  check('with no words it asks for the curated photos', asked.some((a) => a.path === '/v1/curated'));
+  check('with no words it asks for the newest photos', asked.some((a) => a.path === '/photos'));
   await page.fill('[data-testid="photos-query"]', 'mosque');
   await page.click('[data-testid="photos-search"]');
-  await page.waitForFunction(() => document.querySelector('[data-testid="photos-result"] span')?.textContent === 'Photographer 100');
-  check('a search asks Pexels for those words', asked.some((a) => a.query === 'mosque' && a.page === '1'));
+  await page.waitForFunction(() => document.querySelector('[data-testid="photos-by"]')?.textContent === 'Photographer 100');
+  check('a search asks Unsplash for those words', asked.some((a) => a.query === 'mosque' && a.page === '1'));
   await page.click('[data-testid="photos-more"]');
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="photos-result"]').length === 12);
   check('«صور أكثر» adds the next page', (await page.locator('[data-testid="photos-more"]').count()) === 0);
@@ -82,7 +84,8 @@ try {
   check('the photo is stored inside the post (exports, works offline)', added.src.startsWith('data:image/'), added.src);
   const ratio = (added.w * 1080) / (added.h * 1350);
   check('the photo keeps its shape', Math.abs(ratio - 1200 / 630) < 0.02, `ratio ${ratio.toFixed(3)}`);
-  check('the layer is named after the photographer', /Pexels · Photographer/.test(added.name), added.name);
+  check('Unsplash is told the photo was used', asked.some((a) => a.path === '/photos/ph-100/download'));
+  check('the layer is named after the photographer', /Unsplash · Photographer/.test(added.name), added.name);
   check('the new photo is selected', (await page.evaluate(() => window.__studio.getState().selectedElementId)) === added.id);
   await page.locator('[data-testid="photos-result"]').nth(3).click();
   await page.waitForTimeout(2500);

@@ -1,4 +1,4 @@
-import { stockSearch } from '@/lib/stock/pexels';
+import { stockSearch } from '@/lib/stock/unsplash';
 import { stockEnv } from '@/lib/server/stockKey';
 
 export const dynamic = 'force-dynamic';
