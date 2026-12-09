@@ -9,6 +9,33 @@ import { withTashkeelLook } from './tashkeelFont';
 // The @font-face rules live in a <style> element, so the PNG export (html-to-image) embeds them like any other font.
 
 const cache = new Map<string, Promise<string | null>>();
+// Each built family holds full copies of its font files in memory. Dragging the colour picker or distance slider
+// builds many: free the ones no element uses any more (keep the newest few so undo / dragging back stays instant).
+const built = new Map<string, { urls: string[]; style: HTMLStyleElement }>();
+const users = new Map<string, number>();
+const idle: string[] = []; // built, unused names, oldest first
+const KEEP_IDLE = 6;
+
+function use(name: string) {
+  users.set(name, (users.get(name) ?? 0) + 1);
+  const i = idle.indexOf(name);
+  if (i >= 0) idle.splice(i, 1);
+}
+function release(name: string) {
+  const n = (users.get(name) ?? 1) - 1;
+  if (n > 0) { users.set(name, n); return; }
+  users.delete(name);
+  idle.push(name);
+  while (idle.length > KEEP_IDLE) {
+    const old = idle.shift()!;
+    const b = built.get(old);
+    if (!b) continue;
+    b.style.remove();
+    b.urls.forEach((u) => URL.revokeObjectURL(u));
+    built.delete(old);
+    cache.delete(old);
+  }
+}
 const files = new Map<string, Promise<ArrayBuffer>>(); // font file URL → its bytes (a distance slider rebuilds often)
 
 /** "#RGB", "#RRGGBB" or "#RRGGBBAA" → [r, g, b, a]; anything else → null. */
@@ -38,7 +65,7 @@ function faceRules(family: string): { rule: CSSFontFaceRule; base: string }[] {
 async function build(family: string, name: string, rgba: [number, number, number, number] | undefined, distance: number): Promise<string | null> {
   const faces = faceRules(family);
   if (!faces.length) { console.warn(`tashkeel colour: no @font-face for "${family}"`); return null; }
-  const css: string[] = [];
+  const css: string[] = [], urls: string[] = [];
   for (const { rule, base } of faces) {
     const src = /url\(\s*["']?([^"')]+)["']?\s*\)/.exec(rule.style.getPropertyValue('src'))?.[1];
     if (!src) continue;
@@ -50,6 +77,7 @@ async function build(family: string, name: string, rgba: [number, number, number
       }));
       const bytes = await files.get(href)!.catch((error) => { files.delete(href); throw error; });
       const url = URL.createObjectURL(new Blob([withTashkeelLook(bytes, { rgba, distance })], { type: 'font/ttf' }));
+      urls.push(url);
       const s = rule.style;
       css.push(`@font-face{font-family:"${name}";src:url("${url}");font-weight:${s.getPropertyValue('font-weight') || 'normal'};font-style:${s.getPropertyValue('font-style') || 'normal'};${s.getPropertyValue('unicode-range') ? `unicode-range:${s.getPropertyValue('unicode-range')};` : ''}font-display:block;}`);
     } catch (error) {
@@ -61,6 +89,7 @@ async function build(family: string, name: string, rgba: [number, number, number
   style.dataset.tashkeelColor = name;
   style.textContent = css.join('\n');
   document.head.appendChild(style);
+  built.set(name, { urls, style });
   return name;
 }
 
@@ -82,8 +111,13 @@ export function useTashkeelFamily(fontFamily: string, color: string | undefined,
   useEffect(() => {
     if (!key) return;
     let live = true;
-    tashkeelFamily(fontFamily, color, distance).then((name) => { if (live) setReady({ key, name }); });
-    return () => { live = false; };
+    let held: string | null = null;
+    tashkeelFamily(fontFamily, color, distance).then((name) => {
+      if (!live) { if (name) { use(name); release(name); } return; } // built for a look already left: count it as idle
+      if (name) { use(name); held = name; }
+      setReady({ key, name });
+    });
+    return () => { live = false; if (held) release(held); };
   }, [key, fontFamily, color, distance]);
   if (!key || !ready) return null;
   // while a new look builds (dragging the distance slider), keep the last one of the same font instead of flashing the plain font

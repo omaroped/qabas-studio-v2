@@ -363,8 +363,17 @@ const ArcText: React.FC<{ el: TextElement; style: React.CSSProperties; fontSizeP
   const base = up ? apex + sag : apex - sag;
   const d = `M 0 ${base} A ${R} ${R} 0 0 ${up ? 1 : 0} ${W} ${base}`;
   const [sw, ...sc] = String(stroke ?? '').split(' ');
+  // <textPath> silently drops the glyphs that run past the end of the arc: flag that as overflow so QA blocks the export
+  // (the auto-fit effect does not run for arc text, so without this an old flag from the straight layout would stay)
+  const wrap = useRef<HTMLDivElement>(null);
+  const overflow = L > R * t + 1;
+  useLayoutEffect(() => {
+    const host = wrap.current?.closest('[data-el-id]') as HTMLElement | null;
+    if (host) host.dataset.overflow = overflow ? 'true' : 'false';
+  }, [overflow]);
   return (
-    <div style={{ ...boxStyle, overflow: 'visible' }} data-arc>
+    // the font is also set on this HTML wrapper: the PNG export collects fonts from HTML elements only, not from SVG <text>
+    <div ref={wrap} style={{ ...boxStyle, overflow: 'visible', fontFamily: rest.fontFamily, fontWeight: rest.fontWeight, fontStyle: rest.fontStyle }} data-arc>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ overflow: 'visible', filter: dropShadow(shadow) }}>
         <defs><path id={id} d={d} fill="none" /></defs>
         <text style={{ ...rest, fontSize: `${fontSizePx}px`, width: undefined, overflowWrap: undefined, unicodeBidi: undefined, textAlign: undefined, textAlignLast: undefined }}

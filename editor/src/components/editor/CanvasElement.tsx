@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { AnyElement, Post } from '@/lib/editor/types';
 import { ElementContent } from './ElementContent';
 import { useEditorStore, selectedIds } from '@/lib/editor/store';
-import { useQA } from '@/lib/editor/quality/qa';
+import { useQA, elementName } from '@/lib/editor/quality/qa';
 import { snapTargets, snapBox } from '@/lib/editor/canvas/snap';
 import { gesture, beginGesture, endGesture, openKeyboardNow } from '@/lib/editor/ui/touchUi';
 import { nearestGaps } from '@/lib/editor/canvas/gaps';
@@ -244,6 +244,12 @@ const CanvasElementImpl: React.FC<Props> = ({
       className={`canvas-el ${selected ? 'el-selected' : ''} ${editing ? 'el-editing' : ''} ${qaLevel === 'error' ? 'qa-error' : ''}`}
       style={style}
       tabIndex={0}
+      role="button"
+      aria-label={elementName(element)}
+      aria-pressed={selected}
+      // Tab to an element = select it, so Delete and the arrow keys act on the one with the focus ring
+      // (keyboard focus only: a click selects in onPointerDown, and Shift-click must keep a multi-selection)
+      onFocus={(e) => { if (e.target === e.currentTarget && !selected && !editing && e.currentTarget.matches(':focus-visible')) selectElement(element.id); }}
       onPointerDown={onPointerDown}
       // the browser's own "drag this picture" would cancel our move (pointercancel), so images never start one
       onDragStart={(e) => e.preventDefault()}

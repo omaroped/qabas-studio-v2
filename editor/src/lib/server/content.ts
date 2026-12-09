@@ -32,14 +32,17 @@ function writeJson(file: string, data: unknown) {
 export const loadLibrary = () => readJson<{ posts: ContentPost[] }>(libFile(), { posts: [] }).posts;
 export const loadReview = () => readJson<Record<string, ReviewEntry>>(reviewFile(), {});
 
-/** Add or replace posts by id. The previous library is kept as library.<time>.json (never lost). */
+/** Add or replace posts by id. When the posts really change, the previous library is kept as library.<time>.json
+ *  (never lost). An import that changes nothing (the bot re-imports on every message) writes nothing, so the
+ *  backups no longer pile up. */
 export function mergeLibrary(incoming: ContentPost[]) {
   const current = loadLibrary();
-  if (current.length && fs.existsSync(libFile())) fs.copyFileSync(libFile(), path.join(dir(), `library.${Date.now()}.json`));
   const byId = new Map(current.map((p) => [p.id, p]));
   let added = 0, updated = 0;
   for (const p of incoming) { if (byId.has(p.id)) updated++; else added++; byId.set(p.id, p); }
   const posts = [...byId.values()].sort((a, b) => a.day - b.day || a.id.localeCompare(b.id));
+  if (JSON.stringify(posts) === JSON.stringify(current)) return { added: 0, updated: 0, total: posts.length };
+  if (current.length && fs.existsSync(libFile())) fs.copyFileSync(libFile(), path.join(dir(), `library.${Date.now()}.json`));
   writeJson(libFile(), { posts, updatedAt: Date.now() });
   return { added, updated, total: posts.length };
 }
