@@ -43,13 +43,13 @@ npm run studio
 
 ## حالة المشروع
 
-قبس قيد التطوير. ملفات الشعار وألوانه وطريقة استخدامها في [دليل الهوية](design/brand/README.md). مراجعة الأصول وسجل المستودع واختيار ترخيص الشيفرة جزء من تجهيز الإصدار العام.
+قبس قيد التطوير. ملفات الشعار وألوانه وطريقة استخدامها في [دليل الهوية](design/brand/README.md). الشيفرة مرخّصة بترخيص MIT (انظر [LICENSE](LICENSE)). الخطوط في `editor/fonts/` تبقى تحت ترخيصها الخاص SIL Open Font License، والتفاصيل في [دليل تراخيص الخطوط](docs/guides/font-licences.md).
 
 </div>
 
 <details>
 <summary>English overview</summary>
 
-Qabas Studio is an Arabic-first editor for social posts and carousels, with editable text layers, Arabic typesetting and an in-editor design assistant. Run `npm ci` and `npm run studio` from `editor/` to get started. See the [editor guide](editor/README.md) for technical details and the [deployment guide](docs/guides/DEPLOY.md) for the static web build.
+Qabas Studio is an Arabic-first editor for social posts and carousels, with editable text layers, Arabic typesetting and an in-editor design assistant. Run `npm ci` and `npm run studio` from `editor/` to get started. See the [editor guide](editor/README.md) for technical details and the [deployment guide](docs/guides/DEPLOY.md) for the static web build. The code is MIT-licensed ([LICENSE](LICENSE)); the bundled fonts keep their own SIL Open Font License.
 
 </details>
