@@ -8,7 +8,7 @@
 
 **محرّر تصميم للمنشورات والكاروسيلات العربية.** ابدأ من قالب أو صِف فكرتك للمساعد، ثم عدّل النص والخط والألوان على اللوحة وصدّر التصميم. قبس لصنّاع المحتوى الذين يريدون ضبط الحرف والتشكيل وتكوين كل شريحة.
 
-[تشغيل قبس](#تشغيل-قبس) · [المساهمة](#المساهمة) · [دليل المحرّر](editor/README.md)
+**[جرّب قبس الآن على الويب](https://qabas-studio-v2.pages.dev)** · [تشغيل قبس](#تشغيل-قبس) · [المساهمة](#المساهمة) · [دليل المحرّر](editor/README.md)
 
 ## داخل المحرّر
 
@@ -49,6 +49,8 @@ npm run studio
 
 <details>
 <summary>English overview</summary>
+
+Try it online: https://qabas-studio-v2.pages.dev
 
 Qabas Studio is an Arabic-first editor for social posts and carousels, with editable text layers, Arabic typesetting and an in-editor design assistant. Run `npm ci` and `npm run studio` from `editor/` to get started. See the [editor guide](editor/README.md) for technical details and the [deployment guide](docs/guides/DEPLOY.md) for the static web build. The code is MIT-licensed ([LICENSE](LICENSE)); the bundled fonts keep their own SIL Open Font License.
 
